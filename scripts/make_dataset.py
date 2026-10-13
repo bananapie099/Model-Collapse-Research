@@ -23,6 +23,23 @@ def dataset_path(seed, rarest_weight=None):
     return ROOT / "data" / f"gmm2d{tag}_seed{seed}.npz"
 
 
+def generate_dataset(seed, n_train=1_000, n_test=10_000, rarest_weight=None):
+    """Sample train and test sets for a seed, save them, and return (path, config, y_train, y_test)."""
+    weights = DEFAULT_WEIGHTS if rarest_weight is None else with_rarest_weight(DEFAULT_WEIGHTS, rarest_weight)
+    config = make_config(weights)
+
+    # Independent streams for train and test derived from the same seed.
+    train_ss, test_ss = np.random.SeedSequence(seed).spawn(2)
+    x_train, y_train = sample_real(n_train, np.random.default_rng(train_ss), config)
+    x_test, y_test = sample_real(n_test, np.random.default_rng(test_ss), config)
+
+    out = dataset_path(seed, rarest_weight)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    np.savez(out, x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test,
+             seed=seed, **config.to_dict())
+    return out, config, y_train, y_test
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
@@ -32,18 +49,7 @@ def main():
                         help="override the smallest weight (e.g. 0.005) and renormalise the rest")
     args = parser.parse_args()
 
-    weights = DEFAULT_WEIGHTS if args.rarest_weight is None else with_rarest_weight(DEFAULT_WEIGHTS, args.rarest_weight)
-    config = make_config(weights)
-
-    # Independent streams for train and test derived from the same seed.
-    train_ss, test_ss = np.random.SeedSequence(args.seed).spawn(2)
-    x_train, y_train = sample_real(args.n_train, np.random.default_rng(train_ss), config)
-    x_test, y_test = sample_real(args.n_test, np.random.default_rng(test_ss), config)
-
-    out = dataset_path(args.seed, args.rarest_weight)
-    out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(out, x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test,
-             seed=args.seed, **config.to_dict())
+    out, config, y_train, y_test = generate_dataset(args.seed, args.n_train, args.n_test, args.rarest_weight)
     print(f"Saved {out.relative_to(ROOT)}")
 
     rare_tr, typ_tr, share_tr = rare_share(y_train, config)
