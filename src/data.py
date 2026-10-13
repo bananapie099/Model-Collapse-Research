@@ -1,7 +1,8 @@
 """Ground truth 2D Gaussian mixture used as the first model-collapse testbed.
 
-The true distribution is a mixture of 5 isotropic Gaussians whose means lie on
-a circle of radius 5. The two lowest-weight components are the "rare" clusters.
+The true distribution is a mixture of 6 isotropic Gaussians whose means lie on
+a circle of radius 5, 60 degrees apart. The three lowest-weight components are
+the "rare" clusters, placed alternately with the "typical" ones.
 """
 
 from dataclasses import dataclass
@@ -9,10 +10,10 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.stats import multivariate_normal
 
-DEFAULT_WEIGHTS = (0.40, 0.30, 0.20, 0.07, 0.03)
+DEFAULT_WEIGHTS = (0.39, 0.30, 0.20, 0.07, 0.03, 0.01)
 RADIUS = 5.0
 VARIANCE = 0.5
-N_RARE = 2
+N_RARE = 3
 
 
 @dataclass(frozen=True)
@@ -59,7 +60,7 @@ class GMMConfig:
 def with_rarest_weight(weights, rarest):
     """Set the smallest weight to `rarest` and rescale the others to sum to 1 - rarest.
 
-    with_rarest_weight(DEFAULT_WEIGHTS, 0.01) gives the 1% rare-cluster variant.
+    e.g. with_rarest_weight(DEFAULT_WEIGHTS, 0.005) makes the rarest cluster 0.5%.
     """
     w = np.asarray(weights, dtype=float)
     k = int(np.argmin(w))
@@ -73,20 +74,26 @@ def with_rarest_weight(weights, rarest):
 def make_config(weights=DEFAULT_WEIGHTS, radius=RADIUS, variance=VARIANCE, n_rare=N_RARE):
     """Build the true mixture config.
 
-    Component k sits at angle 2*pi*(2k mod K)/K, i.e. consecutive indices are
-    never neighbours on the circle. With the default ordering (weights sorted
-    descending) the two rare components 3 and 4 are therefore not adjacent.
-    The positions depend only on the index, so changing the weights (e.g. the
-    1% variant) keeps the geometry fixed.
+    The K means are spaced 2*pi/K apart on the circle. Going around the circle,
+    typical and rare components alternate (each group in index order), so no
+    two rare components are adjacent. With the default weights the order is
+    0, 3, 1, 4, 2, 5. Rescaling the weights without changing which components
+    are rare keeps the geometry fixed.
     """
     w = np.asarray(weights, dtype=float)
     if np.any(w < 0) or not np.isclose(w.sum(), 1.0):
         raise ValueError(f"weights must be non-negative and sum to 1, got {w}")
     K = len(w)
-    angles = 2 * np.pi * ((2 * np.arange(K)) % K) / K
+    rare_idx = tuple(sorted(int(k) for k in np.argsort(w, kind="stable")[:n_rare]))
+    typical = [k for k in range(K) if k not in rare_idx]
+    if len(rare_idx) > len(typical):
+        raise ValueError("cannot keep rare clusters apart: more rare than typical components")
+    order = [k for pair in zip(typical, rare_idx) for k in pair] + typical[len(rare_idx):]
+    slot = np.empty(K, dtype=int)
+    slot[order] = np.arange(K)
+    angles = 2 * np.pi * slot / K
     means = radius * np.column_stack([np.cos(angles), np.sin(angles)])
     covs = np.tile(variance * np.eye(2), (K, 1, 1))
-    rare_idx = tuple(sorted(int(k) for k in np.argsort(w, kind="stable")[:n_rare]))
     return GMMConfig(means=means, covs=covs, weights=w, rare_idx=rare_idx)
 
 
@@ -130,10 +137,12 @@ def assign_true_cluster(points, config=None):
 
 
 def rare_share(labels, config=None):
-    """Return (fraction of labels in rare clusters, fraction per cluster of shape (K,))."""
+    """Return (combined rare share, combined typical share, share per cluster of shape (K,))."""
     config = config or make_config()
     labels = np.asarray(labels, dtype=int)
     if labels.size == 0:
-        return np.nan, np.full(config.n_components, np.nan)
+        return np.nan, np.nan, np.full(config.n_components, np.nan)
     per_cluster = np.bincount(labels, minlength=config.n_components) / labels.size
-    return float(per_cluster[list(config.rare_idx)].sum()), per_cluster
+    rare = float(per_cluster[list(config.rare_idx)].sum())
+    typical = float(per_cluster[list(config.typical_idx)].sum())
+    return rare, typical, per_cluster
