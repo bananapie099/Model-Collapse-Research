@@ -1,0 +1,7 @@
+seed,cluster3_w0.07,cluster4_w0.03,cluster5_w0.01,rare_combined
+0,35,28,1,34
+1,81,55,7,79
+2,15,11,4,15
+3,> 100,24,2,> 100
+4,> 100,9,4,> 100
+mean (non-censored),43.7 (3/5 seeds),25.4 (5/5 seeds),3.6 (5/5 seeds),42.7 (3/5 seeds)

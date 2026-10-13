@@ -97,10 +97,10 @@ def figure_a(run, config, out):
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("$x_2$")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.legend(handles, labels, loc="lower center", ncol=4, frameon=False, markerscale=2)
     fig.suptitle(f"No prevention: training data by generation (seed {run['seed']}, coloured by true cluster)")
-    fig.tight_layout(rect=(0, 0.1, 1, 1))
-    fig.savefig(out, dpi=300)
+    fig.subplots_adjust(left=0.04, right=0.99, top=0.86, bottom=0.2, wspace=0.08)
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, markerscale=2)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
