@@ -2,7 +2,7 @@
 
 Usage (from the repository root):
     python scripts/plot_dataset.py --seed 0
-    python scripts/plot_dataset.py --seed 0 --rarest-weight 0.01
+    python scripts/plot_dataset.py --seed 0 --rarest-weight 0.005
 """
 
 import argparse
@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.make_dataset import dataset_path  # noqa: E402
 from src.data import GMMConfig, rare_share  # noqa: E402
 
-COLORS = ["#1f77b4", "#2ca02c", "#9467bd", "#ff7f0e", "#d62728"]
+COLORS = ["#1f77b4", "#2ca02c", "#9467bd", "#ff7f0e", "#d62728", "#8c564b"]
 
 
 def add_cov_ellipse(ax, mean, cov, n_std, color, **kw):
@@ -41,7 +41,7 @@ def cluster_label(k, config, share):
 
 def plot_scatter(x, y, config, seed, out):
     """Scatter of the training set with 1 and 2 std ellipses of each true component."""
-    _, share = rare_share(y, config)
+    _, _, share = rare_share(y, config)
     fig, ax = plt.subplots(figsize=(7, 7))
     for k in range(config.n_components):
         c = COLORS[k % len(COLORS)]
@@ -56,7 +56,7 @@ def plot_scatter(x, y, config, seed, out):
     ax.set_aspect("equal")
     ax.set_xlabel("$x_1$")
     ax.set_ylabel("$x_2$")
-    ax.set_title(f"True 5-component GMM, training set (n={len(x)}, seed={seed})")
+    ax.set_title(f"True {config.n_components}-component GMM, training set (n={len(x)}, seed={seed})")
     ax.legend(loc="upper left", bbox_to_anchor=(1.02, 1), fontsize=9, frameon=False)
     ax.grid(alpha=0.3)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -65,7 +65,7 @@ def plot_scatter(x, y, config, seed, out):
 
 def plot_weights(y, config, seed, out):
     """Bar chart of true weight vs empirical share per cluster."""
-    _, share = rare_share(y, config)
+    _, _, share = rare_share(y, config)
     K = config.n_components
     idx = np.arange(K)
     fig, ax = plt.subplots(figsize=(7, 4))

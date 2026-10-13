@@ -5,19 +5,20 @@ Testbed for studying model collapse: generative models trained recursively on th
 
 ## Ground truth distribution
 
-A 2D mixture of 5 isotropic Gaussians (covariance 0.5 I) with means on a circle of radius 5.
+A 2D mixture of 6 isotropic Gaussians (covariance 0.5 I) with means on a circle of radius 5, 60° apart.
 
 | cluster | weight | type    |
 |--------:|-------:|---------|
-| 0       | 0.40   | typical |
+| 0       | 0.39   | typical |
 | 1       | 0.30   | typical |
 | 2       | 0.20   | typical |
 | 3       | 0.07   | rare    |
 | 4       | 0.03   | rare    |
+| 5       | 0.01   | rare    |
 
-Component `k` sits at angle `2π·(2k mod 5)/5`, so consecutive indices are never neighbours and the two
-rare clusters are not next to each other. The 1% variant sets the rarest weight to 0.01 and rescales the
-other weights to sum to 0.99 (`with_rarest_weight` in `src/data.py`).
+Going around the circle, typical and rare clusters alternate (order 0, 3, 1, 4, 2, 5 starting at angle 0),
+so no two rare clusters are adjacent. The rarest weight can be changed with `--rarest-weight`, which
+rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/data.py`).
 
 ## Folders
 
@@ -39,9 +40,9 @@ pip install -r requirements.txt
 python scripts/make_dataset.py --seed 0     # -> data/gmm2d_seed0.npz
 python scripts/plot_dataset.py --seed 0     # -> figures/gmm2d_real_seed0.png, figures/gmm2d_weights_seed0.png
 
-# 1% rarest-cluster variant
-python scripts/make_dataset.py --seed 0 --rarest-weight 0.01   # -> data/gmm2d_rarest0.01_seed0.npz
-python scripts/plot_dataset.py --seed 0 --rarest-weight 0.01
+# variant with a different rarest weight, e.g. 0.5%
+python scripts/make_dataset.py --seed 0 --rarest-weight 0.005  # -> data/gmm2d_rarest0.005_seed0.npz
+python scripts/plot_dataset.py --seed 0 --rarest-weight 0.005
 
 # tests (pytest optional)
 python -m pytest tests      # or: python tests/test_data.py
@@ -55,5 +56,5 @@ To count rare data in model-generated samples, use the true posterior (no fitted
 
 ```python
 from src.data import assign_true_cluster, rare_share
-rare, per_cluster = rare_share(assign_true_cluster(samples))
+rare, typical, per_cluster = rare_share(assign_true_cluster(samples))
 ```
