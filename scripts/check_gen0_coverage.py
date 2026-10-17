@@ -6,7 +6,7 @@ overridden) on the real training set. A true cluster is covered if some fitted m
 every true cluster, including the 1% one, is covered.
 
 Usage (from the repository root):
-    python scripts/check_gen0_coverage.py                       # seeds 0-19, n_init 1 and 10
+    python scripts/check_gen0_coverage.py                       # seeds 0-19, n_init 1, 10 and 50
     python scripts/check_gen0_coverage.py --fits-per-seed 10    # 10 fits per seed for a less noisy estimate
 """
 
@@ -39,7 +39,7 @@ def coverage(seeds, n_init, fits_per_seed, max_std, rarest_weight=None):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
-    parser.add_argument("--n-init", type=int, nargs="+", default=[1, 10])
+    parser.add_argument("--n-init", type=int, nargs="+", default=[1, 10, 50])
     parser.add_argument("--fits-per-seed", type=int, default=1)
     parser.add_argument("--max-std", type=float, default=MAX_STD)
     parser.add_argument("--rarest-weight", type=float, default=None)
