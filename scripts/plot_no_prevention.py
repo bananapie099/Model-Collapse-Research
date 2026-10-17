@@ -68,10 +68,10 @@ def extinction(shares, threshold=EXTINCTION_THRESHOLD):
 
 def series(config):
     """(column, true weight, label, colour) for each rare cluster and the combined typical share."""
-    out = [(f"share_{k}", config.weights[k], f"cluster {k} (rare, w={config.weights[k]:g})", COLORS[k % len(COLORS)])
+    out = [(f"share_{k}", config.weights[k], f"cluster {k} (rare, w={config.weights[k]:.3g})", COLORS[k % len(COLORS)])
            for k in config.rare_idx]
     w_typ = config.weights[list(config.typical_idx)].sum()
-    out.append(("typical_share", w_typ, f"typical combined (w={w_typ:g})", "black"))
+    out.append(("typical_share", w_typ, f"typical combined (w={w_typ:.3g})", "black"))
     return out
 
 
@@ -99,7 +99,7 @@ def figure_a(run, config, n_seeds, out):
             pts = x[y == k]
             tag = " (rare)" if k in config.rare_idx else ""
             ax.scatter(pts[:, 0], pts[:, 1], s=6, alpha=0.6, color=COLORS[k % len(COLORS)],
-                       marker="^" if k in config.rare_idx else "o", label=f"cluster {k}{tag}, w={config.weights[k]:g}")
+                       marker="^" if k in config.rare_idx else "o", label=f"cluster {k}{tag}, w={config.weights[k]:.3g}")
         off = x[y == OFF_DISTRIBUTION]
         ax.scatter(off[:, 0], off[:, 1], s=6, alpha=0.6, color="#aaaaaa", marker="s",
                    label="off-distribution (> 3 std)")
@@ -184,7 +184,7 @@ def figure_d(runs, config, out, threshold):
         alive = np.array([[e is None or g < e for g in gens] for e in ext]).mean(axis=0)
         kind = "rare" if k in config.rare_idx else "typical"
         ax.step(gens, alive, where="post", color=COLORS[k % len(COLORS)], lw=1.8,
-                ls="-" if k in config.rare_idx else "--", label=f"cluster {k} ({kind}, w={config.weights[k]:g})")
+                ls="-" if k in config.rare_idx else "--", label=f"cluster {k} ({kind}, w={config.weights[k]:.3g})")
     ax.set_xlabel("generation")
     ax.set_ylabel("fraction of seeds not yet extinct")
     ax.set_ylim(-0.03, 1.03)
@@ -266,12 +266,12 @@ def main():
         make(args.figures / name)
         print(f"Saved {args.figures / name}")
 
-    rare_cols = [(f"share_{k}", config.weights[k], f"cluster{k}_w{config.weights[k]:g}") for k in config.rare_idx]
+    rare_cols = [(f"share_{k}", config.weights[k], f"cluster{k}_w{config.weights[k]:.3g}") for k in config.rare_idx]
     hl_cols = rare_cols + [("rare_share", config.weights[list(config.rare_idx)].sum(), "rare_combined")]
     first_passage_table(runs, hl_cols, lambda v: half_life(v, hl), args.results / "half_life.csv",
                         f"Half life (first generation with share / true weight <= {hl:g}):")
     print(f"Saved {args.results / 'half_life.csv'}\n")
-    all_cols = [(f"share_{k}", None, f"cluster{k}_w{config.weights[k]:g}") for k in range(config.n_components)]
+    all_cols = [(f"share_{k}", None, f"cluster{k}_w{config.weights[k]:.3g}") for k in range(config.n_components)]
     first_passage_table(runs, all_cols, lambda v: extinction(v, ex), args.results / "extinction.csv",
                         f"Extinction (first generation with share < {ex:g}):")
     print(f"Saved {args.results / 'extinction.csv'}")
