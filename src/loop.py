@@ -12,7 +12,9 @@ from sklearn.mixture import GaussianMixture
 
 from src.data import assign_true_cluster, rare_share, sample_real
 
-GMM_KWARGS = {"covariance_type": "full"}  # identical in every generation
+# Identical in every generation. n_init=10: with scikit-learn's default of 1 random start the
+# generation-0 fit often merged the 1% cluster into a neighbour (see scripts/check_gen0_coverage.py).
+GMM_KWARGS = {"covariance_type": "full", "n_init": 10}
 SAVE_GENERATIONS = (0, 10, 50, 100)
 N_EVAL = 10_000
 N_WASSERSTEIN = 2_000
@@ -23,9 +25,10 @@ def _new_seed(rng):
     return int(rng.integers(2**31 - 1))
 
 
-def fit_gmm(x, n_components, rng):
-    """Fit a new GaussianMixture with the fixed settings and a fresh seed."""
-    return GaussianMixture(n_components=n_components, random_state=_new_seed(rng), **GMM_KWARGS).fit(x)
+def fit_gmm(x, n_components, rng, **overrides):
+    """Fit a new GaussianMixture with the fixed settings (GMM_KWARGS, optionally overridden) and a fresh seed."""
+    kwargs = {**GMM_KWARGS, **overrides}
+    return GaussianMixture(n_components=n_components, random_state=_new_seed(rng), **kwargs).fit(x)
 
 
 def sample_gmm(gmm, n, rng):

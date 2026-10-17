@@ -26,11 +26,11 @@ from src.loop import next_training_set, run_loop  # noqa: E402
 LOOP_SPAWN_KEY = (2,)
 
 
-def load_or_make_dataset(seed):
-    """Load data/gmm2d_seed{seed}.npz, generating it first if it does not exist."""
-    path = dataset_path(seed)
+def load_or_make_dataset(seed, rarest_weight=None):
+    """Load data/gmm2d[_rarest{w}]_seed{seed}.npz, generating it first if it does not exist."""
+    path = dataset_path(seed, rarest_weight)
     if not path.exists():
-        generate_dataset(seed)
+        generate_dataset(seed, rarest_weight=rarest_weight)
         print(f"  generated {path.relative_to(ROOT)}")
     d = np.load(path)
     return d["x_train"], d["x_test"], GMMConfig.from_dict(d)
