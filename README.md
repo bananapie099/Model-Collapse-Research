@@ -30,7 +30,7 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
 | `tests/`   | tests for `src/data.py` and `src/strategies.py` |
-| `docs/`    | `CHANGES_exp1.md` (review fixes to Experiment 1), `google_doc_updates.md` (text for the planning doc) |
+| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc) |
 
 ## Usage
 
@@ -94,19 +94,24 @@ including the 1,000 real points of generation 0 (so it stays at 1,000 without pr
 ## Experiment 1: recursive training with no prevention
 
 Each generation fits a new `GaussianMixture` (6 components, taken from the config; `covariance_type="full"`,
-`n_init=10`, other settings scikit-learn defaults, identical every generation) and trains the next one only on its
+`n_init=50`, other settings scikit-learn defaults, identical every generation) and trains the next one only on its
 own samples.
 
 - Generation 0 is fit on the 1,000 real training points. Generation g+1 is fit on the n synthetic samples from
   generation g (`no_prevention`). Other strategies are passed to `run_loop` as `build_training_set`.
 - **Seeds:** one master seed per run. Spawn keys of `SeedSequence(seed)`: 0 and 1 are the dataset's train and test
   streams, 2 is the loop (every fit and every `sample` call gets a fresh integer seed from it), 3 is fresh real data.
-- **`n_init=10`:** with scikit-learn's default `n_init=1`, the generation-0 fit often merged the 1% cluster into a
+- **`n_init=50`:** with fewer random starts, the generation-0 fit often merged the rarest cluster into a
   neighbour, so part of its loss happened before any recursion. `python scripts/check_gen0_coverage.py` fits the
-  generation-0 GMM for seeds 0-19 and counts fits in which every true cluster has a fitted mean within 3 true std:
-  8/20 with `n_init=1`, 14/20 with `n_init=10` (with 10 fits per seed: 69/200 vs 163/200). All misses are the 1%
-  cluster, which has only 6-18 training points. More restarts fix it (`n_init=50`: 19/20, `n_init=200`: 20/20),
-  so it is a search problem, not a property of the best fit.
+  generation-0 GMM for seeds 0-19 and counts fits in which every true cluster has a fitted mean within 3 true std
+  (all misses are the rarest cluster, which has only 6-18 training points at 1% and about 5 at 0.5%):
+
+  | `n_init` | 1 | 10 | 50 |
+  |---|---|---|---|
+  | rarest 1% | 8/20 | 14/20 | 19/20 |
+  | rarest 0.5% (`--rarest-weight 0.005`) | 2/20 | 9/20 | 15/20 |
+
+  With `n_init=200` the 1% case reaches 20/20, so the misses are a search problem, not a property of the best fit.
 - Every generation, 10,000 evaluation samples are drawn from the model and labelled with `assign_true_cluster`
   (3-std rule above). `metrics.csv` stores the share of each cluster, the combined rare and typical shares,
   `off_distribution_share`, the Wasserstein distance and `real_samples_used`.
@@ -146,7 +151,7 @@ python scripts/run_no_prevention.py --seeds 0 -G 500 --out results/no_prevention
 python scripts/plot_no_prevention.py --results results/no_prevention_pilot --figures figures/no_prevention_pilot
 
 # checks
-python scripts/check_gen0_coverage.py       # generation-0 coverage, n_init 1 vs 10
+python scripts/check_gen0_coverage.py       # generation-0 coverage, n_init 1 / 10 / 50 (add --rarest-weight 0.005)
 python scripts/sanity_check_strategies.py   # fresh_real keeps every cluster, no prevention loses the 1% cluster
 ```
 
@@ -154,11 +159,13 @@ Figures: `fig_a_scatter.png` (training data at saved generations, first seed; of
 `fig_b_shares.png` (share / true weight, one thin line per seed and the median in bold, one panel per rare cluster
 and one for the typical clusters combined), `fig_c_wasserstein.png` (distance to the real test set, mean ± std, with
 both noise floors), `fig_d_survival.png` (fraction of seeds in which each cluster is not yet extinct; lines that
-never leave 1.0 overlap). Rare shares behave like a random walk, so they are never shown as mean ± std.
+never leave 1.0 overlap; the legend names those clusters). Rare shares behave like a random walk, so they are never shown as mean ± std.
 
-**Runtime** (measured on the 20-seed rerun, 8-core laptop): 68–134 s per seed for G = 100 (about 1 s per generation,
-mostly the exact Wasserstein distance), so about 31 min for 20 seeds in one process. Split over 4 parallel processes
-with 2 BLAS threads each (`OMP_NUM_THREADS=2`), seeds 1–19 took 464 s of wall-clock time.
+**Runtime** (measured on the 20-seed rerun with `n_init=50`, 8-core laptop): 97–135 s per seed for G = 100 (about
+1.2 s per generation: the exact Wasserstein distance and the 50 EM restarts), about 39 min for 20 seeds in one
+process. Split over 4 parallel processes with 2 BLAS threads each (`OMP_NUM_THREADS=2`), the 20 seeds took 603 s of
+wall-clock time (632 s for the 0.5% variant). With `n_init=10` it was 68–134 s per seed.
 
-`results/no_prevention_v1` and `figures/no_prevention_v1` hold the first run (5 seeds, `n_init=1`, old counting
-and normalisation), kept for comparison; see `docs/CHANGES_exp1.md`.
+Older runs are kept for comparison (results compared in `docs/google_doc_updates.md`): `*_v1` is the first run (5 seeds, `n_init=1`, old
+counting and normalisation); `results/no_prevention_ninit10` and `results/no_prevention_rarest0.005_ninit10` (and the
+same under `figures/`) are the 20-seed runs with all fixes but `n_init=10`.
