@@ -10,7 +10,8 @@ Figure A: training data at saved generations (first seed), coloured by true clus
 Figure B: share / true weight over generations, one thin line per seed and the median in bold;
           one panel per rare cluster and one for the typical clusters combined.
 Figure C: Wasserstein-2 distance to the real test set (mean ± std across seeds), with two noise floors.
-Figure D: survival curves, the fraction of seeds in which each cluster is not yet extinct.
+Figure D: survival curves, the fraction of seeds in which each cluster is not yet extinct (the legend
+          names clusters that never go extinct, whose lines overlap at 1.0).
 Half life = first generation (from 0) with share / true weight <= --half-life-threshold;
 extinction = first generation with share < --extinction-threshold. Either is "> G" (censored) if never reached.
 Tables are printed and saved to <results>/half_life.csv and <results>/extinction.csv.
@@ -179,9 +180,12 @@ def figure_d(runs, config, out, threshold):
     """Fraction of seeds in which each cluster is not yet extinct, per generation (step plot)."""
     gens = runs[0]["metrics"]["generation"]
     fig, ax = plt.subplots(figsize=(9, 4.8))
+    never_extinct = []
     for k in range(config.n_components):
         ext = [extinction(r["metrics"][f"share_{k}"], threshold) for r in runs]
         alive = np.array([[e is None or g < e for g in gens] for e in ext]).mean(axis=0)
+        if np.all(alive == 1):
+            never_extinct.append(k)
         kind = "rare" if k in config.rare_idx else "typical"
         ax.step(gens, alive, where="post", color=COLORS[k % len(COLORS)], lw=1.8,
                 ls="-" if k in config.rare_idx else "--", label=f"cluster {k} ({kind}, w={config.weights[k]:.3g})")
@@ -190,7 +194,14 @@ def figure_d(runs, config, out, threshold):
     ax.set_ylim(-0.03, 1.03)
     ax.set_xlim(gens[0], gens[-1])
     ax.set_title(f"No prevention: cluster survival, extinct = share < {threshold:g} ({setting(runs)})")
-    ax.legend(frameon=False, fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1))
+    note = None
+    if len(never_extinct) > 1:
+        typ = [k for k in never_extinct if k not in config.rare_idx]
+        names = ", ".join(str(k) for k in never_extinct)
+        what = "typical clusters" if len(typ) == len(never_extinct) else "clusters"
+        note = f"{what} {names} never go extinct:\ntheir lines overlap at 1.0"
+    ax.legend(frameon=False, fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1),
+              title=note, title_fontsize=8.5, alignment="left")
     ax.grid(alpha=0.3)
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
