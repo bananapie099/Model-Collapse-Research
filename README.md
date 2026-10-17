@@ -24,12 +24,13 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 
 | folder     | contents |
 |------------|----------|
-| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for the experiment |
+| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for the experiment; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
-| `tests/`   | tests for `src/data.py` |
+| `tests/`   | tests for `src/data.py` and `src/strategies.py` |
+| `docs/`    | `CHANGES_exp1.md` (review fixes to Experiment 1), `google_doc_updates.md` (text for the planning doc) |
 
 ## Usage
 
@@ -53,26 +54,62 @@ Each `.npz` file has `x_train` (1,000 × 2), `y_train`, `x_test` (10,000 × 2), 
 config (`means`, `covs`, `weights`, `rare_idx`). Load the config with `GMMConfig.from_dict(np.load(path))`.
 Train and test sets use independent random streams spawned from `np.random.SeedSequence(seed)`.
 
-To count rare data in model-generated samples, use the true posterior (no fitted model involved):
+To count rare data in model-generated samples, use the true mixture (no fitted model involved):
 
 ```python
 from src.data import assign_true_cluster, rare_share
-rare, typical, per_cluster = rare_share(assign_true_cluster(samples))
+rare, typical, per_cluster, off = rare_share(assign_true_cluster(samples))
 ```
+
+**Counting rule (`max_std`).** `assign_true_cluster` gives each point its most likely true cluster k, but only
+if its Mahalanobis distance to mean k (under the true covariance of k) is at most `max_std = 3`; otherwise the
+point is labelled `-1` (off-distribution). `rare_share` ignores `-1` in the per-cluster counts but still divides
+by all points, so rare + typical + off = 1, and returns the off-distribution share separately. Even exact samples
+from the true mixture lie beyond 3 std with probability exp(-4.5) ≈ 1.1%, so a perfect model has share / true
+weight ≈ 0.99. `assign_true_cluster(samples, max_std=None)` gives the old rule (every point gets a cluster).
+
+## Training-set strategies
+
+Every generation, the loop builds the next training set with a strategy from `src/strategies.py`:
+
+```python
+build_training_set(gmm, synthetic, real, rng) -> (training set, number of real samples in it)
+```
+
+- `gmm`: the fitted model of the current generation (for later strategies that use `gmm.score_samples`,
+  e.g. quality filtering or verification); `synthetic`: its n samples; `rng`: the loop's Generator.
+- `real` is a `RealData`: `real.fresh(m)` returns m **new** points from the true mixture (`sample_real`), drawn
+  from their own stream `SeedSequence(seed, spawn_key=(3,))`; `real.original` is the original `x_train`.
+
+| strategy | next training set |
+|---|---|
+| `no_prevention` | the n synthetic samples (lower bound) |
+| `fresh_real` | n new real samples every generation (upper bound) |
+| `real_injection(frac)` | (1 − frac)·n synthetic + frac·n **new** real samples |
+| `real_reuse_injection(frac)` | (1 − frac)·n synthetic + frac·n points drawn from the original `x_train` |
+
+`metrics.csv` logs `real_samples_used`: the real points in the training sets of generations 0..g, cumulative,
+including the 1,000 real points of generation 0 (so it stays at 1,000 without prevention).
 
 ## Experiment 1: recursive training with no prevention
 
 Each generation fits a new `GaussianMixture` (6 components, taken from the config; `covariance_type="full"`,
-other settings scikit-learn defaults, identical every generation) and trains the next one only on its own samples.
+`n_init=10`, other settings scikit-learn defaults, identical every generation) and trains the next one only on its
+own samples.
 
-- Generation 0 is fit on the 1,000 real training points. Generation g+1 is fit on `next_training_set(...)`,
-  which for this experiment returns the n synthetic samples from generation g unchanged. Other strategies
-  (e.g. mixing in real data) can be passed to `run_loop` as `build_training_set` without changing the loop.
-- One master seed per run: the loop's `default_rng` uses `SeedSequence(seed, spawn_key=(2,))` (keys 0 and 1
-  are the dataset's train and test streams). Every fit and every `sample` call gets a fresh integer seed from it.
+- Generation 0 is fit on the 1,000 real training points. Generation g+1 is fit on the n synthetic samples from
+  generation g (`no_prevention`). Other strategies are passed to `run_loop` as `build_training_set`.
+- **Seeds:** one master seed per run. Spawn keys of `SeedSequence(seed)`: 0 and 1 are the dataset's train and test
+  streams, 2 is the loop (every fit and every `sample` call gets a fresh integer seed from it), 3 is fresh real data.
+- **`n_init=10`:** with scikit-learn's default `n_init=1`, the generation-0 fit often merged the 1% cluster into a
+  neighbour, so part of its loss happened before any recursion. `python scripts/check_gen0_coverage.py` fits the
+  generation-0 GMM for seeds 0-19 and counts fits in which every true cluster has a fitted mean within 3 true std:
+  8/20 with `n_init=1`, 14/20 with `n_init=10` (with 10 fits per seed: 69/200 vs 163/200). All misses are the 1%
+  cluster, which has only 6-18 training points. More restarts fix it (`n_init=50`: 19/20, `n_init=200`: 20/20),
+  so it is a search problem, not a property of the best fit.
 - Every generation, 10,000 evaluation samples are drawn from the model and labelled with `assign_true_cluster`
-  (the true mixture posterior, never the fitted GMM's components). `metrics.csv` stores the share of each
-  cluster, the combined rare and typical shares, and the Wasserstein distance.
+  (3-std rule above). `metrics.csv` stores the share of each cluster, the combined rare and typical shares,
+  `off_distribution_share`, the Wasserstein distance and `real_samples_used`.
 - **Wasserstein distance:** exact Wasserstein-2 (POT `ot.emd2`, squared Euclidean cost, uniform weights) between
   2,000 evaluation samples and a fixed random subsample of 2,000 test points. Not the sliced approximation.
 - **Noise floors** (the distance a perfect model would still get): `noise_floor_train` = the 1,000 real training
@@ -80,23 +117,48 @@ other settings scikit-learn defaults, identical every generation) and trains the
   true distribution vs the same test points. Only the fresh floor matches the sample sizes of the model curve,
   so it is the fair baseline; the train floor is higher because it uses fewer points.
 - Training sets at generations 0, 10, 50 and 100 (clamped to G) are saved in `samples.npz`.
-- **Half life:** first generation where a share divided by its generation-0 value is <= 0.5. Shown as `> G`
-  if it never gets there (censored); the mean is over non-censored seeds only.
+- **Normalisation:** every share is divided by the cluster's **true weight** (`config.weights[k]`; 1.0 = perfectly
+  preserved), not by the generation-0 model, so loss that already happens at generation 0 is visible.
+- **Half life:** first generation (from 0) where share / true weight <= 0.5 (`--half-life-threshold`).
+  **Extinction:** first generation where a cluster's share < 0.001, i.e. fewer than 10 of the 10,000 evaluation
+  samples (`--extinction-threshold`). If a run never gets there it is censored and shown as `> G`. The tables give
+  the median over all seeds (censored seeds count as `> G`), the mean over non-censored seeds, and the number of
+  censored seeds.
 
 ```bash
+# main run: seeds 0-19, 100 generations, 1,000 samples per generation (the defaults)
+python scripts/run_no_prevention.py
+python scripts/plot_no_prevention.py        # -> figures/no_prevention/, results/no_prevention/{half_life,extinction}.csv
+
+# faster: 4 background processes writing to the same folder, then plot once all have finished
+mkdir -p logs
+nohup python scripts/run_no_prevention.py --seeds 0 1 2 3 4      > logs/main_seeds0-4.log   2>&1 &
+nohup python scripts/run_no_prevention.py --seeds 5 6 7 8 9      > logs/main_seeds5-9.log   2>&1 &
+nohup python scripts/run_no_prevention.py --seeds 10 11 12 13 14 > logs/main_seeds10-14.log 2>&1 &
+nohup python scripts/run_no_prevention.py --seeds 15 16 17 18 19 > logs/main_seeds15-19.log 2>&1 &
+
+# rarer rarest cluster (0.5% instead of 1%) -> results/ and figures/no_prevention_rarest0.005
+python scripts/run_no_prevention.py --rarest-weight 0.005
+python scripts/plot_no_prevention.py --results results/no_prevention_rarest0.005 --figures figures/no_prevention_rarest0.005
+
 # pilot: one seed, 500 generations
 python scripts/run_no_prevention.py --seeds 0 -G 500 --out results/no_prevention_pilot
 python scripts/plot_no_prevention.py --results results/no_prevention_pilot --figures figures/no_prevention_pilot
 
-# main run: seeds 0-4, 100 generations, 1,000 samples per generation (the defaults)
-python scripts/run_no_prevention.py --seeds 0 1 2 3 4 -G 100 -n 1000
-python scripts/plot_no_prevention.py        # -> figures/no_prevention/, results/no_prevention/half_life.csv
+# checks
+python scripts/check_gen0_coverage.py       # generation-0 coverage, n_init 1 vs 10
+python scripts/sanity_check_strategies.py   # fresh_real keeps every cluster, no prevention loses the 1% cluster
 ```
 
-Figures: `fig_a_scatter.png` (training data at saved generations, first seed), `fig_b_shares.png` (rare-cluster
-and typical shares normalised to generation 0, mean ± std across seeds), `fig_c_wasserstein.png` (distance to the
-real test set with both noise floors). Runtime is about 1 s per generation per seed (mostly the exact Wasserstein).
+Figures: `fig_a_scatter.png` (training data at saved generations, first seed; off-distribution points in grey),
+`fig_b_shares.png` (share / true weight, one thin line per seed and the median in bold, one panel per rare cluster
+and one for the typical clusters combined), `fig_c_wasserstein.png` (distance to the real test set, mean ± std, with
+both noise floors), `fig_d_survival.png` (fraction of seeds in which each cluster is not yet extinct; lines that
+never leave 1.0 overlap). Rare shares behave like a random walk, so they are never shown as mean ± std.
 
-Caveat: with scikit-learn's default `n_init=1`, the generation-0 fit often does not give the 1% cluster its own
-component (it did in about 26% of fits across seeds 0-4), so part of that cluster's loss happens at generation 0,
-before any recursion.
+**Runtime** (measured on the 20-seed rerun, 8-core laptop): 68–134 s per seed for G = 100 (about 1 s per generation,
+mostly the exact Wasserstein distance), so about 31 min for 20 seeds in one process. Split over 4 parallel processes
+with 2 BLAS threads each (`OMP_NUM_THREADS=2`), seeds 1–19 took 464 s of wall-clock time.
+
+`results/no_prevention_v1` and `figures/no_prevention_v1` hold the first run (5 seeds, `n_init=1`, old counting
+and normalisation), kept for comparison; see `docs/CHANGES_exp1.md`.
