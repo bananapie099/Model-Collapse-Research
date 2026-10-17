@@ -41,8 +41,12 @@ def sample_gmm(gmm, n, rng):
     return x[rng.permutation(n)]
 
 
-def next_training_set(synthetic, real_pool, rng):
-    """Build the next generation's training set. No prevention: the synthetic samples only."""
+def next_training_set(gmm, synthetic, real, rng):
+    """Build the next generation's training set. No prevention: the synthetic samples only.
+
+    Same signature as the strategies in src/strategies.py (which also return the number of
+    real samples used); a strategy that returns only an array counts as using no real data.
+    """
     return synthetic
 
 
@@ -57,16 +61,20 @@ def subsample(x, n, rng):
     return x if n >= len(x) else x[rng.choice(len(x), size=n, replace=False)]
 
 
-def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
+def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
              build_training_set=next_training_set, save_generations=SAVE_GENERATIONS,
              n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, progress=None):
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
     and is evaluated on n_eval samples labelled with the TRUE mixture (points more than
-    3 true std from their most likely cluster count as off-distribution).
+    3 true std from their most likely cluster count as off-distribution). The next
+    training set is build_training_set(gmm, synthetic, real, rng) (see src/strategies.py);
+    real is a src.strategies.RealData, needed by every strategy that uses real data.
     Returns (metrics, saved, noise_floors):
-      metrics: list of dicts, one per generation (shares and Wasserstein distance),
+      metrics: list of dicts, one per generation (shares, Wasserstein distance and
+               real_samples_used = real points in the training sets of generations 0..g,
+               counting the n_train real points of generation 0),
       saved: {g: training set of generation g} for the requested generations
              (clamped to n_generations if it is smaller),
       noise_floors: distance a perfect model would still get, from real data only:
@@ -83,6 +91,7 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
 
     metrics, saved = [], {}
     train = x_train
+    real_used = len(x_train)
     for g in range(n_generations + 1):
         if g in save_at:
             saved[g] = train
@@ -93,11 +102,14 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
         row = {"generation": g}
         row.update({f"share_{k}": float(per_cluster[k]) for k in range(K)})
         row.update({"rare_share": rare, "typical_share": typical, "off_distribution_share": off,
-                    "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub)})
+                    "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub),
+                    "real_samples_used": real_used})
         metrics.append(row)
         if progress:
             progress(row)
 
         if g < n_generations:
-            train = build_training_set(sample_gmm(gmm, n_samples, rng), x_train, rng)
+            out = build_training_set(gmm, sample_gmm(gmm, n_samples, rng), real, rng)
+            train, n_real = out if isinstance(out, tuple) else (out, 0)
+            real_used += n_real
     return metrics, saved, noise_floors

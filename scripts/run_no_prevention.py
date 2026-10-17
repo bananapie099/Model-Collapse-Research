@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.make_dataset import dataset_path, generate_dataset  # noqa: E402
 from src.data import GMMConfig  # noqa: E402
-from src.loop import next_training_set, run_loop  # noqa: E402
+from src.loop import run_loop  # noqa: E402
+from src.strategies import RealData, no_prevention  # noqa: E402
 
 # Spawn key 2 of the dataset seed: keys 0 and 1 are the train and test streams in make_dataset.py.
 LOOP_SPAWN_KEY = (2,)
@@ -73,8 +74,9 @@ def main():
                 print(f"  gen {g:4d}  rare [{shares}]  typical {row['typical_share']:.3f}  "
                       f"W2 {row['wasserstein2']:.3f}  ({time.time() - t_seed:.0f}s)", flush=True)
 
+        real = RealData.from_seed(x_train, config, seed)  # unused by no_prevention; spawn key (3,)
         metrics, saved, noise_floors = run_loop(x_train, x_test, config, args.generations, args.n_samples,
-                                               rng, build_training_set=next_training_set, progress=progress)
+                                               rng, real=real, build_training_set=no_prevention, progress=progress)
         out_dir = out_root / f"seed{seed}"
         save_results(out_dir, metrics, saved, noise_floors, config, seed, args)
         print(f"  noise floor W2: train {noise_floors['train']:.3f}, fresh {noise_floors['fresh']:.3f}; saved {out_dir} ({time.time() - t_seed:.0f}s)")
