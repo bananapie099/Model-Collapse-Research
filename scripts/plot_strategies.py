@@ -11,10 +11,11 @@ Figure A: survival curves of the 1% and 3% clusters, one line per condition.
 Figure B: median share / true weight of each rare cluster over generations, one line per condition.
 Figure C: Wasserstein-2 to the real test set (mean ± std), one line per condition, with the fresh noise floor.
 Figure D: share of real pool points kept by each detector, per true cluster (averaged over generations and seeds).
-Figure E: rare-cluster share at the last generation vs total real data used, one point per condition.
+Figure E: rare-cluster share in the second half of the run vs total real data used, one point per condition.
 Tables (printed and saved to <results>/summary.csv and <results>/retention.csv): half-life, extinction and censored
 seeds per rare cluster, share of generations below the extinction threshold (extinction is not always permanent),
-final Wasserstein-2, real data used, detector retention per cluster.
+late share (median over seeds of the mean share / true weight over the second half of the run), final Wasserstein-2,
+real data used, detector retention per cluster.
 """
 
 import argparse
@@ -224,14 +225,17 @@ def real_used(runs):
 
 
 def figure_e(conditions, config, out, threshold):
-    """Final median share / true weight of the two rarest clusters vs total real data used."""
+    """Late share / true weight of the two rarest clusters vs total real data used. Late share = mean share over the
+    second half of the run per seed, median across seeds (one generation alone is too noisy, e.g. for an oscillating
+    trained detector)."""
     rare = sorted(config.rare_idx, key=lambda k: config.weights[k])[:2][::-1]  # 3% then 1%
     fig, axes = plt.subplots(1, len(rare), figsize=(6.2 * len(rare), 4.6), sharex=True)
     for ax, k in zip(axes, rare):
         for name, runs in conditions.items():
             label, color, _ = style(name)
             train, det = real_used(runs)
-            final = np.median(stack(runs, f"share_{k}")[:, -1]) / config.weights[k]
+            G = int(runs[0]["metrics"]["generation"][-1])
+            final = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / config.weights[k]
             alive = sum(extinction(r["metrics"][f"share_{k}"], threshold) is None for r in runs)
             ax.scatter((train + det) / 1000, final, color=color, s=60, label=label, edgecolor="black", lw=0.5,
                        marker="D" if det else "o", zorder=3)
@@ -242,7 +246,7 @@ def figure_e(conditions, config, out, threshold):
         ax.set_xlabel("total real points used per run (thousands; diamonds include detector training data)")
         ax.set_ylim(bottom=-0.05)
         ax.grid(alpha=0.3)
-    axes[0].set_ylabel("median share / true weight at the last generation")
+    axes[0].set_ylabel("share / true weight, generations 51-100\n(mean per seed, median across seeds)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(f"Rare-data preservation vs real data used ({setting(conditions)})")
     fig.tight_layout(rect=(0, 0.12, 1, 1))
@@ -266,6 +270,9 @@ def summary_table(conditions, config, hl, ex, out):
             # Extinction is not always permanent (a trained detector can bring a cluster back), so also report
             # the share of generations 1..G in which the cluster is below the extinction threshold.
             row[f"gens_extinct_{k}"] = f"{np.mean(stack(runs, f'share_{k}')[:, 1:] < ex):.2f}"
+            # Robust to one-generation dips: per seed, mean share / true weight over the second half of the run.
+            late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
+            row[f"late_share_{k}"] = f"{np.median(late):.2f}"
         w2 = stack(runs, "wasserstein2")[:, -1]
         row["final_w2"] = f"{np.mean(w2):.2f} ± {np.std(w2):.2f}"
         train, det = real_used(runs)
