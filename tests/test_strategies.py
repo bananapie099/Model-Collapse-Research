@@ -16,6 +16,7 @@ from src.strategies import (  # noqa: E402
     RealData,
     fresh_real,
     no_prevention,
+    provenance_filter,
     real_injection,
     real_reuse_injection,
 )
@@ -95,6 +96,63 @@ def test_real_samples_used_is_cumulative():
                                  n_eval=500, n_wasserstein=200)
         used = [row["real_samples_used"] for row in metrics]
         assert used == [N + g * per_gen for g in range(G + 1)], (strategy, used)
+
+
+def test_provenance_pool_composition():
+    """The pool has 2 * n_pool points, a share r of them fresh real."""
+    _, _, _, gmm, synthetic, real, rng = setup()
+    for r, n_real_pool in [(0.5, 1500), (0.3, 900)]:
+        _, _, log = provenance_filter("symmetric", acc=0.8, r=r)(gmm, synthetic, real, rng)
+        assert log["pool_real"] == n_real_pool and log["pool_synthetic"] == 3000 - n_real_pool
+
+
+def test_provenance_perfect_detector_keeps_only_real():
+    _, x_train, _, gmm, synthetic, real, rng = setup()
+    x, n_real, log = provenance_filter("symmetric", acc=1.0)(gmm, synthetic, real, rng)
+    assert x.shape == (N, 2) and n_real == N
+    assert log["train_real_share"] == 1.0 and log["det_acc"] == 1.0
+    assert not contains_rows(synthetic, x[:20]) and not contains_rows(x_train, x[:20])
+
+
+def test_provenance_uninformative_detector_keeps_half_real():
+    _, _, _, gmm, synthetic, real, rng = setup()
+    shares = [provenance_filter("symmetric", acc=0.5)(gmm, synthetic, real, rng)[2]["train_real_share"]
+              for _ in range(5)]
+    assert abs(np.mean(shares) - 0.5) < 0.03, shares
+
+
+def test_provenance_training_set_size_and_logs():
+    """Every detector returns exactly n points and all extra logs."""
+    config, _, _, gmm, synthetic, real, rng = setup()
+    keys = {"train_size", "train_real_share", "pool_real", "pool_synthetic", "det_acc", "det_acc_real",
+            "det_acc_synthetic"} | {f"retain_real_{k}" for k in range(config.n_components)}
+    for detector in ("symmetric", "biased", "trained"):
+        x, n_real, log = provenance_filter(detector, acc=0.95)(gmm, synthetic, real, rng)
+        assert x.shape == (N, 2) and log["train_size"] == N and 0 < n_real <= N
+        assert keys <= set(log), (detector, keys - set(log))
+        assert ("detector_real_used" in log) == (detector == "trained")
+
+
+def test_density_biased_detector_removes_rare_real_data_more():
+    """Overall real accuracy stays ~acc, but the 1% cluster (all low density) keeps only ~1 - 12.5%."""
+    _, _, _, gmm, synthetic, real, rng = setup()
+    _, _, log = provenance_filter("biased", acc=0.95, n_pool=20_000)(gmm, synthetic, real, rng)
+    assert abs(log["det_acc_real"] - 0.95) < 0.01, log["det_acc_real"]
+    assert abs(log["retain_real_5"] - 0.875) < 0.05 and log["retain_real_0"] > 0.95, log
+
+
+def test_loop_writes_extra_columns():
+    """Extra logs become metrics columns: NaN in row 0, detector_real_used summed over generations."""
+    config, x_train, x_test, *_ = setup()
+    rng = np.random.default_rng(0)
+    real = RealData.from_seed(x_train, config, 0)
+    metrics, _, _ = run_loop(x_train, x_test, config, 2, N, rng, real=real,
+                             build_training_set=provenance_filter("trained"), n_eval=500, n_wasserstein=200,
+                             w2_every=2)
+    assert all(set(row) == set(metrics[0]) for row in metrics)
+    assert np.isnan(metrics[0]["det_acc"]) and not np.isnan(metrics[1]["det_acc"])
+    assert [row["detector_real_used"] for row in metrics] == [0, 1000, 2000]
+    assert np.isnan(metrics[1]["wasserstein2"]) and not np.isnan(metrics[2]["wasserstein2"])
 
 
 if __name__ == "__main__":

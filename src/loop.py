@@ -16,6 +16,8 @@ from src.data import assign_true_cluster, rare_share, sample_real
 # merged the 1% cluster into a neighbour (see scripts/check_gen0_coverage.py).
 GMM_KWARGS = {"covariance_type": "full", "n_init": 50}
 SAVE_GENERATIONS = (0, 10, 50, 100)
+# Extra logs that a strategy reports per generation but the loop writes as running totals.
+CUMULATIVE_EXTRAS = ("detector_real_used",)
 N_EVAL = 10_000
 N_WASSERSTEIN = 2_000
 
@@ -44,8 +46,9 @@ def sample_gmm(gmm, n, rng):
 def next_training_set(gmm, synthetic, real, rng):
     """Build the next generation's training set. No prevention: the synthetic samples only.
 
-    Same signature as the strategies in src/strategies.py (which also return the number of
-    real samples used); a strategy that returns only an array counts as using no real data.
+    Same signature as the strategies in src/strategies.py, which return (training set, number of
+    real samples) or (training set, number of real samples, dict of extra logs); a strategy that
+    returns only an array counts as using no real data.
     """
     return synthetic
 
@@ -61,9 +64,16 @@ def subsample(x, n, rng):
     return x if n >= len(x) else x[rng.choice(len(x), size=n, replace=False)]
 
 
+def _unpack(out):
+    """(training set, n_real, extra logs) from any of the strategy return forms."""
+    if not isinstance(out, tuple):
+        return out, 0, {}
+    return out[0], out[1], (out[2] if len(out) > 2 else {})
+
+
 def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
              build_training_set=next_training_set, save_generations=SAVE_GENERATIONS,
-             n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, progress=None):
+             n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, w2_every=1, progress=None):
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
@@ -74,7 +84,11 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
     Returns (metrics, saved, noise_floors):
       metrics: list of dicts, one per generation (shares, Wasserstein distance and
                real_samples_used = real points in the training sets of generations 0..g,
-               counting the n_train real points of generation 0),
+               counting the n_train real points of generation 0). The Wasserstein distance
+               is computed only every w2_every generations and at the last one (NaN otherwise).
+               Extra logs returned by the strategy describe how generation g's training set
+               was built, so they go in row g (NaN in row 0; CUMULATIVE_EXTRAS are summed
+               over generations and start at 0),
       saved: {g: training set of generation g} for the requested generations
              (clamped to n_generations if it is smaller),
       noise_floors: distance a perfect model would still get, from real data only:
@@ -92,6 +106,7 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
     metrics, saved = [], {}
     train = x_train
     real_used = len(x_train)
+    extra, totals = {}, {}
     for g in range(n_generations + 1):
         if g in save_at:
             saved[g] = train
@@ -101,15 +116,27 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
         rare, typical, per_cluster, off = rare_share(assign_true_cluster(x_eval, config), config)
         row = {"generation": g}
         row.update({f"share_{k}": float(per_cluster[k]) for k in range(K)})
+        w2 = wasserstein2(x_eval[:n_wasserstein], test_sub) if g % w2_every == 0 or g == n_generations else np.nan
         row.update({"rare_share": rare, "typical_share": typical, "off_distribution_share": off,
-                    "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub),
-                    "real_samples_used": real_used})
+                    "wasserstein2": w2, "real_samples_used": real_used})
+        row.update(extra)
         metrics.append(row)
         if progress:
             progress(row)
 
         if g < n_generations:
             out = build_training_set(gmm, sample_gmm(gmm, n_samples, rng), real, rng)
-            train, n_real = out if isinstance(out, tuple) else (out, 0)
+            train, n_real, extra = _unpack(out)
             real_used += n_real
+            extra = dict(extra)
+            for key in CUMULATIVE_EXTRAS:
+                if key in extra:
+                    totals[key] = totals.get(key, 0) + extra[key]
+                    extra[key] = totals[key]
+
+    # Same columns in every row: extra logs missing from a row (e.g. row 0) are NaN, totals start at 0.
+    keys = list(dict.fromkeys(k for row in metrics for k in row))
+    for row in metrics:
+        for k in keys:
+            row.setdefault(k, 0 if k in CUMULATIVE_EXTRAS else np.nan)
     return metrics, saved, noise_floors
