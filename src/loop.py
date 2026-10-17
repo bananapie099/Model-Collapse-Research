@@ -60,7 +60,8 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
-    and is evaluated on n_eval samples labelled with the TRUE mixture posterior.
+    and is evaluated on n_eval samples labelled with the TRUE mixture (points more than
+    3 true std from their most likely cluster count as off-distribution).
     Returns (metrics, saved, noise_floors):
       metrics: list of dicts, one per generation (shares and Wasserstein distance),
       saved: {g: training set of generation g} for the requested generations
@@ -85,10 +86,10 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
         gmm = fit_gmm(train, K, rng)
 
         x_eval = sample_gmm(gmm, n_eval, rng)
-        rare, typical, per_cluster = rare_share(assign_true_cluster(x_eval, config), config)
+        rare, typical, per_cluster, off = rare_share(assign_true_cluster(x_eval, config), config)
         row = {"generation": g}
         row.update({f"share_{k}": float(per_cluster[k]) for k in range(K)})
-        row.update({"rare_share": rare, "typical_share": typical,
+        row.update({"rare_share": rare, "typical_share": typical, "off_distribution_share": off,
                     "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub)})
         metrics.append(row)
         if progress:
