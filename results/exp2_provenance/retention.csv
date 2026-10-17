@@ -1,0 +1,7 @@
+condition,cluster 0,cluster 1,cluster 2,cluster 3,cluster 4,cluster 5,synthetic removed
+provenance_symmetric_acc0.5,0.499,0.500,0.500,0.500,0.503,0.503,0.500
+provenance_symmetric_acc0.8,0.799,0.800,0.800,0.799,0.801,0.800,0.800
+provenance_symmetric_acc0.95,0.950,0.950,0.950,0.950,0.950,0.952,0.950
+provenance_symmetric_acc1,1.000,1.000,1.000,1.000,1.000,1.000,1.000
+provenance_biased_acc0.95,0.954,0.953,0.951,0.937,0.908,0.874,0.950
+provenance_trained,0.504,0.504,0.504,0.507,0.515,0.532,0.955
