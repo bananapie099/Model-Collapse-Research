@@ -12,11 +12,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.data import make_config, sample_real  # noqa: E402
 from src.loop import fit_gmm, next_training_set, run_loop, sample_gmm  # noqa: E402
+from src.quality import density_coverage  # noqa: E402
 from src.strategies import (  # noqa: E402
     RealData,
     fresh_real,
     no_prevention,
     provenance_filter,
+    quality_filter,
     real_data_injection,
     real_reuse_injection,
 )
@@ -165,6 +167,103 @@ def test_loop_writes_extra_columns():
     assert np.isnan(metrics[0]["det_acc"]) and not np.isnan(metrics[1]["det_acc"])
     assert [row["detector_real_used"] for row in metrics] == [0, 1000, 2000]
     assert np.isnan(metrics[1]["wasserstein2"]) and not np.isnan(metrics[2]["wasserstein2"])
+
+
+def test_quality_filter_returns_n_points():
+    """Every scorer and keep level returns exactly n points and the filter logs."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    for scorer in ("self", "reference"):
+        for keep in (0.9, 0.5, 0.25):
+            x, n_real, log = quality_filter(scorer, keep, seed=0, x_train=x_train, config=config)(
+                gmm, synthetic, real, rng)
+            assert x.shape == (N, 2) and n_real == 0
+            assert log["n_candidates"] == int(np.ceil(round(N / keep, 9)))
+            assert {f"filter_retention_{k}" for k in range(6)} | {f"train_comp_{k}" for k in range(6)} <= set(log)
+
+
+def test_quality_filter_keep1_is_no_prevention():
+    """keep = 1 returns synthetic unchanged, and a short run equals no prevention."""
+    config, x_train, x_test, gmm, synthetic, real, rng = setup()
+    assert quality_filter("self", 1.0, seed=0)(gmm, synthetic, real, rng) == (synthetic, 0)
+    runs = []
+    for strategy in (no_prevention, quality_filter("self", 1.0, seed=0)):
+        metrics, _, _ = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
+                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
+                                 n_eval=500, n_wasserstein=200)
+        runs.append(metrics)
+    assert runs[0] == runs[1]
+
+
+def test_quality_filter_self_keeps_highest_scores():
+    """The self scorer keeps exactly the n candidates with the highest gmm.score_samples."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    x, _, log = quality_filter("self", 0.5, seed=0)(gmm, synthetic, real, rng)
+    scores = gmm.score_samples(x)
+    extra = sample_gmm(gmm, N, np.random.default_rng(np.random.SeedSequence(0, spawn_key=(5,))))
+    all_scores = np.sort(gmm.score_samples(np.concatenate([synthetic, extra])))[::-1]
+    assert np.allclose(np.sort(scores)[::-1], all_scores[:N])
+    assert contains_rows(np.concatenate([synthetic, extra]), x)
+
+
+def test_quality_filter_real_frac():
+    """real_frac = 0.1: 900 filtered synthetic points + exactly 100 new real points."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    x, n_real, _ = quality_filter("self", 0.5, real_frac=0.1, seed=0)(gmm, synthetic, real, rng)
+    extra = sample_gmm(gmm, N, np.random.default_rng(np.random.SeedSequence(0, spawn_key=(5,))))
+    from_model = np.array([tuple(r) in {tuple(c) for c in np.concatenate([synthetic, extra])} for r in x])
+    assert x.shape == (N, 2) and n_real == 100 and from_model.sum() == 900
+    assert not from_model[-100:].all()  # shuffled, not appended
+
+
+def test_quality_filter_never_touches_loop_rng():
+    """The loop rng state is the same after one call with keep = 0.5 as with keep = 1.0 (also for the reference
+    scorer and with fresh real data)."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    state = rng.bit_generator.state
+    quality_filter("self", 1.0, seed=0)(gmm, synthetic, real, rng)
+    assert rng.bit_generator.state == state
+    for kwargs in ({"scorer": "self"}, {"scorer": "reference"}, {"scorer": "self", "real_frac": 0.1}):
+        quality_filter(keep=0.5, seed=0, x_train=x_train, config=config, **kwargs)(gmm, synthetic, real, rng)
+        assert rng.bit_generator.state == state, kwargs
+
+
+def test_density_coverage_same_distribution():
+    """Two large samples of the same distribution have density and coverage close to 1."""
+    config = make_config()
+    a, _ = sample_real(5_000, np.random.default_rng(1), config)
+    b, _ = sample_real(5_000, np.random.default_rng(2), config)
+    density, coverage = density_coverage(a, b)
+    assert abs(density - 1) < 0.05 and abs(coverage - 1) < 0.05, (density, coverage)
+
+
+def test_density_coverage_hand_example():
+    """1D example with k = 1: real 0, 1, 3 have NN radii 1, 1, 2; fake 0.5 is in 2 balls, fakes 10 and 20 in none.
+    density = (2 + 0 + 0) / (1 * 3) = 2/3; coverage: real 0 and 1 have a fake within their radius, real 3 does not.
+    (prdc also needs k + 2 fake points for their own k-NN radii.)"""
+    real = np.array([[0.0], [1.0], [3.0]])
+    fake = np.array([[0.5], [10.0], [20.0]])
+    density, coverage = density_coverage(real, fake, k=1)
+    assert np.isclose(density, 2 / 3) and np.isclose(coverage, 2 / 3), (density, coverage)
+
+
+def test_quality_every_zero_leaves_columns_unchanged():
+    """quality_every = 0 writes the same columns as before; quality_every > 0 adds the quality columns, NaN in
+    between, without changing any other value."""
+    config, x_train, x_test, *_ = setup()
+    out = {}
+    for every in (0, 2):
+        out[every] = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
+                              real=RealData.from_seed(x_train, config, 0), n_eval=500, n_wasserstein=200,
+                              quality_every=every)
+    base = ["generation"] + [f"share_{k}" for k in range(6)] + ["rare_share", "typical_share",
+                                                                 "off_distribution_share", "wasserstein2",
+                                                                 "real_samples_used"]
+    assert list(out[0][0][0]) == base and set(out[0][2]) == {"train", "fresh"}
+    quality = ["true_loglik", "density", "coverage", "total_variance"]
+    assert list(out[2][0][0]) == base + quality and "fresh_density" in out[2][2]
+    for row0, row2 in zip(out[0][0], out[2][0]):
+        assert {k: row2[k] for k in base} == row0
+    assert [np.isnan(row["density"]) for row in out[2][0]] == [False, True, False, False]
 
 
 if __name__ == "__main__":

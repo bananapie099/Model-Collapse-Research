@@ -19,18 +19,20 @@ written as extra metrics.csv columns.
 import warnings
 
 import numpy as np
-from scipy.stats import multivariate_normal
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPClassifier
 
-from src.data import sample_real
-from src.loop import _new_seed, sample_gmm
+from src.data import OFF_DISTRIBUTION, assign_true_cluster, sample_real, true_log_density
+from src.loop import _new_seed, fit_gmm, sample_gmm
 
 # Spawn keys of SeedSequence(seed): 0 and 1 are the dataset's train and test streams
 # (scripts/make_dataset.py), 2 is the loop (scripts/run_no_prevention.py), 3 is fresh real
-# data for training sets and 4 is fresh labelled real data for training a detector.
+# data for training sets, 4 is fresh labelled real data for training a detector, 5 is the
+# quality filter's extra model samples and 6 is fitting the quality filter's reference GMM.
 REAL_SPAWN_KEY = (3,)
 DETECTOR_SPAWN_KEY = (4,)
+FILTER_SPAWN_KEY = (5,)
+REFERENCE_SPAWN_KEY = (6,)
 
 
 class RealData:
@@ -124,14 +126,6 @@ def real_reuse_injection(frac):
 LOW_DENSITY_QUANTILE = 0.1  # "low density" = the lowest 10% of the true distribution
 LOW_DENSITY_FACTOR = 3.0    # real points there are wrongly flagged 3x as often as elsewhere
 _DENSITY_SAMPLES = 200_000
-
-
-def true_log_density(points, config):
-    """log p(x) under the true mixture."""
-    return np.logaddexp.reduce(np.column_stack([
-        np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
-        for k in range(config.n_components)
-    ]), axis=1)
 
 
 def low_density_threshold(config, q=LOW_DENSITY_QUANTILE):
@@ -254,4 +248,74 @@ def provenance_filter(detector="symmetric", acc=0.95, r=0.5, n_pool=1_500):
         log.update(extra)
         return points[keep], n_real, log
     build.__name__ = name
+    return build
+
+
+# ---------------------------------------------------------------------------------------------
+# Quality filtering
+# ---------------------------------------------------------------------------------------------
+
+SCORERS = ("self", "reference")
+
+
+def quality_filter(scorer="self", keep=0.5, real_frac=0.0, seed=None, x_train=None, config=None):
+    """Strategy: cherry-pick the model's highest-scoring samples (Alemohammad et al. 2024).
+
+    scorer: "self" scores with the current model (gmm.score_samples), "reference" with a reference GMM
+    fitted once on x_train (fit_gmm, stream SeedSequence(seed, spawn_key=REFERENCE_SPAWN_KEY)) and never
+    refitted. keep: share of the candidates kept. Create one strategy per seed: it holds per-seed state
+    (the filter stream SeedSequence(seed, spawn_key=FILTER_SPAWN_KEY) and the reference GMM).
+
+    Each generation, with n = len(synthetic):
+      1. keep = 1 and real_frac = 0: return synthetic unchanged (no prevention),
+      2. candidates = synthetic + ceil(n / keep) - n extra model samples drawn with the filter stream,
+      3. score every candidate,
+      4. keep the n_syn highest-scoring candidates (n_syn, m = _split(n, real_frac)), in candidate order;
+         if m > 0, add m fresh real points and shuffle with real.rng, as real_data_injection does.
+    The loop `rng` is never used, so the loop stream is identical to no prevention.
+    Extra logs: keep, real_frac, n_candidates, filter_retention_k (share of the candidates of true cluster k
+    that were kept, 3-std rule, NaN if none), filter_retention_off (the same for off-distribution
+    candidates) and train_comp_k (share of the training set in true cluster k).
+    """
+    if scorer not in SCORERS:
+        raise ValueError(f"scorer must be one of {SCORERS}, got {scorer!r}")
+    if not 0 < keep <= 1:
+        raise ValueError(f"keep must be in (0, 1], got {keep}")
+    _split(1, real_frac)  # checks real_frac
+    if seed is None:
+        raise ValueError("quality_filter needs the seed for its random streams")
+    filter_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=FILTER_SPAWN_KEY))
+    reference = None
+    if scorer == "reference":
+        if x_train is None or config is None:
+            raise ValueError("the reference scorer needs x_train and config")
+        reference_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=REFERENCE_SPAWN_KEY))
+        reference = fit_gmm(x_train, config.n_components, reference_rng)
+
+    def build(gmm, synthetic, real, rng):
+        n = len(synthetic)
+        n_syn, m = _split(n, real_frac)
+        if keep == 1.0 and m == 0:
+            return synthetic, 0
+        n_extra = int(np.ceil(round(n / keep, 9))) - n  # round first: 1000 / 0.1 is 10000.000000000002
+        candidates = synthetic if n_extra == 0 else np.concatenate([synthetic, sample_gmm(gmm, n_extra, filter_rng)])
+        scores = (gmm if reference is None else reference).score_samples(candidates)
+        kept = np.zeros(len(candidates), bool)
+        kept[np.argsort(-scores, kind="stable")[:n_syn]] = True
+        train = candidates[kept]
+        if m > 0:
+            train = np.concatenate([train, real.fresh(m)])
+            train = train[real.rng.permutation(len(train))]
+
+        K = real.config.n_components
+        labels = assign_true_cluster(candidates, real.config)
+        train_labels = assign_true_cluster(train, real.config)
+        log = {"keep": keep, "real_frac": real_frac, "n_candidates": len(candidates)}
+        for k in [*range(K), OFF_DISTRIBUTION]:
+            in_k = labels == k
+            name = "off" if k == OFF_DISTRIBUTION else k
+            log[f"filter_retention_{name}"] = float(kept[in_k].mean()) if in_k.any() else np.nan
+        log.update({f"train_comp_{k}": float(np.mean(train_labels == k)) for k in range(K)})
+        return train, m, log
+    build.__name__ = f"quality_{scorer}_keep{keep:g}" + (f"_real{real_frac:g}" if real_frac else "")
     return build
