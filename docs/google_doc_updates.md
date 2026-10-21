@@ -1,0 +1,160 @@
+### Update 17 Oct 2026 — Experiment 2: provenance filtering
+
+**What was done**
+
+We tested data provenance filtering on the 2D testbed (6 clusters, 39/30/20/7/3/1%, rare = 7/3/1%). Each generation
+the model sees a "web" of 3,000 points: half fresh real data, half samples from the current model. A detector labels
+every point real or AI-made, and the next model trains on 1,000 points drawn from those judged real. We compared:
+
+- simulated detectors that are right with a fixed probability everywhere: 50% (no information, i.e. plain web
+  mixing), 80%, 95% and 100% (perfect provenance),
+- a biased simulated detector: 95% right overall, but real points in the rarest 10% of the data are wrongly removed
+  three times as often (12.5% instead of 4.2%),
+- a trained detector: a small neural network retrained every generation on 1,000 extra real points and 1,000 model
+  samples, labelling a point real if it thinks the chance is above 50%,
+- baselines: no prevention, fresh real data every generation, and mixing in 95% fresh real data (the real share the
+  95% detector delivers, so both use the same amount of real data).
+
+20 seeds, 100 generations, 1,000 points per generation. Everything else as in Experiment 1 (50 random starts, 3-std
+counting rule, share divided by the true weight). The no-prevention numbers are the Experiment 1 run, which has the
+exact same settings.
+
+**Results**
+
+Extinction: median generation (seeds that never went extinct out of 20). "Time extinct": share of generations in
+which the cluster was below 0.1%. "Late share": share / true weight averaged over generations 51–100 (1.0 = fully
+preserved). Real data used: real points in training sets over the whole run; the trained detector needs another
+100,000 real points to train the detector.
+
+| Condition | 3% cluster: extinction (never extinct) | 1% cluster: extinction (never extinct) | 1% cluster: time extinct | 1% cluster: late share | Real data used | Final Wasserstein-2 |
+|---|---|---|---|---|---|---|
+| No prevention | 59 (6 of 20) | 20 (2 of 20) | 61% | 0.01 | 1,000 | 2.87 ± 1.09 |
+| Detector 50% (plain mixing) | never (20 of 20) | never (11 of 20) | 1% | 0.95 | 51,000 | 0.75 ± 0.25 |
+| Detector 80% | never (20 of 20) | never (15 of 20) | 0% | 1.00 | 81,000 | 0.76 ± 0.19 |
+| Detector 95% | never (20 of 20) | never (15 of 20) | 0% | 0.97 | 96,000 | 0.75 ± 0.22 |
+| Detector 100% | never (20 of 20) | never (14 of 20) | 0% | 0.99 | 101,000 | 0.73 ± 0.22 |
+| Biased detector 95% | never (20 of 20) | never (11 of 20) | 1% | 0.91 | 96,000 | 0.72 ± 0.22 |
+| Trained detector | 2.5 (0 of 20) | 1.5 (0 of 20) | 28% | 1.26 (swings between 0 and about 2) | 76,000 + 100,000 | 4.69 ± 0.58 |
+| Real injection 95% | never (20 of 20) | never (10 of 20) | 1% | 0.98 | 96,000 | 0.75 ± 0.26 |
+| Fresh real data | never (20 of 20) | never (15 of 20) | 0% | 0.98 | 101,000 | 0.82 ± 0.29 |
+
+The fresh noise floor is 0.64. With fresh real data in every generation, a cluster can drop to zero for a single
+generation (one fit misses it) and come back the next. That is why even the upper bound shows "extinctions" of the 1%
+cluster in 5 of 20 seeds, and why "time extinct" and "late share" are the better comparison here.
+
+**Does the detector remove rare real data? (key hypothesis)**
+
+Share of real points the detector keeps, by cluster (averaged over all generations and seeds):
+
+| Detector | 39% | 30% | 20% | 7% | 3% | 1% | AI-made points removed |
+|---|---|---|---|---|---|---|---|
+| 50% | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 |
+| 80% | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 |
+| 95% | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 |
+| 100% | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Biased 95% | 0.95 | 0.95 | 0.95 | 0.94 | 0.91 | 0.87 | 0.95 |
+| Trained | 0.50 | 0.50 | 0.50 | 0.51 | 0.52 | 0.53 | 0.955 |
+
+- The trained detector does **not** remove rare real data more often. On average it keeps slightly more of it (53% of
+  the 1% cluster vs 50% of the typical clusters), because the model under-produces rare clusters, so real points there
+  look clearly real.
+- But the trained detector is harmful anyway. It keeps a whole region when the model under-produces it and throws the
+  whole region away (real data included) when the model over-produces it. Clusters therefore swing between gone and
+  doubled from one generation to the next. All rare clusters hit zero within a few generations and spend about a
+  quarter of the time there, and the distance to the real data ends worse than with no prevention at all.
+- A detector that is biased against rare real data does hurt rare data, even at 95% accuracy: the 1% cluster keeps
+  0.91 of its weight instead of 0.97, and never goes extinct in 11 seeds instead of 15.
+
+Main findings:
+- Any filter that lets a steady stream of real data through prevents collapse. Even a useless detector (50%, plain
+  mixing) keeps the 1% cluster at 0.95 of its true weight, against 0.01 with no prevention.
+- At the same amount of real data, a 95% detector, mixing in 95% real data and fresh real data perform the same. In
+  this setup the value of provenance filtering is simply the real data it lets through.
+- Detector accuracy matters little here because half of the web is real. It matters for rare data when the detector's
+  errors fall on rare real points (biased detector).
+- A real-vs-AI classifier with a hard yes/no rule makes training unstable and destroys rare data. How a detector
+  decides matters more than how accurate it is on average.
+
+Runtime: about 2.8 hours of computing in total, 43 minutes on 4 parallel processes.
+
+**Still to do**
+
+- Repeat with less real data on the web (e.g. 10–20% real), where detector quality should matter much more.
+- Try a trained detector that keeps each point with its estimated chance of being real, instead of a hard yes/no cut,
+  to see whether the swings disappear.
+- Compare with the other strategies (quality filtering, verification) at the same real-data budget, and repeat on MNIST.
+
+---
+
+### Update 17 Oct 2026 — Experiment 1 fixes
+
+**What was updated**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Testbed 1, real data | 5 clusters, 40/30/20/7/3% | 6 clusters on a circle (radius 5, variance 0.5), 39/30/20/7/3/1%. Rare and typical clusters alternate around the circle. 1,000 training and 10,000 test points per seed. | The doc was out of date; the code already had an extra 1% cluster. |
+| Testbed 1, rare vs typical | 7% and 3% | 7%, 3% and 1% | Same as above. |
+| Testbed 1, model | GaussianMixture, K = 5 | GaussianMixture, K = 6, full covariance, n_init = 50, the same in every generation | K must match the number of clusters. With few random starts the first model often missed the rarest cluster, so part of its loss happened before any recursion. The first model finds every cluster in 8, 14 and 19 of 20 seeds with 1, 10 and 50 starts. |
+| Testbed 1, seeds | 5 | 20 | Rare shares behave like a random walk. With 5 seeds the 7% half-life rested on 3 seeds. |
+| Testbed 1, runtime | Seconds | About 2 min per seed (97–148 s). 20 seeds take about 40 min in one process, or about 10 min split over 4 parallel processes. | Measured on the new runs. Most of the time is the exact Wasserstein distance and the 50 random starts. |
+| Extra for SQ1 | 1% instead of 5% | 2D: rarest cluster 1% vs 0.5%. MNIST: rare digit 5% vs 1%. | The old sentence only fitted MNIST. |
+| Strategy 1 and ★ | "Fresh real samples", not defined | Fresh real data is newly drawn from the true mixture each generation. Optional variant: reuse the original training data instead. | The code reused the same 1,000 training points, which is a different strategy. |
+| Metrics, counting | Not defined | A point counts for a cluster only if it lies within 3 standard deviations of that cluster's true centre. All other points are off-distribution, and their share is reported separately. | Points far from every cluster were counted as rare data, so dead clusters looked alive. Even a perfect model has about 1.1% off-distribution points. |
+| Metrics, SQ1 | Normalised to generation 0 | Share divided by the true weight (1.0 = perfectly preserved). Half-life: first generation where share / true weight is 0.5 or less. Extinction: first generation where the share is below 0.001 (fewer than 10 of 10,000 evaluation samples). Runs that never get there are censored ("> 100"), and the number of censored seeds is reported. | Normalising to the generation-0 model hid any loss at generation 0. |
+| Metrics, noise floor | Real-train vs real-test | Two floors: train floor (1,000 training points vs test) and fresh floor (2,000 new real points vs test). The fresh floor is the fair baseline. | Only the fresh floor has the same sample sizes as the model curve. |
+| Metrics, supporting | Wasserstein distance | Exact Wasserstein-2 distance between 2,000 model samples and a fixed set of 2,000 test points | States exactly what is computed. |
+| Figures rule | All line plots mean ± std | Rare shares: one thin line per seed plus the median, and survival curves (fraction of seeds in which each cluster is not yet extinct). Mean ± std only for smooth metrics such as the Wasserstein distance. Every figure states n per generation and the number of seeds. | Averaging random walks gave a curve that matched no real run. |
+| SQ3 wording | "uncommon data" | "rare data" | Same term everywhere. |
+
+**New results**
+
+No prevention, n = 1,000 per generation, G = 100. Each cell gives the median over seeds, then the mean over seeds
+that reached the threshold, then the number of censored seeds (never reached it). "First run" is the old run with 5
+seeds and the old settings; its extinction was recomputed with the new threshold but the old counting rule.
+"10 starts" is the 20-seed run with all fixes but n_init = 10. "50 starts" is the current run.
+
+Default setting (rarest cluster 1%):
+
+| | 7% cluster | 3% cluster | 1% cluster |
+|---|---|---|---|
+| Half-life, first run (5 seeds) | 81 (43.7; 2 of 5) | 24 (25.4; 0 of 5) | 4 (3.6; 0 of 5) |
+| Half-life, 10 starts | 27 (32.9; 2 of 20) | 27.5 (25.1; 4 of 20) | 3 (5.5; 0 of 20) |
+| Half-life, 50 starts | 62 (34.2; 7 of 20) | 11.5 (12.9; 3 of 20) | 5.5 (12.8; 1 of 20) |
+| Extinction, first run (5 seeds) | > 100 (–; 5 of 5) | 33 (35.5; 1 of 5) | 2 (2.8; 0 of 5) |
+| Extinction, 10 starts | > 100 (69.9; 13 of 20) | 72 (52.8; 7 of 20) | 6 (13.8; 0 of 20) |
+| Extinction, 50 starts | > 100 (72.9; 12 of 20) | 59 (44.2; 6 of 20) | 20 (28.1; 2 of 20) |
+
+Final Wasserstein-2 at generation 100 (mean ± std): first run 3.02 ± 1.01, 10 starts 2.85 ± 0.96, 50 starts
+2.87 ± 1.09. Fresh noise floor: 0.64.
+
+Rarer setting (rarest cluster 0.5%, other weights rescaled):
+
+| | 7% cluster | 3% cluster | 0.5% cluster |
+|---|---|---|---|
+| Half-life, 10 starts | 43.5 (31.7; 6 of 20) | 15.5 (12.7; 5 of 20) | 1 (2.1; 0 of 20) |
+| Half-life, 50 starts | 63.5 (34.8; 8 of 20) | 38.5 (29.5; 7 of 20) | 2.5 (4.1; 1 of 20) |
+| Extinction, 10 starts | > 100 (73.2; 14 of 20) | > 100 (26.8; 10 of 20) | 1 (6.2; 0 of 20) |
+| Extinction, 50 starts | > 100 (56.3; 17 of 20) | 71 (38.8; 9 of 20) | 3 (4.7; 3 of 20) |
+
+Final Wasserstein-2 (mean ± std): 10 starts 2.85 ± 0.72, 50 starts 3.20 ± 0.90.
+
+Generation-0 coverage (the first model has a component within 3 std of every true cluster), seeds 0–19. Every miss
+is the rarest cluster.
+
+| Random starts | 1 | 10 | 50 |
+|---|---|---|---|
+| Rarest cluster 1% | 8 of 20 | 14 of 20 | 19 of 20 |
+| Rarest cluster 0.5% | 2 of 20 | 9 of 20 | 15 of 20 |
+
+What the numbers say:
+- The rarest cluster is lost first in every setting. With 50 starts the 1% cluster dies in 18 of 20 seeds (median generation 20) and the 0.5% cluster in 17 of 20 (median generation 3).
+- More random starts mainly change the rarest cluster: with 10 starts the 1% cluster died by generation 6 (median) and in every seed, partly because the first model had already missed it.
+- The 3% cluster dies in 14 of 20 seeds and the 7% cluster in 8 of 20. Their half-lives move a lot between runs (for example 27 vs 62 for the 7% cluster), which shows how noisy these random walks are, even with 20 seeds.
+- Typical clusters stay close to their true weight and never die with 50 starts.
+- The 0.5% cluster is still missed by the first model in 5 of 20 seeds, so in the rarer setting part of the loss is fitting, not recursion.
+
+**Still to do**
+
+- Run the prevention strategies (fresh real data, real-data injection with new and reused data) with 20 seeds and compare them with no prevention.
+- Decide whether 20 seeds are enough for the 7% and 3% clusters, whose half-lives vary a lot between runs, or report survival curves as the main result.
+- Repeat the setup on MNIST with the same metrics and figure rules.

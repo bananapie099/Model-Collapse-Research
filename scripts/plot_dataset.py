@@ -41,7 +41,7 @@ def cluster_label(k, config, share):
 
 def plot_scatter(x, y, config, seed, out):
     """Scatter of the training set with 1 and 2 std ellipses of each true component."""
-    _, _, share = rare_share(y, config)
+    _, _, share, _ = rare_share(y, config)
     fig, ax = plt.subplots(figsize=(7, 7))
     for k in range(config.n_components):
         c = COLORS[k % len(COLORS)]
@@ -65,7 +65,7 @@ def plot_scatter(x, y, config, seed, out):
 
 def plot_weights(y, config, seed, out):
     """Bar chart of true weight vs empirical share per cluster."""
-    _, _, share = rare_share(y, config)
+    _, _, share, _ = rare_share(y, config)
     K = config.n_components
     idx = np.arange(K)
     fig, ax = plt.subplots(figsize=(7, 4))

@@ -52,8 +52,8 @@ def main():
     out, config, y_train, y_test = generate_dataset(args.seed, args.n_train, args.n_test, args.rarest_weight)
     print(f"Saved {out.relative_to(ROOT)}")
 
-    rare_tr, typ_tr, share_tr = rare_share(y_train, config)
-    rare_te, typ_te, share_te = rare_share(y_test, config)
+    rare_tr, typ_tr, share_tr, _ = rare_share(y_train, config)
+    rare_te, typ_te, share_te, _ = rare_share(y_test, config)
     print(f"\n{'cluster':>7} {'type':>8} {'true':>7} {'train':>7} {'test':>7}")
     for k in range(config.n_components):
         kind = "rare" if k in config.rare_idx else "typical"

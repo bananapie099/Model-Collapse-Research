@@ -128,21 +128,62 @@ def true_log_posterior(points, config=None):
     return log_joint - log_norm
 
 
-def assign_true_cluster(points, config=None):
+MAX_STD = 3.0
+OFF_DISTRIBUTION = -1
+
+
+def mahalanobis(points, mean, cov):
+    """Mahalanobis distance of each point to `mean` under covariance `cov`, shape (n,)."""
+    diff = np.atleast_2d(points) - mean
+    return np.sqrt(np.einsum("ni,ij,nj->n", diff, np.linalg.inv(cov), diff))
+
+
+def assign_true_cluster(points, config=None, max_std=MAX_STD):
     """Assign any points (real or model generated) to their most likely true component.
 
-    Uses only the true mixture posterior, never a fitted model.
+    Uses only the true mixture, never a fitted model. A point keeps its most likely
+    component k only if its Mahalanobis distance to mean k (true covariance of k) is
+    <= max_std; otherwise it is labelled OFF_DISTRIBUTION (-1). max_std=None gives
+    the old behaviour: every point gets a component, however far away it is.
+    Note: even exact samples from the true mixture lie beyond 3 std with probability
+    exp(-4.5) ~ 1.1% (2D), so a perfect model has ~1.1% off-distribution points.
     """
-    return np.argmax(true_log_posterior(points, config), axis=1)
+    config = config or make_config()
+    points = np.atleast_2d(points)
+    labels = np.argmax(true_log_posterior(points, config), axis=1)
+    if max_std is None:
+        return labels
+    for k in range(config.n_components):
+        mask = labels == k
+        far = mahalanobis(points[mask], config.means[k], config.covs[k]) > max_std
+        labels[np.flatnonzero(mask)[far]] = OFF_DISTRIBUTION
+    return labels
+
+
+def covered_clusters(fitted_means, config=None, max_std=MAX_STD):
+    """Boolean (K,): true component k is matched if some fitted mean lies within max_std
+    (Mahalanobis distance under the true covariance of k) of true mean k."""
+    config = config or make_config()
+    return np.array([
+        np.any(mahalanobis(fitted_means, config.means[k], config.covs[k]) <= max_std)
+        for k in range(config.n_components)
+    ])
 
 
 def rare_share(labels, config=None):
-    """Return (combined rare share, combined typical share, share per cluster of shape (K,))."""
+    """Return (combined rare share, combined typical share, share per cluster of shape (K,),
+    off-distribution share).
+
+    Labels equal to OFF_DISTRIBUTION (-1) are not counted for any cluster but stay in the
+    denominator, so shares are fractions of ALL points and rare + typical + off = 1.
+    """
     config = config or make_config()
     labels = np.asarray(labels, dtype=int)
     if labels.size == 0:
-        return np.nan, np.nan, np.full(config.n_components, np.nan)
-    per_cluster = np.bincount(labels, minlength=config.n_components) / labels.size
+        return np.nan, np.nan, np.full(config.n_components, np.nan), np.nan
+    on = labels[labels != OFF_DISTRIBUTION]
+    per_cluster = np.bincount(on, minlength=config.n_components) / labels.size
     rare = float(per_cluster[list(config.rare_idx)].sum())
     typical = float(per_cluster[list(config.typical_idx)].sum())
-    return rare, typical, per_cluster
+    off = 1.0 - on.size / labels.size
+    return rare, typical, per_cluster, off
