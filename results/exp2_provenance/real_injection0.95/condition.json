@@ -1,0 +1,12 @@
+{
+  "condition": "real_injection0.95",
+  "strategy": "real_injection",
+  "frac": 0.95,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5
+}

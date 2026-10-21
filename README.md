@@ -25,7 +25,7 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for the experiment; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
@@ -169,3 +169,62 @@ wall-clock time (632 s for the 0.5% variant). With `n_init=10` it was 68–134 s
 Older runs are kept for comparison (results compared in `docs/google_doc_updates.md`): `*_v1` is the first run (5 seeds, `n_init=1`, old
 counting and normalisation); `results/no_prevention_ninit10` and `results/no_prevention_rarest0.005_ninit10` (and the
 same under `figures/`) are the 20-seed runs with all fixes but `n_init=10`.
+
+## Experiment 2: data provenance filtering
+
+Question: does filtering training data by provenance (keeping only data a detector judges to be human-made) preserve
+rare data, or does the detector remove rare real data because it looks unusual?
+
+**Mechanism** (`provenance_filter` in `src/strategies.py`), every generation:
+
+1. A web pool of 2 × `n_pool` = 3,000 points: a share `r` = 0.5 of fresh real points (`real.fresh`) and the rest
+   synthetic samples from the current model.
+2. A detector labels every pool point real or synthetic.
+3. The next training set is n = 1,000 points drawn without replacement from the points labelled real (all of them if
+   fewer survive; `train_size` logs the size).
+
+**Detectors** (one condition each):
+
+| detector | rule |
+|---|---|
+| symmetric, `acc` | every point is classified correctly with probability `acc`, wherever it lies; `acc` = 0.5 (no information, i.e. plain web mixing), 0.8, 0.95, 1.0 (perfect provenance) |
+| density-biased, `acc` = 0.95 | synthetic points: correct with probability `acc`. Real points in the lowest 10% of the true density (estimated once from 200,000 true samples) are wrongly flagged 3× as often as other real points; the two error rates are set so the overall error on real data is still 1 − `acc` (4.2% and 12.5% for `acc` = 0.95). Almost all of the 1% cluster and much of the 3% cluster are "low density" |
+| trained | an `MLPClassifier(hidden_layer_sizes=(32, 32), max_iter=500)` on the 2D coordinates, retrained every generation on 1,000 labelled fresh real points (own stream, spawn key 4, never used for model training; logged as `detector_real_used`) and 1,000 new model samples; real if P(real) > 0.5 |
+
+**Baselines:** no prevention (the Experiment 1 results in `results/no_prevention`: `run_strategies.py --strategy
+no_prevention` reproduces them exactly), fresh real data (upper bound), and real-data injection at the real share that
+the acc 0.95 detector reaches in its training sets (measured 0.95, so `real_injection(0.95)`), to compare provenance
+filtering and injection at an equal real-data budget.
+
+**Extra metrics.csv columns** (row g describes how generation g's training set was built; NaN in row 0):
+`train_size`, `train_real_share`, `pool_real`, `pool_synthetic`, `det_acc` (all pool points), `det_acc_real` (real
+points kept), `det_acc_synthetic` (synthetic points removed), `retain_real_k` (share of the real pool points of true
+cluster k kept as real) and, for the trained detector, the cumulative `detector_real_used`. `real_samples_used` counts
+the real points that entered training sets. The Wasserstein-2 distance is computed every 5 generations (`--w2-every 5`).
+
+**Note on the trained detector.** A real-vs-synthetic classifier estimates whether the true density is higher than the
+model's at each point, so with a hard 0.5 threshold it keeps real points only where the model under-represents the data
+and removes all points (real or not) where the model over-represents it. Whole clusters are kept one generation and
+removed the next, so rare clusters can drop to zero and come back; `plot_strategies.py` therefore also reports the
+share of generations each rare cluster spends below the extinction threshold.
+
+```bash
+# one condition (20 seeds by default); output in results/exp2_provenance/<condition>
+python scripts/run_strategies.py --strategy provenance --detector symmetric --acc 0.95 --w2-every 5
+python scripts/run_strategies.py --strategy provenance --detector biased --acc 0.95 --w2-every 5
+python scripts/run_strategies.py --strategy provenance --detector trained --w2-every 5
+python scripts/run_strategies.py --strategy fresh_real --w2-every 5
+python scripts/run_strategies.py --strategy real_injection --frac 0.95 --w2-every 5
+
+# compare all conditions -> figures/exp2_provenance/, results/exp2_provenance/{summary,retention}.csv
+python scripts/plot_strategies.py
+```
+
+Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters), `fig_b_shares.png` (median share / true weight
+per rare cluster), `fig_c_wasserstein.png` (mean ± std with the fresh noise floor), `fig_d_retention.png` (share of
+real pool points each detector keeps, per true cluster, plus synthetic points removed), `fig_e_real_data.png` (share
+/ true weight of the 3% and 1% clusters over generations 51-100 vs total real data used).
+
+**Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each): 42–76 s per seed for
+the simulated detectors and baselines and 86–145 s for the trained detector; about 2.8 hours of process time in total,
+43 min of wall-clock time for all 8 conditions (pilot with 2 seeds and G = 20: 86 s).

@@ -1,0 +1,12 @@
+{
+  "condition": "provenance_trained",
+  "strategy": "provenance",
+  "frac": 0.5,
+  "detector": "trained",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5
+}

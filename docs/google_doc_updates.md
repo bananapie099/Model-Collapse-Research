@@ -1,3 +1,91 @@
+### Update 17 Oct 2026 — Experiment 2: provenance filtering
+
+**What was done**
+
+We tested data provenance filtering on the 2D testbed (6 clusters, 39/30/20/7/3/1%, rare = 7/3/1%). Each generation
+the model sees a "web" of 3,000 points: half fresh real data, half samples from the current model. A detector labels
+every point real or AI-made, and the next model trains on 1,000 points drawn from those judged real. We compared:
+
+- simulated detectors that are right with a fixed probability everywhere: 50% (no information, i.e. plain web
+  mixing), 80%, 95% and 100% (perfect provenance),
+- a biased simulated detector: 95% right overall, but real points in the rarest 10% of the data are wrongly removed
+  three times as often (12.5% instead of 4.2%),
+- a trained detector: a small neural network retrained every generation on 1,000 extra real points and 1,000 model
+  samples, labelling a point real if it thinks the chance is above 50%,
+- baselines: no prevention, fresh real data every generation, and mixing in 95% fresh real data (the real share the
+  95% detector delivers, so both use the same amount of real data).
+
+20 seeds, 100 generations, 1,000 points per generation. Everything else as in Experiment 1 (50 random starts, 3-std
+counting rule, share divided by the true weight). The no-prevention numbers are the Experiment 1 run, which has the
+exact same settings.
+
+**Results**
+
+Extinction: median generation (seeds that never went extinct out of 20). "Time extinct": share of generations in
+which the cluster was below 0.1%. "Late share": share / true weight averaged over generations 51–100 (1.0 = fully
+preserved). Real data used: real points in training sets over the whole run; the trained detector needs another
+100,000 real points to train the detector.
+
+| Condition | 3% cluster: extinction (never extinct) | 1% cluster: extinction (never extinct) | 1% cluster: time extinct | 1% cluster: late share | Real data used | Final Wasserstein-2 |
+|---|---|---|---|---|---|---|
+| No prevention | 59 (6 of 20) | 20 (2 of 20) | 61% | 0.01 | 1,000 | 2.87 ± 1.09 |
+| Detector 50% (plain mixing) | never (20 of 20) | never (11 of 20) | 1% | 0.95 | 51,000 | 0.75 ± 0.25 |
+| Detector 80% | never (20 of 20) | never (15 of 20) | 0% | 1.00 | 81,000 | 0.76 ± 0.19 |
+| Detector 95% | never (20 of 20) | never (15 of 20) | 0% | 0.97 | 96,000 | 0.75 ± 0.22 |
+| Detector 100% | never (20 of 20) | never (14 of 20) | 0% | 0.99 | 101,000 | 0.73 ± 0.22 |
+| Biased detector 95% | never (20 of 20) | never (11 of 20) | 1% | 0.91 | 96,000 | 0.72 ± 0.22 |
+| Trained detector | 2.5 (0 of 20) | 1.5 (0 of 20) | 28% | 1.26 (swings between 0 and about 2) | 76,000 + 100,000 | 4.69 ± 0.58 |
+| Real injection 95% | never (20 of 20) | never (10 of 20) | 1% | 0.98 | 96,000 | 0.75 ± 0.26 |
+| Fresh real data | never (20 of 20) | never (15 of 20) | 0% | 0.98 | 101,000 | 0.82 ± 0.29 |
+
+The fresh noise floor is 0.64. With fresh real data in every generation, a cluster can drop to zero for a single
+generation (one fit misses it) and come back the next. That is why even the upper bound shows "extinctions" of the 1%
+cluster in 5 of 20 seeds, and why "time extinct" and "late share" are the better comparison here.
+
+**Does the detector remove rare real data? (key hypothesis)**
+
+Share of real points the detector keeps, by cluster (averaged over all generations and seeds):
+
+| Detector | 39% | 30% | 20% | 7% | 3% | 1% | AI-made points removed |
+|---|---|---|---|---|---|---|---|
+| 50% | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 | 0.50 |
+| 80% | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 | 0.80 |
+| 95% | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 | 0.95 |
+| 100% | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Biased 95% | 0.95 | 0.95 | 0.95 | 0.94 | 0.91 | 0.87 | 0.95 |
+| Trained | 0.50 | 0.50 | 0.50 | 0.51 | 0.52 | 0.53 | 0.955 |
+
+- The trained detector does **not** remove rare real data more often. On average it keeps slightly more of it (53% of
+  the 1% cluster vs 50% of the typical clusters), because the model under-produces rare clusters, so real points there
+  look clearly real.
+- But the trained detector is harmful anyway. It keeps a whole region when the model under-produces it and throws the
+  whole region away (real data included) when the model over-produces it. Clusters therefore swing between gone and
+  doubled from one generation to the next. All rare clusters hit zero within a few generations and spend about a
+  quarter of the time there, and the distance to the real data ends worse than with no prevention at all.
+- A detector that is biased against rare real data does hurt rare data, even at 95% accuracy: the 1% cluster keeps
+  0.91 of its weight instead of 0.97, and never goes extinct in 11 seeds instead of 15.
+
+Main findings:
+- Any filter that lets a steady stream of real data through prevents collapse. Even a useless detector (50%, plain
+  mixing) keeps the 1% cluster at 0.95 of its true weight, against 0.01 with no prevention.
+- At the same amount of real data, a 95% detector, mixing in 95% real data and fresh real data perform the same. In
+  this setup the value of provenance filtering is simply the real data it lets through.
+- Detector accuracy matters little here because half of the web is real. It matters for rare data when the detector's
+  errors fall on rare real points (biased detector).
+- A real-vs-AI classifier with a hard yes/no rule makes training unstable and destroys rare data. How a detector
+  decides matters more than how accurate it is on average.
+
+Runtime: about 2.8 hours of computing in total, 43 minutes on 4 parallel processes.
+
+**Still to do**
+
+- Repeat with less real data on the web (e.g. 10–20% real), where detector quality should matter much more.
+- Try a trained detector that keeps each point with its estimated chance of being real, instead of a hard yes/no cut,
+  to see whether the swings disappear.
+- Compare with the other strategies (quality filtering, verification) at the same real-data budget, and repeat on MNIST.
+
+---
+
 ### Update 17 Oct 2026 — Experiment 1 fixes
 
 **What was updated**

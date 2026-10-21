@@ -1,0 +1,105 @@
+"""Recursive training with a prevention strategy (Experiment 2 and later).
+
+Usage (from the repository root):
+    python scripts/run_strategies.py --strategy fresh_real --w2-every 5
+    python scripts/run_strategies.py --strategy provenance --detector symmetric --acc 0.95 --w2-every 5
+    python scripts/run_strategies.py --strategy provenance --detector trained --w2-every 5
+    python scripts/run_strategies.py --strategy real_injection --frac 0.95 --w2-every 5
+
+Strategies: no_prevention, fresh_real, real_injection (--frac), real_reuse_injection (--frac),
+provenance (--detector symmetric | biased | trained, --acc, --r, --n-pool); see src/strategies.py.
+Writes results/exp2_provenance/<condition>/seed{seed}/metrics.csv and samples.npz (same format as
+run_no_prevention.py plus the strategy's extra columns) and <condition>/condition.json with the settings.
+"""
+
+import argparse
+import json
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from scripts.run_no_prevention import LOOP_SPAWN_KEY, load_or_make_dataset, save_results  # noqa: E402
+from src.loop import run_loop  # noqa: E402
+from src.strategies import (  # noqa: E402
+    RealData,
+    fresh_real,
+    no_prevention,
+    provenance_filter,
+    real_injection,
+    real_reuse_injection,
+)
+
+STRATEGIES = ("no_prevention", "fresh_real", "real_injection", "real_reuse_injection", "provenance")
+
+
+def make_strategy(args):
+    """(strategy function, condition name) from the command-line arguments."""
+    if args.strategy == "no_prevention":
+        return no_prevention, "no_prevention"
+    if args.strategy == "fresh_real":
+        return fresh_real, "fresh_real"
+    if args.strategy == "real_injection":
+        return real_injection(args.frac), f"real_injection{args.frac:g}"
+    if args.strategy == "real_reuse_injection":
+        return real_reuse_injection(args.frac), f"real_reuse_injection{args.frac:g}"
+    name = f"provenance_{args.detector}" + ("" if args.detector == "trained" else f"_acc{args.acc:g}")
+    if args.r != 0.5:
+        name += f"_r{args.r:g}"
+    if args.n_pool != 1_500:
+        name += f"_pool{args.n_pool}"
+    return provenance_filter(args.detector, acc=args.acc, r=args.r, n_pool=args.n_pool), name
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--strategy", choices=STRATEGIES, required=True)
+    parser.add_argument("--frac", type=float, default=0.5, help="real fraction for the injection strategies")
+    parser.add_argument("--detector", choices=("symmetric", "biased", "trained"), default="symmetric")
+    parser.add_argument("--acc", type=float, default=0.95, help="accuracy of a simulated detector")
+    parser.add_argument("--r", type=float, default=0.5, help="real share of the web pool (provenance)")
+    parser.add_argument("--n-pool", type=int, default=1_500, help="web pool = 2 * n_pool points (provenance)")
+    parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
+    parser.add_argument("--generations", "-G", type=int, default=100)
+    parser.add_argument("--n-samples", "-n", type=int, default=1_000, help="training-set size per generation")
+    parser.add_argument("--w2-every", type=int, default=1, help="compute the exact Wasserstein-2 every k generations")
+    parser.add_argument("--out", type=Path, default=None, help="default: results/exp2_provenance/<condition>")
+    args = parser.parse_args()
+
+    strategy, condition = make_strategy(args)
+    out_root = args.out or ROOT / "results" / "exp2_provenance" / condition
+    out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
+    out_root.mkdir(parents=True, exist_ok=True)
+    settings = {k: v for k, v in vars(args).items() if k not in ("seeds", "out")}
+    (out_root / "condition.json").write_text(json.dumps({"condition": condition, **settings}, indent=2) + "\n")
+
+    t_start = time.time()
+    for seed in args.seeds:
+        t_seed = time.time()
+        print(f"{condition} seed {seed}: G={args.generations}, n={args.n_samples}")
+        x_train, x_test, config = load_or_make_dataset(seed)
+        rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=LOOP_SPAWN_KEY))
+        real = RealData.from_seed(x_train, config, seed)
+
+        def progress(row):
+            g = row["generation"]
+            if g % 10 == 0 or g == args.generations:
+                shares = " ".join(f"{row[f'share_{k}']:.3f}" for k in config.rare_idx)
+                extra = f"  real share {row['train_real_share']:.2f}" if "train_real_share" in row else ""
+                print(f"  gen {g:4d}  rare [{shares}]  typical {row['typical_share']:.3f}{extra}  "
+                      f"({time.time() - t_seed:.0f}s)", flush=True)
+
+        metrics, saved, noise_floors = run_loop(x_train, x_test, config, args.generations, args.n_samples, rng,
+                                               real=real, build_training_set=strategy, w2_every=args.w2_every,
+                                               progress=progress)
+        save_results(out_root / f"seed{seed}", metrics, saved, noise_floors, config, seed, args)
+        print(f"  saved {out_root / f'seed{seed}'} ({time.time() - t_seed:.0f}s)", flush=True)
+    print(f"Total runtime: {time.time() - t_start:.0f}s")
+
+
+if __name__ == "__main__":
+    main()
