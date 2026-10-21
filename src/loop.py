@@ -11,6 +11,7 @@ import ot
 from sklearn.mixture import GaussianMixture
 
 from src.data import assign_true_cluster, rare_share, sample_real
+from src.strategies import no_prevention
 
 GMM_KWARGS = {"covariance_type": "full"}  # identical in every generation
 SAVE_GENERATIONS = (0, 10, 50, 100)
@@ -38,11 +39,6 @@ def sample_gmm(gmm, n, rng):
     return x[rng.permutation(n)]
 
 
-def next_training_set(synthetic, real_pool, rng):
-    """Build the next generation's training set. No prevention: the synthetic samples only."""
-    return synthetic
-
-
 def wasserstein2(a, b):
     """Exact Wasserstein-2 distance between two uniform empirical distributions (POT emd2)."""
     cost = ot.dist(a, b)  # squared Euclidean
@@ -55,14 +51,17 @@ def subsample(x, n, rng):
 
 
 def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
-             build_training_set=next_training_set, save_generations=SAVE_GENERATIONS,
+             strategy=no_prevention, real_sampler=None, save_generations=SAVE_GENERATIONS,
              n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, progress=None):
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
     and is evaluated on n_eval samples labelled with the TRUE mixture posterior.
+    The next training set is strategy(n_samples synthetic samples, real_sampler, rng)
+    (see src/strategies.py); real_sampler (a RealSampler or None) supplies fresh real data.
     Returns (metrics, saved, noise_floors):
-      metrics: list of dicts, one per generation (shares and Wasserstein distance),
+      metrics: list of dicts, one per generation (shares, Wasserstein distance and
+               real_samples_used: real points used up to and including that generation),
       saved: {g: training set of generation g} for the requested generations
              (clamped to n_generations if it is smaller),
       noise_floors: distance a perfect model would still get, from real data only:
@@ -89,11 +88,12 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng,
         row = {"generation": g}
         row.update({f"share_{k}": float(per_cluster[k]) for k in range(K)})
         row.update({"rare_share": rare, "typical_share": typical,
-                    "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub)})
+                    "wasserstein2": wasserstein2(x_eval[:n_wasserstein], test_sub),
+                    "real_samples_used": len(x_train) + (real_sampler.n_drawn if real_sampler else 0)})
         metrics.append(row)
         if progress:
             progress(row)
 
         if g < n_generations:
-            train = build_training_set(sample_gmm(gmm, n_samples, rng), x_train, rng)
+            train = strategy(sample_gmm(gmm, n_samples, rng), real_sampler, rng)
     return metrics, saved, noise_floors

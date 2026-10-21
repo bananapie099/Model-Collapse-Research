@@ -24,12 +24,13 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 
 | folder     | contents |
 |------------|----------|
-| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for the experiment |
+| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built (`no_prevention`, `real_data_injection`) |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_*.py` / `plot_*.py` for each experiment |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
-| `tests/`   | tests for `src/data.py` |
+| `tests/`   | tests for `src/data.py` and `src/strategies.py` |
+| `docs/`    | notes relating the strategies to the literature |
 
 ## Usage
 
@@ -65,9 +66,10 @@ rare, typical, per_cluster = rare_share(assign_true_cluster(samples))
 Each generation fits a new `GaussianMixture` (6 components, taken from the config; `covariance_type="full"`,
 other settings scikit-learn defaults, identical every generation) and trains the next one only on its own samples.
 
-- Generation 0 is fit on the 1,000 real training points. Generation g+1 is fit on `next_training_set(...)`,
-  which for this experiment returns the n synthetic samples from generation g unchanged. Other strategies
-  (e.g. mixing in real data) can be passed to `run_loop` as `build_training_set` without changing the loop.
+- Generation 0 is fit on the 1,000 real training points. Generation g+1 is fit on
+  `strategy(synthetic, real_sampler, rng)`. Here the strategy is `no_prevention` (`src/strategies.py`), which
+  returns the n synthetic samples from generation g unchanged. Other strategies are passed to `run_loop` as
+  `strategy=` without changing the loop.
 - One master seed per run: the loop's `default_rng` uses `SeedSequence(seed, spawn_key=(2,))` (keys 0 and 1
   are the dataset's train and test streams). Every fit and every `sample` call gets a fresh integer seed from it.
 - Every generation, 10,000 evaluation samples are drawn from the model and labelled with `assign_true_cluster`
@@ -100,3 +102,43 @@ real test set with both noise floors). Runtime is about 1 s per generation per s
 Caveat: with scikit-learn's default `n_init=1`, the generation-0 fit often does not give the 1% cluster its own
 component (it did in about 26% of fits across seeds 0-4), so part of that cluster's loss happens at generation 0,
 before any recursion.
+
+## Experiment 2: real data injection
+
+Same loop, models and metrics as Experiment 1. The training set for generation g+1 still has n points:
+(1 − x)·n samples from generation g plus x·n **fresh** real samples. x·n is rounded to the nearest integer,
+with halves rounding up. The strategy is `real_data_injection` in `src/strategies.py`. x = 0 is no prevention
+and x = 1 trains only on fresh real data. See `docs/real_data_injection_notes.md` for how this relates to
+Alemohammad et al. (2024, fresh data loop) and Bertrand et al. (2024).
+
+- **Fresh** means new draws from the true mixture every generation (`RealSampler`). They are never reused,
+  and never come from the training or test set. They use their own stream `SeedSequence(seed, spawn_key=(3,))`.
+  The loop stream (key 2) is the same as in Experiment 1, and the strategy never draws from it. So every x
+  sees the same loop random numbers, generation 0 is identical for every x, and **x = 0 reproduces
+  `results/no_prevention` exactly**.
+- `metrics.csv` has the Experiment 1 columns plus `real_samples_used`: real points used up to that
+  generation (1,000 at generation 0, then + x·n per generation). `samples.npz` also stores `x`,
+  `n_real_per_gen` and `real_samples_used` at the saved generations.
+
+```bash
+# x = 0 0.05 0.10 0.25 1.0, seeds 0-4, G = 100, n = 1000 (the defaults)
+python scripts/run_real_data_injection.py --x 0 0.05 0.10 0.25 1.0 --seeds 0 1 2 3 4 -G 100 -n 1000
+python scripts/plot_real_data_injection.py   # -> figures/real_data_injection/, results/real_data_injection/summary.csv
+```
+
+Each x value is independent, so runs can be split across processes (e.g. one `--x` per process). Outputs go to
+`results/real_data_injection/x{100x}/seed{seed}/` (`x0`, `x5`, `x10`, `x25`, `x100`).
+
+Figures: `fig_d_shares.png` (normalised share per rare cluster and typical total, one line per x),
+`fig_e_equilibrium_vs_x.png` (equilibrium share against x), `fig_f_equilibrium_vs_real.png` (equilibrium share
+against total real samples used), `fig_g_wasserstein.png` (distance to the test set with the fresh noise floor)
+and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x). The bounds x = 0 and
+x = 1 are dashed. **Equilibrium share** = mean share over the last 10 generations, per seed.
+
+Figures D, E and F come in two versions. The default one divides each share by its generation-0 value, the
+share produced by the first model. The `*_vs_true_weight.png` version divides by the cluster's true weight in the
+real distribution, so 1.0 means "as common as in reality". The true-weight version is easier to read: the
+generation-0 share is itself a noisy estimate, and in one seed it is only 0.0007 for the 1% cluster, which
+inflates every ratio for that seed about 14×. `summary.csv` gives the equilibrium share on both scales
+(mean ± std), the half life (relative to generation 0, as in Experiment 1) and the total real samples for each
+x and rare cluster.
