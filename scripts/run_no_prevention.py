@@ -38,8 +38,8 @@ def load_or_make_dataset(seed, rarest_weight=None):
     return d["x_train"], d["x_test"], GMMConfig.from_dict(d)
 
 
-def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args):
-    """Write metrics.csv and samples.npz for one seed."""
+def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args, **extra):
+    """Write metrics.csv and samples.npz for one seed (extra keyword arrays are added to the npz)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "metrics.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(metrics[0]))
@@ -49,7 +49,7 @@ def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, arg
     np.savez(out_dir / "samples.npz", generations=np.array(sorted(saved)),
              noise_floor_train=noise_floors["train"], noise_floor_fresh=noise_floors["fresh"],
              seed=config_seed, n_generations=args.generations, n_samples=args.n_samples,
-             **arrays, **config.to_dict())
+             **arrays, **config.to_dict(), **extra)
 
 
 def main():

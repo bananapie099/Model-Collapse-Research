@@ -25,12 +25,12 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
 | `tests/`   | tests for `src/data.py` and `src/strategies.py` |
-| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc) |
+| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature |
 
 ## Usage
 
@@ -228,3 +228,41 @@ real pool points each detector keeps, per true cluster, plus synthetic points re
 **Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each): 42–76 s per seed for
 the simulated detectors and baselines and 86–145 s for the trained detector; about 2.8 hours of process time in total,
 43 min of wall-clock time for all 8 conditions (pilot with 2 seeds and G = 20: 86 s).
+
+## Experiment 3: real data injection (x sweep)
+
+Every generation, the training set has n = 1,000 points: (1 − x)·n samples from the previous model plus x·n
+**fresh** real samples, i.e. `real_injection(x)` for x = 0, 0.05, 0.10, 0.25 and 1.0. x = 0 is no prevention and
+x = 1 trains only on fresh real data. Fresh points come from `real.fresh` (own stream, spawn key 3) and are never
+reused, so every x uses the same loop random numbers and generation 0 is identical for every x within a seed. See
+`docs/real_data_injection_notes.md` for how this relates to Alemohammad et al. (2024, fresh data loop) and Bertrand
+et al. (2024).
+
+**Provenance of the saved results.** `results/real_data_injection` and `figures/real_data_injection` were produced
+before the Experiment 1 fixes were merged: 5 seeds, `n_init=1`, and the old counting rule (every point gets its
+nearest true cluster, no off-distribution class). x = 0 reproduces `results/no_prevention_v1` exactly (all 5 seeds).
+Running `run_real_data_injection.py` with the current code (`n_init=50`, 3-std counting rule) gives different numbers;
+rerun before comparing with Experiments 1 and 2.
+
+```bash
+python scripts/run_real_data_injection.py --x 0 0.05 0.10 0.25 1.0 --seeds 0 1 2 3 4 -G 100 -n 1000
+python scripts/plot_real_data_injection.py   # -> figures/real_data_injection/, results/real_data_injection/summary.csv
+```
+
+Each x value is independent, so runs can be split across processes (e.g. one `--x` per process). Outputs go to
+`results/real_data_injection/x{100x}/seed{seed}/` (`x0`, `x5`, `x10`, `x25`, `x100`); `samples.npz` also stores
+`x`, `n_real_per_gen` and `real_samples_used` at the saved generations.
+
+Figures: `fig_d_shares.png` (share over generations per rare cluster and typical total, one line per x),
+`fig_e_equilibrium_vs_x.png` (equilibrium share against x), `fig_f_equilibrium_vs_real.png` (equilibrium share
+against total real samples used), `fig_g_wasserstein.png` (distance to the test set with the fresh noise floor)
+and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x). The bounds x = 0 and
+x = 1 are dashed. **Equilibrium share** = mean share over the last 10 generations, per seed.
+
+Figures D, E and F come in two versions: divided by the generation-0 share (default file names) and divided by the
+true weight (`*_vs_true_weight.png`, 1.0 = as common as in reality, the same normalisation as Experiments 1 and 2).
+The true-weight version is easier to read, because the generation-0 share is itself a noisy estimate (in one seed it
+is 0.0007 for the 1% cluster, which inflates every ratio for that seed about 14×). `summary.csv` gives the
+equilibrium share on both scales (mean ± std), the half life (first generation >= 1 with share <= 0.5 × the
+generation-0 share; this differs from the Experiment 1 definition) and the total real samples for each x and rare
+cluster.
