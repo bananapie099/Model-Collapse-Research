@@ -1,8 +1,9 @@
-"""Compare prevention strategies (Experiment 2: data provenance filtering).
+"""Compare prevention strategies (Experiment 2: data provenance filtering; Experiment 4: quality filtering).
 
 Usage (from the repository root):
     python scripts/plot_strategies.py
     python scripts/plot_strategies.py --conditions no_prevention=results/no_prevention fresh_real=results/exp2_provenance/fresh_real
+    python scripts/plot_strategies.py --experiment exp4      # results/exp4_quality -> figures/exp4_quality
 
 Each condition is a results folder with seed{N}/metrics.csv (from run_strategies.py or run_no_prevention.py).
 By default: no prevention (Experiment 1, results/no_prevention) and every folder of results/exp2_provenance that
@@ -16,6 +17,12 @@ Tables (printed and saved to <results>/summary.csv and <results>/retention.csv):
 seeds per rare cluster, share of generations below the extinction threshold (extinction is not always permanent),
 late share (median over seeds of the mean share / true weight over the second half of the run), final Wasserstein-2,
 real data used, detector retention per cluster.
+
+With --experiment exp4 (EXP4_CONDITIONS): Figure A survival, Figure B shares, Figure C quality-filter retention per
+true cluster, Figure D quality (true log-likelihood; density) vs late share of the 1% and 3% clusters, Figure E
+coverage and density over generations, Figure F Wasserstein-2. summary.csv also has the equilibrium share
+(Experiment 3: mean share / true weight over the last 10 generations, mean ± std across seeds) and the final quality
+metrics; retention.csv has the filter retention; noise_floor.csv the quality of fresh real data.
 """
 
 import argparse
@@ -60,7 +67,26 @@ CONDITIONS = [
     ("real_injection0.95", "results/exp2_provenance/real_injection0.95", "real injection 95%", "#17becf", "--"),
     ("fresh_real", "results/exp2_provenance/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
-STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS}
+EXP4_RESULTS = ROOT / "results" / "exp4_quality"
+EXP4_CONDITIONS = [
+    ("no_prevention", "results/exp4_quality/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("quality_self_keep0.9", "results/exp4_quality/quality_self_keep0.9", "quality, self, keep 0.9", "#fcae91", "-"),
+    ("quality_self_keep0.75", "results/exp4_quality/quality_self_keep0.75", "quality, self, keep 0.75", "#fb6a4a", "-"),
+    ("quality_self_keep0.5", "results/exp4_quality/quality_self_keep0.5", "quality, self, keep 0.5", "#de2d26", "-"),
+    ("quality_self_keep0.25", "results/exp4_quality/quality_self_keep0.25", "quality, self, keep 0.25", "#a50f15", "-"),
+    ("quality_reference_keep0.75", "results/exp4_quality/quality_reference_keep0.75", "quality, reference, keep 0.75",
+     "#6baed6", "-."),
+    ("quality_reference_keep0.5", "results/exp4_quality/quality_reference_keep0.5", "quality, reference, keep 0.5",
+     "#2171b5", "-."),
+    ("quality_self_keep0.5_real0.1", "results/exp4_quality/quality_self_keep0.5_real0.1",
+     "quality, self, keep 0.5 + 10% fresh real", "#2ca02c", "--"),
+    ("real_data_injection0.1", "results/exp4_quality/real_data_injection0.1", "real data injection 10%", "#17becf", "--"),
+    ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (upper bound)", "gray", "--"),
+]
+STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS}
+EQUILIBRIUM_GENERATIONS = 10  # Experiment 3: equilibrium share = mean share over the last 10 generations
+QUALITY = (("true_loglik", "true log-likelihood"), ("density", "density"), ("coverage", "coverage"),
+           ("total_variance", "total variance"))
 
 
 def load_conditions(pairs):
@@ -78,8 +104,17 @@ def load_conditions(pairs):
 
 
 def style(name):
-    """(label, colour, line style) of a condition; unknown names get a default style."""
-    return STYLE.get(name, (name, None, "-"))
+    """(label, colour, line style) of a condition; unknown names get a default style. Handles both the old
+    Experiment 2 folder name real_injection0.95 and real_data_injection<frac> from run_strategies.py."""
+    if name in STYLE:
+        return STYLE[name]
+    for prefix in ("real_data_injection", "real_injection"):
+        if name.startswith(prefix):
+            try:
+                return f"real data injection {100 * float(name[len(prefix):]):g}%", "#17becf", "--"
+            except ValueError:
+                break
+    return name, None, "-"
 
 
 def setting(conditions):
@@ -255,8 +290,10 @@ def figure_e(conditions, config, out, threshold):
     plt.close(fig)
 
 
-def summary_table(conditions, config, hl, ex, out):
-    """One row per condition: half-life and extinction per rare cluster, final W2, real data used."""
+def summary_table(conditions, config, hl, ex, out, quality=False):
+    """One row per condition: half-life and extinction per rare cluster, final W2, real data used. With quality=True
+    also the equilibrium share per rare cluster and the final quality metrics ("not measured" if a condition has
+    none)."""
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -273,8 +310,18 @@ def summary_table(conditions, config, hl, ex, out):
             # Robust to one-generation dips: per seed, mean share / true weight over the second half of the run.
             late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
             row[f"late_share_{k}"] = f"{np.median(late):.2f}"
+            if quality:
+                eq = stack(runs, f"share_{k}")[:, -EQUILIBRIUM_GENERATIONS:].mean(axis=1) / w
+                row[f"equilibrium_share_{k}"] = f"{np.mean(eq):.2f} ± {np.std(eq):.2f}"
         w2 = stack(runs, "wasserstein2")[:, -1]
         row["final_w2"] = f"{np.mean(w2):.2f} ± {np.std(w2):.2f}"
+        if quality:
+            for col, _ in QUALITY:
+                if col in runs[0]["metrics"]:
+                    v = stack(runs, col)[:, -1]
+                    row[f"final_{col}"] = f"{np.mean(v):.3f} ± {np.std(v):.3f}"
+                else:
+                    row[f"final_{col}"] = "not measured"
         train, det = real_used(runs)
         row["real_train_used"] = f"{train:.0f}"
         row["real_detector_used"] = f"{det:.0f}"
@@ -311,24 +358,195 @@ def retention_table(table, out):
         print(name.ljust(30) + "".join(f"{ret[c][0]:.3f}".ljust(8) for c in cats))
 
 
+def filter_retention(runs, config):
+    """{category: (mean, std across seeds)} of the share of quality-filter candidates kept, per true cluster and for
+    off-distribution candidates, each averaged over generations 1..G within a seed."""
+    cats = {f"cluster {k}": f"filter_retention_{k}" for k in range(config.n_components)}
+    cats["off-distribution"] = "filter_retention_off"
+    out = {}
+    for cat, col in cats.items():
+        per_seed = np.nanmean(stack(runs, col)[:, 1:], axis=1)
+        out[cat] = (float(np.nanmean(per_seed)), float(np.nanstd(per_seed)))
+    return out
+
+
+def figure_filter_retention(conditions, config, out):
+    """Grouped bars: share of quality-filter candidates kept per true cluster (and off-distribution), per condition."""
+    filters = {name: runs for name, runs in conditions.items() if "filter_retention_0" in runs[0]["metrics"]}
+    if not filters:
+        print("skip filter retention figure: no quality-filter conditions")
+        return {}
+    table = {name: filter_retention(runs, config) for name, runs in filters.items()}
+    cats = list(next(iter(table.values())))
+    x = np.arange(len(cats))
+    width = 0.8 / len(filters)
+    fig, ax = plt.subplots(figsize=(11, 4.8))
+    for i, (name, ret) in enumerate(table.items()):
+        label, color, _ = style(name)
+        ax.bar(x - 0.4 + width * (i + 0.5), [ret[c][0] for c in cats], width, yerr=[ret[c][1] for c in cats],
+               color=color, label=label, capsize=2, error_kw={"lw": 0.8})
+    names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
+             if c.startswith("cluster") else "off-\ndistribution" for c in cats]
+    ax.set_xticks(x)
+    ax.set_xticklabels(names)  # set_xticks(x, labels) needs matplotlib >= 3.5
+    ax.set_ylabel("share of candidates kept by the filter")
+    ax.set_ylim(0, 1.05)
+    ax.set_title("Quality-filter retention per true cluster (mean over generations; bars: std across seeds) "
+                 f"({setting(filters)})", fontsize=10)
+    ax.legend(frameon=False, fontsize=8.5, loc="upper left", bbox_to_anchor=(1.01, 1))
+    ax.grid(axis="y", alpha=0.3)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return table
+
+
+def quality_floor(runs, col):
+    """Mean over seeds of the quality metric of 2,000 fresh real points vs the test subsample (NaN if not stored)."""
+    key = f"noise_floor_fresh_{col}"
+    return float(np.mean([r["samples"][key] for r in runs])) if key in runs[0]["samples"] else np.nan
+
+
+def figure_tradeoff(conditions, config, out):
+    """SQ3 trade-off: final quality (true log-likelihood; density) vs late share of the 1% and 3% clusters, one
+    point per condition and cluster (circle: rarest, triangle: second rarest), with the fresh-real-data floor."""
+    measured = {name: runs for name, runs in conditions.items() if "true_loglik" in runs[0]["metrics"]}
+    if not measured:
+        print("skip trade-off figure: no quality metrics")
+        return
+    rare = sorted(config.rare_idx, key=lambda k: config.weights[k])[:2]  # 1% then 3%
+    markers = dict(zip(rare, ("o", "^")))
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
+    for ax, (col, label_q) in zip(axes, QUALITY[:2]):
+        for name, runs in measured.items():
+            label, color, _ = style(name)
+            G = int(runs[0]["metrics"]["generation"][-1])
+            q = stack(runs, col)[:, -1]
+            for k in rare:
+                late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / config.weights[k]
+                ax.errorbar(late, np.mean(q), yerr=np.std(q), color=color, marker=markers[k], ms=7, mec="black",
+                            mew=0.5, lw=0.8, capsize=2, label=label if k == rare[0] else None, zorder=3)
+        floor = np.mean([quality_floor(runs, col) for runs in measured.values()])
+        ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"fresh real data ({floor:.3f})")
+        ax.axvline(1.0, color="gray", lw=0.8)
+        ax.set_xlabel(f"late share / true weight (generations {G // 2 + 1}-{G}, mean per seed, median across seeds)")
+        ax.set_ylabel(f"final {label_q} (generation {G}, mean ± std)")
+        ax.set_xlim(left=-0.05)
+        ax.grid(alpha=0.3)
+    axes[0].set_title("quality vs rare-data preservation: true log-likelihood", fontsize=10)
+    axes[1].set_title("quality vs rare-data preservation: density", fontsize=10)
+    handles, labels = axes[0].get_legend_handles_labels()
+    shape = [plt.Line2D([], [], color="gray", marker=markers[k], ls="", mec="black", mew=0.5,
+                        label=f"cluster {k} (w={config.weights[k]:.3g})") for k in rare]
+    fig.suptitle(f"Quality vs rare-data preservation ({setting(measured)})")
+    fig.tight_layout(rect=(0, 0.14, 1, 1))
+    fig.legend(handles + shape, labels + [h.get_label() for h in shape], loc="lower center",
+               ncol=(len(labels) + len(shape) + 2) // 3, frameon=False, fontsize=8.5)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def figure_density_coverage(conditions, out):
+    """Median coverage and density over generations (where computed), one line per condition, with the floor."""
+    measured = {name: runs for name, runs in conditions.items() if "density" in runs[0]["metrics"]}
+    if not measured:
+        print("skip density/coverage figure: no quality metrics")
+        return
+    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.6))
+    for ax, col in zip(axes, ("coverage", "density")):
+        for name, runs in measured.items():
+            label, color, ls = style(name)
+            v = stack(runs, col)
+            ok = ~np.all(np.isnan(v), axis=0)
+            ax.plot(runs[0]["metrics"]["generation"][ok], np.nanmedian(v[:, ok], axis=0), color=color, ls=ls, lw=1.6,
+                    label=label)
+        floor = np.mean([quality_floor(runs, col) for runs in measured.values()])
+        ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"fresh real data ({floor:.3f})")
+        ax.set_xlabel("generation")
+        ax.set_ylabel(f"{col} (median across seeds)")
+        ax.set_title(f"{col.capitalize()} (k = 5, 2,000 model samples vs 2,000 test points)", fontsize=10)
+        ax.set_ylim(bottom=0)
+        ax.grid(alpha=0.3)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.suptitle(f"Coverage and density over generations ({setting(measured)})")
+    fig.tight_layout(rect=(0, 0.12, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 2) // 3, frameon=False, fontsize=8.5)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def filter_retention_table(table, out):
+    """Save and print the filter-retention numbers."""
+    if not table:
+        return
+    cats = list(next(iter(table.values())))
+    with open(out, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["condition"] + cats)
+        for name, ret in table.items():
+            writer.writerow([name] + [f"{ret[c][0]:.3f}" for c in cats])
+    print("Filter retention (share of candidates kept, per true cluster; last column: off-distribution):")
+    print("condition".ljust(32) + "".join(c.replace("cluster ", "c").replace("off-distribution", "off").ljust(8)
+                                          for c in cats))
+    for name, ret in table.items():
+        print(name.ljust(32) + "".join(f"{ret[c][0]:.3f}".ljust(8) for c in cats))
+
+
+def noise_floor_table(conditions, out):
+    """Quality metrics of 2,000 fresh real points vs the test subsample (mean over all runs), saved to out."""
+    runs = [r for rs in conditions.values() for r in rs if "noise_floor_fresh_density" in r["samples"]]
+    if not runs:
+        return
+    row = {"wasserstein2": float(np.mean([r["samples"]["noise_floor_fresh"] for r in runs]))}
+    row.update({col: quality_floor(runs, col) for col, _ in QUALITY})
+    with open(out, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(row))
+        writer.writeheader()
+        writer.writerow({k: f"{v:.4f}" for k, v in row.items()})
+    print("Fresh real data (noise floor): " + ", ".join(f"{k} {v:.3f}" for k, v in row.items()))
+
+
+def main_exp4(conditions, config, args, hl, ex, rarest_two):
+    """Experiment 4 figures and tables."""
+    figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
+    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
+    table = figure_filter_retention(conditions, config, args.figures / "fig_c_filter_retention.png")
+    figure_tradeoff(conditions, config, args.figures / "fig_d_quality_vs_rare.png")
+    figure_density_coverage(conditions, args.figures / "fig_e_density_coverage.png")
+    figure_c(conditions, args.figures / "fig_f_wasserstein.png")
+    print(f"Saved figures to {args.figures}")
+    summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True)
+    filter_retention_table(table, args.results / "retention.csv")
+    noise_floor_table(conditions, args.results / "noise_floor.csv")
+    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'retention.csv'} and "
+          f"{args.results / 'noise_floor.csv'}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--experiment", choices=("exp2", "exp4"), default="exp2",
+                        help="default conditions and folders: exp2 (provenance) or exp4 (quality filtering)")
     parser.add_argument("--conditions", nargs="+", default=None, metavar="NAME=FOLDER",
-                        help="conditions to compare (default: CONDITIONS that have results)")
-    parser.add_argument("--results", type=Path, default=RESULTS, help="where summary.csv and retention.csv go")
-    parser.add_argument("--figures", type=Path, default=ROOT / "figures" / "exp2_provenance")
+                        help="conditions to compare (default: the experiment's conditions that have results)")
+    parser.add_argument("--results", type=Path, default=None, help="where summary.csv and retention.csv go")
+    parser.add_argument("--figures", type=Path, default=None, help="default: figures/exp2_provenance or exp4_quality")
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD)
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD)
     args = parser.parse_args()
+    exp4 = args.experiment == "exp4"
+    args.results = args.results or (EXP4_RESULTS if exp4 else RESULTS)
+    args.figures = args.figures or ROOT / "figures" / ("exp4_quality" if exp4 else "exp2_provenance")
 
     pairs = ([(c.split("=", 1)[0], Path(c.split("=", 1)[1])) for c in args.conditions] if args.conditions
-             else [(name, Path(folder)) for name, folder, *_ in CONDITIONS])
+             else [(name, Path(folder)) for name, folder, *_ in (EXP4_CONDITIONS if exp4 else CONDITIONS)])
     conditions = load_conditions(pairs)
     config = GMMConfig.from_dict(next(iter(conditions.values()))[0]["samples"])
     hl, ex = args.half_life_threshold, args.extinction_threshold
     rarest_two = sorted(config.rare_idx, key=lambda k: config.weights[k])[:2]
     args.figures.mkdir(parents=True, exist_ok=True)
     args.results.mkdir(parents=True, exist_ok=True)
+    if exp4:
+        main_exp4(conditions, config, args, hl, ex, rarest_two)
+        return
 
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
     figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
