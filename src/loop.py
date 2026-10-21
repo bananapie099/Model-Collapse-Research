@@ -11,6 +11,7 @@ import ot
 from sklearn.mixture import GaussianMixture
 
 from src.data import assign_true_cluster, rare_share, sample_real
+from src.quality import QUALITY_COLUMNS, quality_metrics
 
 # Identical in every generation. n_init=50: with fewer random starts the generation-0 fit often
 # merged the 1% cluster into a neighbour (see scripts/check_gen0_coverage.py).
@@ -73,7 +74,7 @@ def _unpack(out):
 
 def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
              build_training_set=next_training_set, save_generations=SAVE_GENERATIONS,
-             n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, w2_every=1, progress=None):
+             n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, w2_every=1, quality_every=0, progress=None):
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
@@ -86,6 +87,10 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
                real_samples_used = real points in the training sets of generations 0..g,
                counting the n_train real points of generation 0). The Wasserstein distance
                is computed only every w2_every generations and at the last one (NaN otherwise).
+               With quality_every > 0, also the quality metrics of src/quality.py (true_loglik,
+               density, coverage, total_variance) of the first n_wasserstein evaluation samples vs
+               the test subsample, every quality_every generations and at the last one (NaN
+               otherwise); with quality_every = 0 (default) these columns are not written.
                Extra logs returned by the strategy describe how generation g's training set
                was built, so they go in row g (NaN in row 0; CUMULATIVE_EXTRAS are summed
                over generations and start at 0),
@@ -95,6 +100,8 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
         "train": real training set (n_train points) vs the test subsample,
         "fresh": n_wasserstein fresh true samples vs the test subsample, which
                  matches the sample sizes of the per-generation distance.
+        With quality_every > 0, also "fresh_<metric>": the quality metrics of the same fresh
+        true samples vs the test subsample. No extra random numbers are drawn for them.
     """
     K = config.n_components
     save_at = {min(g, n_generations) for g in save_generations}
@@ -102,6 +109,8 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
     x_fresh, _ = sample_real(n_wasserstein, rng, config)
     noise_floors = {"train": wasserstein2(subsample(x_train, n_wasserstein, rng), test_sub),
                     "fresh": wasserstein2(x_fresh, test_sub)}
+    if quality_every:
+        noise_floors.update({f"fresh_{k}": v for k, v in quality_metrics(x_fresh, test_sub, config).items()})
 
     metrics, saved = [], {}
     train = x_train
@@ -119,6 +128,9 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
         w2 = wasserstein2(x_eval[:n_wasserstein], test_sub) if g % w2_every == 0 or g == n_generations else np.nan
         row.update({"rare_share": rare, "typical_share": typical, "off_distribution_share": off,
                     "wasserstein2": w2, "real_samples_used": real_used})
+        if quality_every:
+            row.update(quality_metrics(x_eval[:n_wasserstein], test_sub, config)
+                       if g % quality_every == 0 or g == n_generations else dict.fromkeys(QUALITY_COLUMNS, np.nan))
         row.update(extra)
         metrics.append(row)
         if progress:
