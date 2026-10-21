@@ -7,12 +7,15 @@ Usage (from the repository root):
 Figure D: normalised share over generations, one panel per rare cluster and one for the typical total, one line per x.
 Figure E: equilibrium share (mean normalised share over the last 10 generations) against x.
 Figure F: equilibrium share against the total number of real samples used over the run.
-Figures D, E and F are drawn twice: relative to the generation-0 share (fig_d_shares.png, ...) and relative to
-the cluster's true weight in the real distribution (fig_d_shares_vs_true_weight.png, ...).
+Figures D, E and F are drawn relative to the generation-0 share (fig_d_shares.png, ...) and relative to the
+cluster's true weight in the real distribution (fig_d_shares_vs_true_weight.png, ...), each with the median and
+25-75% range across seeds (main files) and with mean ± std (suffix _mean). Rare shares are heavy-tailed across
+seeds (a stray model component can count as a rare cluster at many times its weight), so the median is the
+reliable summary; the mean versions are kept for comparison.
 Figure G: Wasserstein-2 distance over generations, one line per x, with the noise floor.
 Figure H: training data at the final generation (first seed), one panel per x.
-Table: equilibrium share (both references), half life and total real samples per x and rare cluster
--> <results>/summary.csv.
+Table: equilibrium share (median [25%, 75%] and mean ± std, both references), seeds extinct at the last
+generation, half life and total real samples per x and rare cluster -> <results>/summary.csv.
 """
 
 import argparse
@@ -35,6 +38,7 @@ from src.data import OFF_DISTRIBUTION, GMMConfig, assign_true_cluster  # noqa: E
 
 EQUILIBRIUM_WINDOW = 10
 THRESHOLD = 0.5  # half life: first generation with share <= THRESHOLD x generation-0 share
+EXTINCTION_THRESHOLD = 0.001  # extinct: share < 0.001, fewer than 10 of the 10,000 evaluation samples (as in Exp. 1)
 LOWER_COLOR = "#8a8a85"   # x = 0: no prevention
 UPPER_COLOR = "#0d366b"   # x = 1: fresh real data only
 RAMP = ["#6da7ec", "#3987e5", "#256abf", "#184f95"]  # intermediate x, light -> dark (one blue hue)
@@ -47,6 +51,21 @@ REFERENCES = {
     "weight": dict(ylabel="share / true weight", line="true weight (as common as in reality)",
                    suffix="_vs_true_weight", title="relative to true weight"),
 }
+
+# How the seeds are summarised: median with 25-75% range (main figures) or mean ± std (suffix _mean).
+STATS = {
+    "median": dict(label="median, 25-75% range", suffix=""),
+    "mean": dict(label="mean ± std", suffix="_mean"),
+}
+
+
+def summary(values, stat, axis=0):
+    """(centre, lower, upper) across seeds: median and quartiles, or mean ± std."""
+    if stat == "median":
+        lo, mid, hi = np.nanpercentile(values, [25, 50, 75], axis=axis)
+        return mid, lo, hi
+    m, sd = np.nanmean(values, axis=axis), np.nanstd(values, axis=axis)
+    return m, m - sd, m + sd
 
 
 def load_experiment(results_dir):
@@ -125,18 +144,17 @@ def panels(config):
     return out
 
 
-def figure_d(groups, config, out, ref="gen0"):
-    """Relative shares over generations, mean ± std band across seeds, one line per x."""
+def figure_d(groups, config, out, ref="gen0", stat="median"):
+    """Relative shares over generations, centre line and band across seeds (see STATS), one line per x."""
     sty = styles(list(groups))
     cols = panels(config)
     fig, axes = plt.subplots(1, len(cols), figsize=(4.6 * len(cols), 4.4), sharex=True)
     for ax, (column, title, _) in zip(axes, cols):
         for x, runs in groups.items():
             gens = runs[0]["metrics"]["generation"]
-            s = stack(runs, column, ref, config)
-            m, sd = np.nanmean(s, axis=0), np.nanstd(s, axis=0)
-            ax.plot(gens, m, lw=1.8, **sty[x])
-            ax.fill_between(gens, m - sd, m + sd, color=sty[x]["color"], alpha=0.15, lw=0)
+            mid, lo, hi = summary(stack(runs, column, ref, config), stat)
+            ax.plot(gens, mid, lw=1.8, **sty[x])
+            ax.fill_between(gens, lo, hi, color=sty[x]["color"], alpha=0.15, lw=0)
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.axhline(THRESHOLD, color="gray", lw=0.8, ls=":")
         ax.set_title(title)
@@ -148,20 +166,21 @@ def figure_d(groups, config, out, ref="gen0"):
     n_seeds = len(next(iter(groups.values())))
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(f"Real data injection: share over generations, {REFERENCES[ref]['title']} "
-                 f"(mean ± std, {n_seeds} seed{'s' * (n_seeds > 1)})")
+                 f"({STATS[stat]['label']}, {n_seeds} seed{'s' * (n_seeds > 1)})")
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
     fig.subplots_adjust(left=0.05, right=0.99, top=0.85, bottom=0.22, wspace=0.18)
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
 
-def _equilibrium_plot(groups, config, xvals, xlabel, title, out, xscale=None, ref="gen0"):
-    """Equilibrium share of each rare cluster against xvals (one per x), error bars = std across seeds."""
+def _equilibrium_plot(groups, config, xvals, xlabel, title, out, xscale=None, ref="gen0", stat="median"):
+    """Equilibrium share of each rare cluster against xvals (one per x), error bars across seeds (see STATS)."""
     fig, ax = plt.subplots(figsize=(7.5, 4.8))
     for column, label, color in panels(config)[:-1]:
-        eq = [equilibrium(runs, column, ref, config) for runs in groups.values()]
-        m, sd = [np.nanmean(e) for e in eq], [np.nanstd(e) for e in eq]
-        ax.errorbar(xvals, m, yerr=sd, color=color, marker="o", ms=6, lw=1.8, capsize=4, label=label)
+        mid, lo, hi = (np.array(v) for v in zip(*(summary(equilibrium(runs, column, ref, config), stat)
+                                                  for runs in groups.values())))
+        ax.errorbar(xvals, mid, yerr=[mid - lo, hi - mid], color=color, marker="o", ms=6, lw=1.8, capsize=4,
+                    label=label)
     ax.axhline(1.0, color="gray", lw=0.8, label=REFERENCES[ref]["line"])
     if xscale:
         ax.set_xscale(**xscale)
@@ -171,7 +190,7 @@ def _equilibrium_plot(groups, config, xvals, xlabel, title, out, xscale=None, re
     ax.set_xticklabels([f"{v:,}" if v >= 1000 else f"{v:g}" for v in xvals], rotation=30 if max(xvals) >= 1000 else 0)
     ax.minorticks_off()
     ax.set_xlabel(xlabel)
-    ax.set_ylabel(f"equilibrium {REFERENCES[ref]['ylabel']}\n(mean of last {EQUILIBRIUM_WINDOW} generations)")
+    ax.set_ylabel(f"equilibrium {REFERENCES[ref]['ylabel']}\n(per seed: mean of last {EQUILIBRIUM_WINDOW} generations)")
     ax.set_ylim(bottom=0)
     ax.set_title(title)
     ax.legend(frameon=False)
@@ -180,24 +199,24 @@ def _equilibrium_plot(groups, config, xvals, xlabel, title, out, xscale=None, re
     plt.close(fig)
 
 
-def figure_e(groups, config, out, ref="gen0"):
+def figure_e(groups, config, out, ref="gen0", stat="median"):
     """Equilibrium share against x."""
     n_seeds = len(next(iter(groups.values())))
     _equilibrium_plot(groups, config, list(groups), "x (fraction of fresh real data per generation, symlog scale)",
                       f"Real data injection: equilibrium share vs x, {REFERENCES[ref]['title']}\n"
-                      f"(mean ± std, {n_seeds} seed{'s' * (n_seeds > 1)})", out,
-                      xscale=dict(value="symlog", linthresh=0.05, linscale=0.6), ref=ref)
+                      f"({STATS[stat]['label']} across seeds, {n_seeds} seed{'s' * (n_seeds > 1)})", out,
+                      xscale=dict(value="symlog", linthresh=0.05, linscale=0.6), ref=ref, stat=stat)
 
 
-def figure_f(groups, config, out, ref="gen0"):
+def figure_f(groups, config, out, ref="gen0", stat="median"):
     """Equilibrium share against total real samples used over the run."""
     n_seeds = len(next(iter(groups.values())))
     G = int(next(iter(groups.values()))[0]["metrics"]["generation"][-1])
     _equilibrium_plot(groups, config, [total_real(runs) for runs in groups.values()],
                       f"total real samples used over {G} generations (log scale)",
                       f"Real data injection: equilibrium share vs real data budget, {REFERENCES[ref]['title']}\n"
-                      f"(mean ± std, {n_seeds} seed{'s' * (n_seeds > 1)})",
-                      out, xscale=dict(value="log"), ref=ref)
+                      f"({STATS[stat]['label']} across seeds, {n_seeds} seed{'s' * (n_seeds > 1)})",
+                      out, xscale=dict(value="log"), ref=ref, stat=stat)
 
 
 def figure_g(groups, out):
@@ -265,7 +284,7 @@ def figure_h(groups, config, out):
 
 
 def summary_table(groups, config, out):
-    """Equilibrium share, half life and total real samples per x and rare cluster; print and save as CSV."""
+    """Equilibrium share, extinction, half life and total real samples per x and rare cluster; print and save as CSV."""
     G = int(next(iter(groups.values()))[0]["metrics"]["generation"][-1])
     table = []
     for x, runs in groups.items():
@@ -275,13 +294,21 @@ def summary_table(groups, config, out):
             eq_w = equilibrium(runs, column, "weight", config)
             hs = [half_life(normalised(r["metrics"][column])) for r in runs]
             done = [h for h in hs if h is not None]
+            extinct = sum(r["metrics"][column][-1] < EXTINCTION_THRESHOLD for r in runs)
+            q = {ref: np.nanpercentile(e, [25, 50, 75]) for ref, e in (("gen0", eq), ("weight", eq_w))}
             hl = f"> {G}" if not done else (f"{np.mean(done):.1f}" if len(done) == len(runs)
                                             else f"{np.mean(done):.1f} ({len(done)}/{len(runs)} seeds; rest > {G})")
             table.append({
                 "x": f"{x:g}", "cluster": k, "weight": f"{config.weights[k]:g}",
+                "equilibrium_vs_true_weight_median": f"{q['weight'][1]:.3f}",
+                "equilibrium_vs_true_weight_q25": f"{q['weight'][0]:.3f}",
+                "equilibrium_vs_true_weight_q75": f"{q['weight'][2]:.3f}",
+                "equilibrium_median": f"{q['gen0'][1]:.3f}", "equilibrium_q25": f"{q['gen0'][0]:.3f}",
+                "equilibrium_q75": f"{q['gen0'][2]:.3f}",
                 "equilibrium_mean": f"{np.nanmean(eq):.3f}", "equilibrium_std": f"{np.nanstd(eq):.3f}",
                 "equilibrium_vs_true_weight_mean": f"{np.nanmean(eq_w):.3f}",
                 "equilibrium_vs_true_weight_std": f"{np.nanstd(eq_w):.3f}",
+                "extinct_at_last_generation": f"{extinct}/{len(runs)}",
                 "half_life": hl, "half_life_per_seed": " ".join(f"> {G}" if h is None else str(h) for h in hs),
                 "real_samples_total": total_real(runs),
             })
@@ -291,12 +318,16 @@ def summary_table(groups, config, out):
         writer.writerows(table)
 
     shown = [{"x": r["x"], "cluster": f"{r['cluster']} ({float(r['weight']):.0%})",
-              "equilibrium vs gen 0": f"{r['equilibrium_mean']} ± {r['equilibrium_std']}",
-              "equilibrium vs true weight": f"{r['equilibrium_vs_true_weight_mean']} ± {r['equilibrium_vs_true_weight_std']}",
+              "vs true weight: median [25%, 75%]": (f"{r['equilibrium_vs_true_weight_median']} "
+                                                    f"[{r['equilibrium_vs_true_weight_q25']}, "
+                                                    f"{r['equilibrium_vs_true_weight_q75']}]"),
+              "mean ± std": f"{r['equilibrium_vs_true_weight_mean']} ± {r['equilibrium_vs_true_weight_std']}",
+              f"extinct at gen {G}": r["extinct_at_last_generation"],
               "half life": r["half_life"], "real samples": f"{r['real_samples_total']:,}"} for r in table]
     widths = {k: max(len(k), *(len(row[k]) for row in shown)) for k in shown[0]}
-    print(f"Equilibrium = mean share over the last {EQUILIBRIUM_WINDOW} generations (mean ± std across seeds), divided by "
-          f"the generation-0 share or by the true weight;\nhalf life = first generation with share <= {THRESHOLD} x "
+    print(f"Equilibrium = per seed, mean share / true weight over the last {EQUILIBRIUM_WINDOW} generations, then "
+          f"summarised across seeds (the CSV also has the generation-0 reference);\nextinct = share < "
+          f"{EXTINCTION_THRESHOLD} at generation {G}; half life = first generation with share <= {THRESHOLD} x "
           f"generation-0 share (mean over seeds that reach it).")
     print("  ".join(k.ljust(widths[k]) for k in widths))
     for row in shown:
@@ -320,11 +351,12 @@ def main():
                           "normalised curve is NaN")
 
     outputs = {}
-    for ref, opts in REFERENCES.items():
-        sfx = opts["suffix"]
-        outputs[f"fig_d_shares{sfx}.png"] = lambda p, ref=ref: figure_d(groups, config, p, ref)
-        outputs[f"fig_e_equilibrium_vs_x{sfx}.png"] = lambda p, ref=ref: figure_e(groups, config, p, ref)
-        outputs[f"fig_f_equilibrium_vs_real{sfx}.png"] = lambda p, ref=ref: figure_f(groups, config, p, ref)
+    for stat, stat_opts in STATS.items():
+        for ref, opts in REFERENCES.items():
+            sfx = opts["suffix"] + stat_opts["suffix"]
+            outputs[f"fig_d_shares{sfx}.png"] = lambda p, ref=ref, stat=stat: figure_d(groups, config, p, ref, stat)
+            outputs[f"fig_e_equilibrium_vs_x{sfx}.png"] = lambda p, ref=ref, stat=stat: figure_e(groups, config, p, ref, stat)
+            outputs[f"fig_f_equilibrium_vs_real{sfx}.png"] = lambda p, ref=ref, stat=stat: figure_f(groups, config, p, ref, stat)
     outputs.update({
         "fig_g_wasserstein.png": lambda p: figure_g(groups, p),
         "fig_h_scatter_final.png": lambda p: figure_h(groups, config, p),
