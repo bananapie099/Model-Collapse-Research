@@ -1,6 +1,6 @@
 # Real data injection: relation to the literature
 
-Our strategy (`real_injection(x)` in `src/strategies.py`, run as Experiment 3): generation 0 is fit on the n = 1,000 real training
+Our strategy (`real_data_injection(x)` in `src/strategies.py`, run as Experiment 3): generation 0 is fit on the n = 1,000 real training
 points. Every later generation is fit on a training set of the same size n, made of (1 − x)·n samples from the
 previous model and x·n **fresh** samples from the true mixture. These are new draws every generation, from a
 random stream separate from both the training and the held-out test set. x = 0 is no prevention and

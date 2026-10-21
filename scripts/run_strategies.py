@@ -4,9 +4,9 @@ Usage (from the repository root):
     python scripts/run_strategies.py --strategy fresh_real --w2-every 5
     python scripts/run_strategies.py --strategy provenance --detector symmetric --acc 0.95 --w2-every 5
     python scripts/run_strategies.py --strategy provenance --detector trained --w2-every 5
-    python scripts/run_strategies.py --strategy real_injection --frac 0.95 --w2-every 5
+    python scripts/run_strategies.py --strategy real_data_injection --frac 0.95 --w2-every 5
 
-Strategies: no_prevention, fresh_real, real_injection (--frac), real_reuse_injection (--frac),
+Strategies: no_prevention, fresh_real, real_data_injection (--frac), real_reuse_injection (--frac),
 provenance (--detector symmetric | biased | trained, --acc, --r, --n-pool); see src/strategies.py.
 Writes results/exp2_provenance/<condition>/seed{seed}/metrics.csv and samples.npz (same format as
 run_no_prevention.py plus the strategy's extra columns) and <condition>/condition.json with the settings.
@@ -30,11 +30,11 @@ from src.strategies import (  # noqa: E402
     fresh_real,
     no_prevention,
     provenance_filter,
-    real_injection,
+    real_data_injection,
     real_reuse_injection,
 )
 
-STRATEGIES = ("no_prevention", "fresh_real", "real_injection", "real_reuse_injection", "provenance")
+STRATEGIES = ("no_prevention", "fresh_real", "real_data_injection", "real_reuse_injection", "provenance")
 
 
 def make_strategy(args):
@@ -43,8 +43,8 @@ def make_strategy(args):
         return no_prevention, "no_prevention"
     if args.strategy == "fresh_real":
         return fresh_real, "fresh_real"
-    if args.strategy == "real_injection":
-        return real_injection(args.frac), f"real_injection{args.frac:g}"
+    if args.strategy == "real_data_injection":
+        return real_data_injection(args.frac), f"real_data_injection{args.frac:g}"
     if args.strategy == "real_reuse_injection":
         return real_reuse_injection(args.frac), f"real_reuse_injection{args.frac:g}"
     name = f"provenance_{args.detector}" + ("" if args.detector == "trained" else f"_acc{args.acc:g}")

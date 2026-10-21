@@ -31,7 +31,7 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.plot_dataset import COLORS  # noqa: E402
 from scripts.plot_no_prevention import load_runs  # noqa: E402
-from src.data import GMMConfig, assign_true_cluster  # noqa: E402
+from src.data import OFF_DISTRIBUTION, GMMConfig, assign_true_cluster  # noqa: E402
 
 EQUILIBRIUM_WINDOW = 10
 THRESHOLD = 0.5  # half life: first generation with share <= THRESHOLD x generation-0 share
@@ -237,13 +237,16 @@ def figure_h(groups, config, out):
     fig, axes = plt.subplots(1, len(data), figsize=(4.2 * len(data), 4.6), sharex=True, sharey=True)
     axes = np.atleast_1d(axes)
     for ax, (x, pts_all) in zip(axes, data.items()):
-        y = assign_true_cluster(pts_all, config, max_std=None)  # nearest true cluster, as in the metrics
+        y = assign_true_cluster(pts_all, config)  # same 3-std rule as the metrics
         for k in range(config.n_components):
             pts = pts_all[y == k]
             tag = " (rare)" if k in config.rare_idx else ""
             ax.scatter(pts[:, 0], pts[:, 1], s=6, alpha=0.6, color=COLORS[k % len(COLORS)],
                        marker="^" if k in config.rare_idx else "o",
                        label=f"cluster {k}{tag}, w={config.weights[k]:.2f}")
+        off = pts_all[y == OFF_DISTRIBUTION]
+        ax.scatter(off[:, 0], off[:, 1], s=6, alpha=0.6, color="#aaaaaa", marker="s",
+                   label="off-distribution (> 3 std)")
         ax.scatter(*config.means.T, marker="x", color="black", s=30, lw=1, label="true means")
         ax.set_title(f"x = {x:g}")
         ax.set_xlim(lim)
@@ -253,7 +256,8 @@ def figure_h(groups, config, out):
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("$x_2$")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.suptitle(f"Real data injection: training data at generation {G} (seed {seed}, coloured by true cluster)")
+    fig.suptitle(f"Real data injection: training data at generation {G} "
+                 f"(seed {seed}, coloured by true cluster, grey = off-distribution)")
     fig.subplots_adjust(left=0.04, right=0.99, top=0.86, bottom=0.2, wspace=0.08)
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False, markerscale=2)
     fig.savefig(out, dpi=300, bbox_inches="tight")

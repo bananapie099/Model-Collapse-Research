@@ -85,7 +85,7 @@ build_training_set(gmm, synthetic, real, rng) -> (training set, number of real s
 |---|---|
 | `no_prevention` | the n synthetic samples (lower bound) |
 | `fresh_real` | n new real samples every generation (upper bound) |
-| `real_injection(frac)` | (1 − frac)·n synthetic + frac·n **new** real samples |
+| `real_data_injection(frac)` | (1 − frac)·n synthetic + frac·n **new** real samples, shuffled together (frac·n rounded to the nearest integer, halves up) |
 | `real_reuse_injection(frac)` | (1 − frac)·n synthetic + frac·n points drawn from the original `x_train` |
 
 `metrics.csv` logs `real_samples_used`: the real points in the training sets of generations 0..g, cumulative,
@@ -193,8 +193,11 @@ rare data, or does the detector remove rare real data because it looks unusual?
 
 **Baselines:** no prevention (the Experiment 1 results in `results/no_prevention`: `run_strategies.py --strategy
 no_prevention` reproduces them exactly), fresh real data (upper bound), and real-data injection at the real share that
-the acc 0.95 detector reaches in its training sets (measured 0.95, so `real_injection(0.95)`), to compare provenance
-filtering and injection at an equal real-data budget.
+the acc 0.95 detector reaches in its training sets (measured 0.95, so real-data injection with frac = 0.95), to compare
+provenance filtering and injection at an equal real-data budget. The saved baseline
+`results/exp2_provenance/real_injection0.95` was produced by an earlier `real_injection(0.95)`, since replaced by
+`real_data_injection`: same mix of 50 synthetic + 950 fresh real points, but appended rather than shuffled, so a rerun
+(which writes to `real_data_injection0.95`) gives slightly different numbers.
 
 **Extra metrics.csv columns** (row g describes how generation g's training set was built; NaN in row 0):
 `train_size`, `train_real_share`, `pool_real`, `pool_synthetic`, `det_acc` (all pool points), `det_acc_real` (real
@@ -214,7 +217,7 @@ python scripts/run_strategies.py --strategy provenance --detector symmetric --ac
 python scripts/run_strategies.py --strategy provenance --detector biased --acc 0.95 --w2-every 5
 python scripts/run_strategies.py --strategy provenance --detector trained --w2-every 5
 python scripts/run_strategies.py --strategy fresh_real --w2-every 5
-python scripts/run_strategies.py --strategy real_injection --frac 0.95 --w2-every 5
+python scripts/run_strategies.py --strategy real_data_injection --frac 0.95 --w2-every 5
 
 # compare all conditions -> figures/exp2_provenance/, results/exp2_provenance/{summary,retention}.csv
 python scripts/plot_strategies.py
@@ -232,20 +235,21 @@ the simulated detectors and baselines and 86–145 s for the trained detector; a
 ## Experiment 3: real data injection (x sweep)
 
 Every generation, the training set has n = 1,000 points: (1 − x)·n samples from the previous model plus x·n
-**fresh** real samples, i.e. `real_injection(x)` for x = 0, 0.05, 0.10, 0.25 and 1.0. x = 0 is no prevention and
+**fresh** real samples, i.e. `real_data_injection(x)` for x = 0, 0.05, 0.10, 0.25 and 1.0. x = 0 is no prevention and
 x = 1 trains only on fresh real data. Fresh points come from `real.fresh` (own stream, spawn key 3) and are never
 reused, so every x uses the same loop random numbers and generation 0 is identical for every x within a seed. See
 `docs/real_data_injection_notes.md` for how this relates to Alemohammad et al. (2024, fresh data loop) and Bertrand
 et al. (2024).
 
-**Provenance of the saved results.** `results/real_data_injection` and `figures/real_data_injection` were produced
-before the Experiment 1 fixes were merged: 5 seeds, `n_init=1`, and the old counting rule (every point gets its
-nearest true cluster, no off-distribution class). x = 0 reproduces `results/no_prevention_v1` exactly (all 5 seeds).
-Running `run_real_data_injection.py` with the current code (`n_init=50`, 3-std counting rule) gives different numbers;
-rerun before comparing with Experiments 1 and 2.
+**Saved results.** `results/real_data_injection` and `figures/real_data_injection` are the 20-seed run with the
+current code (`n_init=50`, 3-std counting rule). Because the strategy never touches the loop's random stream, the x = 0
+runs must equal `results/no_prevention` (Experiment 1). The first run (5 seeds, `n_init=1`, old counting rule, before
+the Experiment 1 fixes were merged) is kept as `results/real_data_injection_v1` and `figures/real_data_injection_v1`;
+its x = 0 runs equal `results/no_prevention_v1`.
 
 ```bash
-python scripts/run_real_data_injection.py --x 0 0.05 0.10 0.25 1.0 --seeds 0 1 2 3 4 -G 100 -n 1000
+# x = 0 0.05 0.10 0.25 1.0, seeds 0-19, G = 100, n = 1000 (the defaults)
+python scripts/run_real_data_injection.py
 python scripts/plot_real_data_injection.py   # -> figures/real_data_injection/, results/real_data_injection/summary.csv
 ```
 
@@ -256,7 +260,7 @@ Each x value is independent, so runs can be split across processes (e.g. one `--
 Figures: `fig_d_shares.png` (share over generations per rare cluster and typical total, one line per x),
 `fig_e_equilibrium_vs_x.png` (equilibrium share against x), `fig_f_equilibrium_vs_real.png` (equilibrium share
 against total real samples used), `fig_g_wasserstein.png` (distance to the test set with the fresh noise floor)
-and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x). The bounds x = 0 and
+and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x; off-distribution points in grey). The bounds x = 0 and
 x = 1 are dashed. **Equilibrium share** = mean share over the last 10 generations, per seed.
 
 Figures D, E and F come in two versions: divided by the generation-0 share (default file names) and divided by the

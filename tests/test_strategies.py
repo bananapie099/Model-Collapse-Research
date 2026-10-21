@@ -17,7 +17,7 @@ from src.strategies import (  # noqa: E402
     fresh_real,
     no_prevention,
     provenance_filter,
-    real_injection,
+    real_data_injection,
     real_reuse_injection,
 )
 
@@ -49,14 +49,26 @@ def test_no_prevention_returns_synthetic_unchanged():
     assert next_training_set(gmm, synthetic, real, rng) is synthetic
 
 
-def test_real_injection_split():
-    """real_injection(0.1) with n=1000: the first 900 synthetic samples + 100 new real points."""
+def test_real_data_injection_split():
+    """real_data_injection(0.1) with n=1000: the first 900 synthetic samples + 100 new real points, shuffled."""
     _, x_train, _, gmm, synthetic, real, rng = setup()
-    x, n_real = real_injection(0.1)(gmm, synthetic, real, rng)
+    state = rng.bit_generator.state
+    x, n_real = real_data_injection(0.1)(gmm, synthetic, real, rng)
     assert x.shape == (N, 2) and n_real == 100
-    assert np.array_equal(x[:900], synthetic[:900])
-    assert not contains_rows(synthetic, x[900:])
-    assert not contains_rows(x_train, x[900:])
+    from_synthetic = np.array([tuple(r) in {tuple(s) for s in synthetic[:900]} for r in x])
+    assert from_synthetic.sum() == 900 and not from_synthetic[-100:].all()  # shuffled, not appended
+    assert not contains_rows(synthetic, x[~from_synthetic]) and not contains_rows(x_train, x[~from_synthetic])
+    assert rng.bit_generator.state == state  # the loop stream is not touched
+
+
+def test_real_data_injection_rounding_and_bounds():
+    """x * n rounds to the nearest integer with halves up; x = 0 returns synthetic unchanged; x = 1 is all real."""
+    _, _, _, gmm, synthetic, real, rng = setup()
+    assert real_data_injection(0.0)(gmm, synthetic, real, rng) == (synthetic, 0)
+    assert real_data_injection(0.0125)(gmm, synthetic[:100], real, rng)[1] == 1  # 1.25 -> 1
+    assert real_data_injection(0.025)(gmm, synthetic[:100], real, rng)[1] == 3   # 2.5 -> 3 (round() gives 2)
+    x, n_real = real_data_injection(1.0)(gmm, synthetic, real, rng)
+    assert n_real == N and not contains_rows(synthetic, x[:20])
 
 
 def test_real_reuse_injection_draws_from_original():
@@ -85,11 +97,11 @@ def test_fresh_stream_is_reproducible():
 
 
 def test_real_samples_used_is_cumulative():
-    """metrics real_samples_used = 1000 (generation 0) + 100 per later generation for real_injection(0.1),
+    """metrics real_samples_used = 1000 (generation 0) + 100 per later generation for real_data_injection(0.1),
     + n for fresh_real, and stays at 1000 for no prevention."""
     config, x_train, x_test, *_ = setup()
     G = 3
-    for strategy, per_gen in [(real_injection(0.1), 100), (fresh_real, N), (no_prevention, 0), (next_training_set, 0)]:
+    for strategy, per_gen in [(real_data_injection(0.1), 100), (fresh_real, N), (no_prevention, 0), (next_training_set, 0)]:
         rng = np.random.default_rng(0)
         real = RealData.from_seed(x_train, config, 0)
         metrics, _, _ = run_loop(x_train, x_test, config, G, N, rng, real=real, build_training_set=strategy,

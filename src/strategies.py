@@ -85,22 +85,30 @@ def _split(n, frac):
     """(number of synthetic, number of real) points for a real fraction frac of n."""
     if not 0 <= frac <= 1:
         raise ValueError(f"frac must be in [0, 1], got {frac}")
-    m = int(round(frac * n))
+    m = int(np.floor(frac * n + 0.5))  # nearest integer, halves round up
     return n - m, m
 
 
-def real_injection(frac):
-    """Strategy: (1 - frac) * n synthetic samples + frac * n NEW real samples each generation."""
+def real_data_injection(x):
+    """Strategy: (1 - x) * n synthetic samples + x * n FRESH real samples each generation; the size n stays the same.
+
+    Uses the first (1 - x) * n synthetic samples plus x * n new draws from real.fresh, shuffled together with the
+    fresh-data stream (real.rng). The loop `rng` is not used, so the loop's random stream is identical for every x,
+    and x = 0 returns `synthetic` unchanged (exactly the no-prevention run).
+    """
     def build(gmm, synthetic, real, rng):
-        n_syn, m = _split(len(synthetic), frac)
-        return np.concatenate([synthetic[:n_syn], real.fresh(m)]), m
-    build.__name__ = f"real_injection_{frac:g}"
+        n_syn, m = _split(len(synthetic), x)
+        if m == 0:
+            return synthetic, 0
+        mixed = np.concatenate([synthetic[:n_syn], real.fresh(m)])
+        return mixed[real.rng.permutation(len(mixed))], m
+    build.__name__ = f"real_data_injection_{x:g}"
     return build
 
 
 def real_reuse_injection(frac):
-    """Strategy: like real_injection, but the real part is drawn (without replacement, a new
-    subset each generation) from the original training set instead of new real data."""
+    """Strategy: like real_data_injection, but the real part is drawn (without replacement, a new
+    subset each generation) from the original training set instead of new real data (not shuffled)."""
     def build(gmm, synthetic, real, rng):
         n_syn, m = _split(len(synthetic), frac)
         idx = rng.choice(len(real.original), size=m, replace=m > len(real.original))
