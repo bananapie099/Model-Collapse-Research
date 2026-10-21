@@ -20,7 +20,8 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.make_dataset import dataset_path, generate_dataset  # noqa: E402
 from src.data import GMMConfig  # noqa: E402
-from src.loop import next_training_set, run_loop  # noqa: E402
+from src.loop import run_loop  # noqa: E402
+from src.strategies import no_prevention  # noqa: E402
 
 # Spawn key 2 of the dataset seed: keys 0 and 1 are the train and test streams in make_dataset.py.
 LOOP_SPAWN_KEY = (2,)
@@ -36,8 +37,8 @@ def load_or_make_dataset(seed):
     return d["x_train"], d["x_test"], GMMConfig.from_dict(d)
 
 
-def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args):
-    """Write metrics.csv and samples.npz for one seed."""
+def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args, **extra):
+    """Write metrics.csv and samples.npz for one seed (extra keyword arrays are added to the npz)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "metrics.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(metrics[0]))
@@ -47,7 +48,7 @@ def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, arg
     np.savez(out_dir / "samples.npz", generations=np.array(sorted(saved)),
              noise_floor_train=noise_floors["train"], noise_floor_fresh=noise_floors["fresh"],
              seed=config_seed, n_generations=args.generations, n_samples=args.n_samples,
-             **arrays, **config.to_dict())
+             **arrays, **config.to_dict(), **extra)
 
 
 def main():
@@ -74,7 +75,7 @@ def main():
                       f"W2 {row['wasserstein2']:.3f}  ({time.time() - t_seed:.0f}s)", flush=True)
 
         metrics, saved, noise_floors = run_loop(x_train, x_test, config, args.generations, args.n_samples,
-                                               rng, build_training_set=next_training_set, progress=progress)
+                                               rng, strategy=no_prevention, progress=progress)
         out_dir = out_root / f"seed{seed}"
         save_results(out_dir, metrics, saved, noise_floors, config, seed, args)
         print(f"  noise floor W2: train {noise_floors['train']:.3f}, fresh {noise_floors['fresh']:.3f}; saved {out_dir} ({time.time() - t_seed:.0f}s)")
