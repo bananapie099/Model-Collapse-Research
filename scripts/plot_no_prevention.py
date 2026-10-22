@@ -19,6 +19,7 @@ Tables are printed and saved to <results>/half_life.csv and <results>/extinction
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -38,14 +39,31 @@ HALF_LIFE_THRESHOLD = 0.5
 EXTINCTION_THRESHOLD = 0.001  # fewer than 10 of the 10,000 evaluation samples
 
 
+def load_samples(seed_dir):
+    """samples.npz of a seed folder, or, if it is missing (not committed), run_info.json as a dict of arrays: the
+    noise floors, n_samples and the config, but no saved training sets."""
+    if (seed_dir / "samples.npz").exists():
+        return np.load(seed_dir / "samples.npz")
+    if (seed_dir / "run_info.json").exists():
+        return {k: np.asarray(v) for k, v in json.loads((seed_dir / "run_info.json").read_text()).items()}
+    raise FileNotFoundError(f"neither samples.npz nor run_info.json in {seed_dir}")
+
+
+def cluster_title(config, k):
+    """Panel title of a cluster by its true weight, e.g. "1% cluster (w=0.01)"."""
+    w = float(config.weights[k])
+    return f"{100 * w:g}% cluster (w={w:g})"
+
+
 def load_runs(results_dir):
-    """Load metrics.csv (as a dict of arrays) and samples.npz for every seed{N} folder, sorted by seed."""
+    """Load metrics.csv (as a dict of arrays) and samples.npz (or run_info.json, see load_samples) for every
+    seed{N} folder, sorted by seed."""
     runs = []
     for d in sorted(results_dir.glob("seed*"), key=lambda p: int(p.name[4:])):
         with open(d / "metrics.csv") as f:
             rows = list(csv.DictReader(f))
         metrics = {k: np.array([float(r[k]) for r in rows]) for k in rows[0]}
-        runs.append({"seed": int(d.name[4:]), "metrics": metrics, "samples": np.load(d / "samples.npz")})
+        runs.append({"seed": int(d.name[4:]), "metrics": metrics, "samples": load_samples(d)})
     if not runs:
         raise FileNotFoundError(f"no seed* folders in {results_dir}")
     return runs
