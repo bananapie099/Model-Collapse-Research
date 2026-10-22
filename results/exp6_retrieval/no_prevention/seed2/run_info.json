@@ -1,0 +1,145 @@
+{
+ "noise_floor_train": 0.8856973620964291,
+ "noise_floor_fresh": 0.7722277782008851,
+ "noise_floor_fresh_true_loglik": -3.5555131682998495,
+ "noise_floor_fresh_density": 0.9955,
+ "noise_floor_fresh_coverage": 0.971,
+ "noise_floor_fresh_total_variance": 25.053419658063977,
+ "seed": 2,
+ "n_generations": 100,
+ "n_samples": 1000,
+ "means": [
+  [
+   5.0,
+   0.0
+  ],
+  [
+   -2.499999999999999,
+   4.330127018922194
+  ],
+  [
+   -2.500000000000002,
+   -4.330127018922192
+  ],
+  [
+   2.5000000000000004,
+   4.330127018922193
+  ],
+  [
+   -5.0,
+   6.123233995736766e-16
+  ],
+  [
+   2.5000000000000004,
+   -4.330127018922193
+  ]
+ ],
+ "covs": [
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ]
+ ],
+ "weights": [
+  0.39,
+  0.3,
+  0.2,
+  0.07,
+  0.03,
+  0.01
+ ],
+ "rare_idx": [
+  3,
+  4,
+  5
+ ],
+ "condition": "no_prevention",
+ "settings": {
+  "condition": "no_prevention",
+  "strategy": "no_prevention",
+  "frac": 0.5,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "scorer": "self",
+  "keep": 0.5,
+  "real_frac": 0.0,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5,
+  "quality_every": 5
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ]
+ },
+ "reused_from": "results/exp4_quality/no_prevention",
+ "reproduction_check": "seeds 0 and 1 rerun with G=20 on 22 Oct 2026 on the same machine: all 16 shared metrics.csv columns identical in generations 0-20, so the Experiment 4 run (same settings: G=100, n=1000, --w2-every 5 --quality-every 5) is reused"
+}

@@ -1,0 +1,8 @@
+condition,bank_m,bank_count_5,bank_count_4,bank_count_3,late_retrieved_comp_5,late_retrieved_comp_4,late_retrieved_comp_3,late_anchored_comp_5,late_anchored_comp_4,late_anchored_comp_3,n_distinct_bank
+retrieval_uniform_m500_frac0.25_s0.5,500,4.5 [2-10],14.5 [5-22],35 [26-39],1.00,0.97,0.99,0.97,0.92,0.96,197
+retrieval_uniform_m500_frac0.1_s0.5,500,4.5 [2-10],14.5 [5-22],35 [26-39],0.97,0.96,0.97,0.94,0.94,0.95,91
+retrieval_uniform_m100_frac0.25_s0.5,100,1 [0-3],2.5 [0-8],7 [4-10],0.99,0.83,1.02,0.96,0.81,1.00,92
+retrieval_uniform_m500_frac0.25_s0,500,4.5 [2-10],14.5 [5-22],35 [26-39],1.00,0.97,0.99,1.00,0.97,0.99,197
+retrieval_query_m500_frac1_alpha0.5_s0.5,500,4.5 [2-10],14.5 [5-22],35 [26-39],13.03,4.10,2.39,12.20,3.55,2.03,271
+retrieval_query_m500_frac1_alpha1_s0.5,500,4.5 [2-10],14.5 [5-22],35 [26-39],2.45,2.22,1.93,2.70,2.11,1.86,325
+retrieval_query_m500_frac0.25_alpha0.5_s0.5,500,4.5 [2-10],14.5 [5-22],35 [26-39],0.82,0.74,1.10,0.94,0.66,0.90,148

@@ -1,0 +1,20 @@
+{
+  "condition": "retrieval_uniform_m100_frac0.25_s0.5",
+  "strategy": "retrieval",
+  "frac": 0.25,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "scorer": "self",
+  "keep": 0.5,
+  "real_frac": 0.0,
+  "mode": "uniform",
+  "m": 100,
+  "s": 0.5,
+  "alpha": 0.5,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5,
+  "quality_every": 5
+}
