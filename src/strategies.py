@@ -19,6 +19,7 @@ written as extra metrics.csv columns.
 import warnings
 
 import numpy as np
+from scipy.spatial import cKDTree
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPClassifier
 
@@ -28,11 +29,14 @@ from src.loop import _new_seed, fit_gmm, sample_gmm
 # Spawn keys of SeedSequence(seed): 0 and 1 are the dataset's train and test streams
 # (scripts/make_dataset.py), 2 is the loop (scripts/run_no_prevention.py), 3 is fresh real
 # data for training sets, 4 is fresh labelled real data for training a detector, 5 is the
-# quality filter's extra model samples and 6 is fitting the quality filter's reference GMM.
+# quality filter's extra model samples, 6 is fitting the quality filter's reference GMM, 10 is drawing the
+# retrieval memory bank and 11 is every random number of retrieval anchoring.
 REAL_SPAWN_KEY = (3,)
 DETECTOR_SPAWN_KEY = (4,)
 FILTER_SPAWN_KEY = (5,)
 REFERENCE_SPAWN_KEY = (6,)
+BANK_SPAWN_KEY = (10,)
+RETRIEVAL_SPAWN_KEY = (11,)
 
 
 class RealData:
@@ -318,4 +322,94 @@ def quality_filter(scorer="self", keep=0.5, real_frac=0.0, seed=None, x_train=No
         log.update({f"train_comp_{k}": float(np.mean(train_labels == k)) for k in range(K)})
         return train, m, log
     build.__name__ = f"quality_{scorer}_keep{keep:g}" + (f"_real{real_frac:g}" if real_frac else "")
+    return build
+
+
+# ---------------------------------------------------------------------------------------------
+# Retrieval anchoring (RAG-style memory bank)
+# ---------------------------------------------------------------------------------------------
+
+RETRIEVAL_MODES = ("uniform", "query")
+
+
+def memory_bank(x_train, m, seed):
+    """The m bank points of a seed: the first m of one permutation of x_train (stream BANK_SPAWN_KEY), i.e. m points
+    without replacement; a smaller bank is a subset of a larger one for the same seed."""
+    if not 0 < m <= len(x_train):
+        raise ValueError(f"m must be in [1, {len(x_train)}], got {m}")
+    rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=BANK_SPAWN_KEY))
+    return x_train[rng.permutation(len(x_train))[:m]]
+
+
+def _component_noise(gmm, k, s, rng):
+    """eps_i ~ N(0, s^2 * Sigma_{k_i}) for every point, Sigma_k = covariance of component k of the current GMM."""
+    z = rng.standard_normal((len(k), gmm.means_.shape[1]))
+    if s == 0:
+        return np.zeros_like(z)
+    chol = np.linalg.cholesky(gmm.covariances_)  # (K, d, d), covariance_type="full"
+    return s * np.einsum("nij,nj->ni", chol[k], z)
+
+
+def retrieval_anchor(mode="uniform", m=500, frac=0.25, s=0.5, alpha=0.5, seed=None, x_train=None, config=None):
+    """Strategy: anchor part of every training set to a fixed memory bank of real points (retrieval anchoring).
+
+    The bank is memory_bank(x_train, m, seed), fixed for the whole run; no new real data is used after generation 0.
+    Create one strategy per seed (it holds the bank and the retrieval stream SeedSequence(seed, RETRIEVAL_SPAWN_KEY)).
+
+    Each generation, with n = len(synthetic), n_anchor = round(frac * n) (halves up, as in _split), n_plain = n - n_anchor:
+      plain    = the first n_plain synthetic samples,
+      "uniform": b = n_anchor bank points drawn uniformly with replacement, k = gmm.predict(b),
+                 anchored = b + eps,
+      "query":   x = n_anchor new model samples (retrieval stream), r = nearest bank point to each x (Euclidean),
+                 k = gmm.predict(r), anchored = (1 - alpha) * x + alpha * r + eps,
+      with eps ~ N(0, s^2 * Sigma_k) and Sigma_k the current GMM covariance of component k.
+      The training set is plain + anchored, shuffled with the retrieval stream. frac = 0 returns synthetic unchanged.
+    The loop `rng` is never used, so the loop stream is identical to no prevention. n_real = 0 (the bank is reused).
+    Extra logs: anchored_comp_k / retrieved_comp_k (share of the anchored points / retrieved bank points in true
+    cluster k, 3-std rule), n_distinct_bank (distinct bank points retrieved), train_comp_k (training set) and
+    reused_real_bank = m. bank_counts (bank points per true cluster) is an attribute of the returned function.
+    """
+    if mode not in RETRIEVAL_MODES:
+        raise ValueError(f"mode must be one of {RETRIEVAL_MODES}, got {mode!r}")
+    if s < 0 or not 0 <= alpha <= 1:
+        raise ValueError(f"need s >= 0 and alpha in [0, 1], got s={s}, alpha={alpha}")
+    _split(1, frac)  # checks frac
+    if seed is None or x_train is None or config is None:
+        raise ValueError("retrieval_anchor needs seed, x_train and config")
+    bank = memory_bank(x_train, m, seed)
+    bank_labels = assign_true_cluster(bank, config)
+    retrieval_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=RETRIEVAL_SPAWN_KEY))
+    K = config.n_components
+    tree = None
+
+    def build(gmm, synthetic, real, rng):
+        nonlocal tree
+        n = len(synthetic)
+        n_plain, n_anchor = _split(n, frac)
+        if n_anchor == 0:
+            return synthetic, 0
+        if mode == "uniform":
+            idx = retrieval_rng.integers(m, size=n_anchor)
+            k = gmm.predict(bank[idx])
+            anchored = bank[idx] + _component_noise(gmm, k, s, retrieval_rng)
+        else:
+            if tree is None:
+                tree = cKDTree(bank)
+            x = sample_gmm(gmm, n_anchor, retrieval_rng)
+            idx = tree.query(x)[1]
+            k = gmm.predict(bank[idx])
+            anchored = (1 - alpha) * x + alpha * bank[idx] + _component_noise(gmm, k, s, retrieval_rng)
+        train = np.concatenate([synthetic[:n_plain], anchored])
+        train = train[retrieval_rng.permutation(n)]
+
+        anchored_labels = assign_true_cluster(anchored, config)
+        train_labels = assign_true_cluster(train, config)
+        log = {"n_anchor": n_anchor, "n_distinct_bank": len(np.unique(idx)), "reused_real_bank": m}
+        log.update({f"anchored_comp_{c}": float(np.mean(anchored_labels == c)) for c in range(K)})
+        log.update({f"retrieved_comp_{c}": float(np.mean(bank_labels[idx] == c)) for c in range(K)})
+        log.update({f"train_comp_{c}": float(np.mean(train_labels == c)) for c in range(K)})
+        return train, 0, log
+    build.__name__ = f"retrieval_{mode}_m{m}_frac{frac:g}" + (f"_alpha{alpha:g}" if mode == "query" else "") + f"_s{s:g}"
+    build.bank = bank
+    build.bank_counts = [int(np.sum(bank_labels == c)) for c in range(K)]
     return build

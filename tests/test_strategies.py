@@ -21,6 +21,7 @@ from src.strategies import (  # noqa: E402
     quality_filter,
     real_data_injection,
     real_reuse_injection,
+    retrieval_anchor,
 )
 
 N = 1_000
@@ -264,6 +265,74 @@ def test_quality_every_zero_leaves_columns_unchanged():
     for row0, row2 in zip(out[0][0], out[2][0]):
         assert {k: row2[k] for k in base} == row0
     assert [np.isnan(row["density"]) for row in out[2][0]] == [False, True, False, False]
+
+
+def retrieval(config, x_train, **kwargs):
+    """retrieval_anchor for seed 0 with the given settings."""
+    return retrieval_anchor(seed=0, x_train=x_train, config=config, **kwargs)
+
+
+def test_retrieval_returns_n_points_and_no_new_real_data():
+    """Every mode returns exactly n points, n_real = 0 and the logs."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    for kwargs in ({"mode": "uniform"}, {"mode": "query", "frac": 1.0}, {"mode": "uniform", "m": 100, "s": 0.0}):
+        x, n_real, log = retrieval(config, x_train, **kwargs)(gmm, synthetic, real, rng)
+        assert x.shape == (N, 2) and n_real == 0, kwargs
+        assert log["reused_real_bank"] == kwargs.get("m", 500) and log["n_distinct_bank"] > 0
+        assert {f"anchored_comp_{k}" for k in range(6)} | {f"retrieved_comp_{k}" for k in range(6)} <= set(log)
+
+
+def test_retrieval_never_touches_loop_rng():
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    state = rng.bit_generator.state
+    for kwargs in ({"mode": "uniform"}, {"mode": "query", "frac": 1.0}, {"mode": "query", "frac": 0.25, "alpha": 0.5}):
+        retrieval(config, x_train, **kwargs)(gmm, synthetic, real, rng)
+        assert rng.bit_generator.state == state, kwargs
+
+
+def test_retrieval_bank_is_fixed_subset_of_x_train():
+    """The bank is m distinct points of x_train, the same in every generation and for every new strategy of the seed;
+    a smaller bank is a subset of a larger one."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    strategy = retrieval(config, x_train, m=500)
+    bank = strategy.bank.copy()
+    assert bank.shape == (500, 2) and len({tuple(r) for r in bank}) == 500 and contains_rows(x_train, bank)
+    for _ in range(3):
+        strategy(gmm, synthetic, real, rng)
+    assert np.array_equal(strategy.bank, bank)
+    assert np.array_equal(retrieval(config, x_train, m=500).bank, bank)
+    assert contains_rows(bank, retrieval(config, x_train, m=100).bank)
+    assert sum(strategy.bank_counts) <= 500
+
+
+def test_retrieval_uniform_s0_returns_bank_points():
+    """uniform, s = 0: the anchored part (the rows not from synthetic) are exact bank points."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    strategy = retrieval(config, x_train, mode="uniform", frac=0.25, s=0.0)
+    x, _, _ = strategy(gmm, synthetic, real, rng)
+    from_plain = np.array([tuple(r) in {tuple(p) for p in synthetic[:750]} for r in x])
+    assert from_plain.sum() == 750 and contains_rows(strategy.bank, x[~from_plain])
+
+
+def test_retrieval_query_alpha1_s0_returns_bank_points():
+    """query, alpha = 1, s = 0, frac = 1: every training point is the bank point nearest to a model sample."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    strategy = retrieval(config, x_train, mode="query", frac=1.0, alpha=1.0, s=0.0)
+    x, _, _ = strategy(gmm, synthetic, real, rng)
+    assert contains_rows(strategy.bank, x)
+
+
+def test_retrieval_frac0_is_no_prevention():
+    """frac = 0 returns synthetic unchanged, and a short run equals no prevention."""
+    config, x_train, x_test, gmm, synthetic, real, rng = setup()
+    assert retrieval(config, x_train, frac=0.0)(gmm, synthetic, real, rng) == (synthetic, 0)
+    runs = []
+    for strategy in (no_prevention, retrieval(config, x_train, frac=0.0)):
+        metrics, _, _ = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
+                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
+                                 n_eval=500, n_wasserstein=200)
+        runs.append(metrics)
+    assert runs[0] == runs[1]
 
 
 if __name__ == "__main__":
