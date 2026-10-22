@@ -32,8 +32,10 @@ fig_c_anchoring (share / true weight of the retrieved bank points and the anchor
 generations), fig_d_quality_vs_rare (true log-likelihood and coverage vs late share), fig_e_extinction (half-life,
 seeds never extinct and time extinct per rare cluster), fig_f_wasserstein (with both noise floors), fig_g_real_data
 (late share of the 1% cluster vs real data used, with the Experiment 3 and 4 conditions). summary.csv also has the
-new real data used (real points never seen before generation 0) and the reused real points (bank size, or x_train
-for real_reuse_injection); anchoring.csv has the bank composition and retrieval shares.
+new real data used (real points never seen before generation 0), the reused real points (bank size, or the reuse
+pool for real_reuse_injection) and log_dev_k (median |log(share / true weight)| over generations 51-100, 0 = exact;
+over- and under-representation count alike); fig_b and fig_c shade share / true weight above 1.5 as
+over-representation; anchoring.csv has the bank composition and retrieval shares.
 """
 
 import argparse
@@ -113,14 +115,20 @@ EXP6_CONDITIONS = [
      "query, m 500, 100%, alpha 1", "#d62728", "-"),
     ("retrieval_query_m500_frac0.25_alpha0.5_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac0.25_alpha0.5_s0.5",
      "query, m 500, 25%, alpha 0.5", "#8c564b", "-."),
+    ("retrieval_uniform_m1000_frac0.25_s0", "results/exp6_retrieval/retrieval_uniform_m1000_frac0.25_s0",
+     "uniform, m 1000, 25%, s 0", "#6a51a3", "-."),
     ("real_reuse_injection0.25", "results/exp6_retrieval/real_reuse_injection0.25", "reuse real points 25%",
      "#2ca02c", "--"),
+    ("real_reuse_injection0.25_bank500", "results/exp6_retrieval/real_reuse_injection0.25_bank500",
+     "reuse bank points 25% (m 500)", "#98df8a", "--"),
     ("real_data_injection0.25", "results/exp6_retrieval/real_data_injection0.25", "fresh real injection 25%",
      "#17becf", "--"),
     ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS + EXP6_CONDITIONS}
 JITTER = 0.012  # horizontal offset between conditions in the trade-off figure (share / true weight units)
+OVER_REPRESENTED = 1.5  # Experiment 6 figures shade share / true weight above this as over-representation
+LOG_DEV_FLOOR = 1e-3  # share / true weight floor for the log deviation (an absent cluster counts as 1e-3)
 EQUILIBRIUM_GENERATIONS = 10  # Experiment 3: equilibrium share = mean share over the last 10 generations
 QUALITY = (("true_loglik", "true log-likelihood"), ("density", "density"), ("coverage", "coverage"),
            ("total_variance", "total variance"))
@@ -214,8 +222,8 @@ def figure_a(conditions, config, out, threshold, clusters, presence=False, note=
     plt.close(fig)
 
 
-def figure_b(conditions, config, out, threshold):
-    """Median share / true weight per rare cluster, one line per condition."""
+def figure_b(conditions, config, out, threshold, over=False):
+    """Median share / true weight per rare cluster, one line per condition (over=True: shade over-representation)."""
     fig, axes = plt.subplots(1, len(config.rare_idx), figsize=(5.2 * len(config.rare_idx), 4.4))
     for ax, k in zip(axes, config.rare_idx):
         for name, runs in conditions.items():
@@ -228,6 +236,8 @@ def figure_b(conditions, config, out, threshold):
         ax.set_xlabel("generation")
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
+        if over:
+            mark_over(ax)
     axes[0].set_ylabel("median share / true weight")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(f"Rare-cluster share relative to the true weight, median across seeds ({setting(conditions)}); "
@@ -350,6 +360,25 @@ def figure_e(conditions, config, out, threshold):
     plt.close(fig)
 
 
+def log_deviation(runs, k, w, G):
+    """Per seed: median over generations G//2+1..G of |log(share / true weight)|, with share / true weight floored at
+    LOG_DEV_FLOOR. 0 = exactly as common as in reality; under- and over-representation count alike (log 2 = 0.69 for
+    half or double the true weight)."""
+    ratio = np.maximum(stack(runs, f"share_{k}")[:, G // 2 + 1:] / w, LOG_DEV_FLOOR)
+    return np.median(np.abs(np.log(ratio)), axis=1)
+
+
+def mark_over(ax, level=OVER_REPRESENTED):
+    """Shade share / true weight above level as over-representation (keeps the current y limits)."""
+    lo, hi = ax.get_ylim()
+    if hi > level:
+        ax.axhspan(level, hi, color="#d62728", alpha=0.07, lw=0)
+        ax.axhline(level, color="#d62728", lw=0.8, ls="--")
+        ax.text(0.99, level, f" over-represented (> {level:g}x)", transform=ax.get_yaxis_transform(), ha="right",
+                va="bottom", fontsize=7.5, color="#d62728")
+    ax.set_ylim(lo, hi)
+
+
 def reused_and_new_real(name, runs):
     """(new real points used, reused real points) per run. New = real points in training sets that were not in the
     generation-0 training set; reused = the retrieval bank (reused_real_bank) or, for real_reuse_injection, the whole
@@ -359,14 +388,16 @@ def reused_and_new_real(name, runs):
     if "reused_real_bank" in m:
         return 0.0, float(np.nanmax(m["reused_real_bank"]))
     if name.startswith("real_reuse_injection"):
-        return 0.0, gen0
+        pool = name.rsplit("_bank", 1)[1] if "_bank" in name else None
+        return 0.0, float(pool) if pool else gen0
     return float(np.mean([r["metrics"]["real_samples_used"][-1] for r in runs])) - gen0, 0.0
 
 
 def summary_table(conditions, config, hl, ex, out, quality=False, bank=False):
     """One row per condition: half-life and extinction per rare cluster, final W2, real data used. With quality=True
     also the equilibrium share per rare cluster and the final quality metrics ("not measured" if a condition has
-    none). With bank=True also new_real_used and reused_real (see reused_and_new_real)."""
+    none). With bank=True also new_real_used and reused_real (see reused_and_new_real) and log_dev_k (median over
+    seeds of log_deviation)."""
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -383,6 +414,8 @@ def summary_table(conditions, config, hl, ex, out, quality=False, bank=False):
             # Robust to one-generation dips: per seed, mean share / true weight over the second half of the run.
             late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
             row[f"late_share_{k}"] = f"{np.median(late):.2f}"
+            if bank:
+                row[f"log_dev_{k}"] = f"{np.median(log_deviation(runs, k, w, G)):.2f}"
             if quality:
                 eq = stack(runs, f"share_{k}")[:, -EQUILIBRIUM_GENERATIONS:].mean(axis=1) / w
                 row[f"equilibrium_share_{k}"] = f"{np.mean(eq):.2f} ± {np.std(eq):.2f}"
@@ -634,12 +667,14 @@ def figure_anchoring(conditions, config, out):
             ax.set_title(f"{cluster_title(config, k)}: {what}", fontsize=10)
             ax.set_ylim(bottom=0)
             ax.grid(alpha=0.3)
+            mark_over(ax)
         axes[row][0].set_ylabel(f"{what}:\nshare / true weight (median across seeds)")
     for ax in axes[-1]:
         ax.set_xlabel("generation")
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.suptitle(f"What retrieval brings into the training set ({setting(anchored)})\nUniform: bank points drawn "
-                 "uniformly; query: bank point nearest to a model sample. 1.0 = as common as in reality.", fontsize=11)
+                 "uniformly; query: bank point nearest to a model sample. 1.0 = as common as in reality; above 1 = "
+                 "over-represented (shaded above 1.5).", fontsize=11)
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False, fontsize=9)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -803,7 +838,7 @@ def main_exp6(conditions, folders, config, args, hl, ex, rarest_two):
     """Experiment 6 figures and tables."""
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
     figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True)
-    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
+    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl, over=True)
     figure_anchoring(conditions, config, args.figures / "fig_c_anchoring.png")
     figure_tradeoff(conditions, config, args.figures / "fig_d_quality_vs_rare.png")
     figure_extinction(conditions, config, args.figures / "fig_e_extinction.png", hl, ex)
