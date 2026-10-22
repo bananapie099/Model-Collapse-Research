@@ -1,3 +1,154 @@
+### Update 22 Oct 2026 — Experiment 6: retrieval anchoring (RAG-style memory bank)
+
+**Status**
+
+Done on the 2D testbed: 7 retrieval conditions and 4 baselines, 20 seeds each, 100 generations. Not yet run on MNIST.
+(Experiment 5 is not run yet; the number is kept for it.)
+
+**Goal**
+
+Retrieval-augmented generation (RAG) systems keep a database of real documents and pull from it while generating. We
+tested the same idea against model collapse: keep a fixed "memory bank" of real points saved once at the start, and
+in every generation build part of the training data around points retrieved from the bank. No new real data is
+collected after the first generation. Hypotheses:
+
+- H1: picking bank points uniformly at random preserves rare clusters, because the bank has the true proportions.
+- H2: retrieving the bank point nearest to a model sample ("query" retrieval) does not bring back a cluster the model
+  has already forgotten, because the model no longer produces samples near it.
+- H3: anchoring on a reused bank works about as well as reusing the same real points directly, and worse than adding
+  fresh real data at the same share, especially for the 1% cluster when the bank is small.
+
+**New symbols and terms**
+
+- **RAG** (retrieval-augmented generation): a model that looks things up in a fixed database while generating. Here
+  the "database" is the memory bank.
+- **m** (bank size): how many of the original 1,000 real training points are kept in the bank (500 or 100). Needed to
+  test whether a small bank still contains the rare clusters.
+- **frac** (anchored fraction): the share of each generation's 1,000 training points that is built from bank points
+  (10%, 25% or 100%); the rest are ordinary samples from the current model. Needed to compare with real-data injection
+  at the same share.
+- **s** (noise scale): every anchored point gets random noise added, of size s times the spread of the nearby model
+  cluster (s = 0.5, or s = 0 for exact copies of bank points). Needed so the model is not trained on the same few
+  points over and over; s = 0 tests whether the noise matters.
+- **alpha** (pull towards the bank, query retrieval only): an anchored point lies a share alpha of the way from the
+  model sample to its nearest bank point (alpha = 1: the bank point itself; alpha = 0.5: halfway). Needed to separate
+  "which bank point is retrieved" from "how strongly the sample is replaced by it".
+- **Sigma_k** (covariance of model component k): the shape and size of the current model's cluster k, the one the bank
+  point belongs to according to the model. The noise is drawn with this shape, so it follows the cluster's spread.
+- **Uniform vs query retrieval**: uniform picks bank points at random, each equally likely; query generates a model
+  sample and retrieves the bank point closest to it.
+
+**How the experiment was run**
+
+Same testbed and settings as Experiments 1–4: 6 clusters (39/30/20/7/3/1%, rare = 7/3/1%), a 6-component Gaussian
+mixture refitted every generation with 50 random starts, 1,000 training points per generation, 100 generations,
+20 seeds, 3-std counting rule. The bank is drawn once per seed from the original training points and never changes;
+the m = 100 bank is part of the m = 500 bank. Every random draw of the retrieval (which bank points, query samples,
+noise) has its own random stream, so the model's own random numbers are the same as with no prevention.
+
+Conditions: uniform with m = 500, frac 25% and s 0.5 (main condition); the same with frac 10%, with m = 100, and with
+s = 0; query with frac 100% and alpha 0.5 or 1, and with frac 25% and alpha 0.5. Baselines: reusing the original real
+points directly (25% of each training set drawn from the 1,000 original points), 25% fresh real data each generation,
+no prevention and fresh real data only. No prevention and fresh real data are the Experiment 4 runs, which a rerun of
+two seeds reproduced exactly; 25% fresh real data was rerun, because the Experiment 3 run was made on another computer.
+
+Real data used counts only new real points (never seen in the first generation). Retrieval and reuse use none; the
+reused points are counted separately (the bank, or all 1,000 original points for direct reuse).
+
+**Results**
+
+"Late share": share / true weight averaged over generations 51–100 (1.0 = as common as in reality), median over
+seeds. "Time extinct": share of generations in which the cluster is below 0.1% of samples. Fresh real data reaches
+log-likelihood −3.53, coverage 0.97, distance 0.64.
+
+| Condition | 1%: late share | 1%: time extinct | 1%: never extinct (of 20) | 3%: late share | New real data | Reused real points | Final Wasserstein-2 | Final log-likelihood | Final coverage |
+|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 0.00 | 66% | 3 | 0.01 | 0 | 0 | 3.03 | −3.63 | 0.51 |
+| Uniform, m 500, 25%, s 0.5 | 0.83 | 12% | 6 | 0.97 | 0 | 500 | 1.06 | −3.83 | 0.95 |
+| Uniform, m 500, 10%, s 0.5 | 0.56 | 23% | 3 | 0.83 | 0 | 500 | 1.10 | −3.91 | 0.93 |
+| Uniform, m 100, 25%, s 0.5 | 0.78 | 30% | 8 | 0.84 | 0 | 100 | 1.44 | −3.74 | 0.89 |
+| Uniform, m 500, 25%, s 0 | 0.88 | 13% | 8 | 0.94 | 0 | 500 | 1.05 | −3.52 | 0.95 |
+| Query, m 500, 100%, alpha 0.5 | 12.14 | 1% | 15 | 3.54 | 0 | 500 | 3.06 | −6.54 | 0.63 |
+| Query, m 500, 100%, alpha 1 | 2.79 | 20% | 6 | 2.11 | 0 | 500 | 2.69 | −4.94 | 0.78 |
+| Query, m 500, 25%, alpha 0.5 | 0.76 | 17% | 5 | 0.55 | 0 | 500 | 2.85 | −5.72 | 0.71 |
+| Reuse real points 25% | 1.02 | 4% | 6 | 0.96 | 0 | 1,000 | 0.89 | −3.49 | 0.96 |
+| Fresh real 25% | 1.01 | 3% | 2 | 0.98 | 25,000 | 0 | 0.87 | −3.53 | 0.96 |
+| Fresh real every generation | 0.98 | 0% | 15 | 0.98 | 100,000 | 0 | 0.81 | −3.52 | 0.97 |
+
+"Never extinct" is a weak measure here: with real data the 1% cluster often drops out for a generation and comes
+back, so time extinct is the better comparison.
+
+Points of each rare cluster in the bank (per seed): m = 500: 2–10 points of the 1% cluster (median 4.5), 5–22 of the
+3% cluster, 26–39 of the 7% cluster. m = 100: 0–3 points of the 1% cluster (none in 6 of 20 seeds), 0–8 of the 3%
+cluster (none in 2 seeds).
+
+What happens after the model loses the 1% cluster (generations in which it had less than 0.1% of the model's samples):
+
+| Condition | Next training set contains a 1% bank point | Cluster back within 5 generations |
+|---|---|---|
+| Uniform, m 500, 25% | 78% | 86% |
+| Uniform, m 500, 10% | 50% | 59% |
+| Uniform, m 100, 25% | 4% | 5% |
+| Query, m 500, 100%, alpha 1 | 38% | 45% |
+| Query, m 500, 25%, alpha 0.5 | 12% | 50% |
+| Reuse real points 25% | – | 77% |
+| Fresh real 25% | – | 100% |
+
+**Main findings**
+
+- Uniform retrieval preserves rare data (H1 supported, with a caveat). With a bank of 500 and 25% anchoring, the 1%
+  cluster keeps 0.83 of its weight and is absent 12% of the time (no prevention: 0.00 and 66%), and the 3% cluster is
+  never lost. All of this without any new real data. At 10% anchoring the 1% cluster is weaker (0.56, absent 23%).
+- Bank size matters through the bank's contents: with 100 points, 6 of 20 banks contain no 1% point at all. In those
+  seeds the 1% cluster is absent 96% of the time and almost never comes back; in the other 14 seeds it is preserved
+  (late share 0.96). A bank can only protect rare data that it contains.
+- Query retrieval does not reliably revive forgotten clusters (H2 supported for revival): after the model loses the 1%
+  cluster, only 12–38% of the next training sets contain a 1% bank point, against 78% with uniform retrieval. But query
+  retrieval also distorts proportions: isolated rare bank points are the nearest neighbour of many stray model samples,
+  so with 100% query retrieval the 1% cluster ends at 3–12 times its true weight and the 3% cluster at 2–3.5 times.
+  The rare clusters "survive", but at the wrong size, and sample quality drops (log-likelihood −4.9 to −6.5, coverage
+  0.63–0.78, distance 2.7–3.1, as bad as no prevention).
+- Anchoring is somewhat worse than reusing the same real points directly (H3 partly supported): direct reuse of 25%
+  keeps the 1% cluster at 1.02 and absent 4% of the time, against 0.83 and 12% for uniform anchoring; distance 0.89 vs
+  1.06. Anchoring without noise (s = 0) is closer to reuse in quality (log-likelihood −3.52, as real data) but not in
+  rare-data preservation (absent 13%). The bank holds only half the original points and is sampled with replacement,
+  so fewer distinct rare points reach each training set.
+- Fresh real data at 25% is better still for the 1% cluster (late share 1.01, absent 3%) and in distance (0.87), but
+  costs 25,000 new real points; uniform anchoring reaches about 80% of that preservation with no new real data.
+- Compared with Experiments 3 and 4: uniform anchoring sits between 10% and 25% fresh real injection in rare-data
+  preservation and quality, at the cost of no prevention in new real data. Quality filtering (Experiment 4) inflated
+  log-likelihood while collapsing coverage; query retrieval does the opposite (log-likelihood below real data, because
+  anchored points are pulled between model samples and bank points), and neither is a good quality trade-off.
+
+**Answer for SQ2 / SQ3 so far**
+
+- SQ2: a fixed bank of real points with uniform retrieval is the best strategy so far that uses no new real data,
+  provided the bank contains the rare clusters. Query retrieval and quality filtering are not reliable.
+- SQ3: uniform anchoring costs some quality relative to fresh real data (distance 1.06 vs 0.87, coverage 0.95 vs 0.96)
+  but none of the real-data cost. Query retrieval loses quality without a reliable rare-data benefit.
+
+**Limitations and next steps**
+
+- The rare-cluster count of the bank depends on chance at m = 100; a stratified bank (a fixed minimum per cluster)
+  would separate the effect of bank size from the effect of missing clusters.
+- Query retrieval with a distance limit (retrieve only bank points within a few standard deviations of the query)
+  would remove the over-representation of isolated rare points.
+- Only the 2D testbed. Next: repeat on MNIST, where retrieval would use an embedding space.
+
+**Figures**
+
+- Figure A: presence (share of seeds in which the 1% and 3% clusters are present in each generation) and survival.
+- Figure B: median share / true weight of each rare cluster over generations.
+- Figure C: share / true weight of the retrieved bank points and the anchored points per rare cluster over
+  generations, uniform vs query retrieval.
+- Figure D: final log-likelihood and coverage against the late share of the 1% and 3% clusters.
+- Figure E: half-life, seeds never extinct and time extinct per rare cluster and condition.
+- Figure F: distance to real data (Wasserstein-2) over generations, with the noise floors of fresh real data and of
+  the 1,000 training points.
+- Figure G: late share of the 1% cluster against total real data used, with the Experiment 3 and 4 conditions.
+
+---
+
 ### Update 22 Oct 2026 — Experiment 4: quality filtering
 
 **Status**

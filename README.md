@@ -25,7 +25,7 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4) |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
@@ -104,6 +104,7 @@ build_training_set(gmm, synthetic, real, rng) -> (training set, number of real s
 | `real_reuse_injection(frac)` | (1 − frac)·n synthetic + frac·n points drawn from the original `x_train` |
 | `provenance_filter(...)` | n points a real-vs-AI detector judges real, from a web pool of fresh real and synthetic points (Experiment 2) |
 | `quality_filter(scorer, keep, real_frac)` | the n highest-scoring of n / keep model samples, optionally plus real_frac·n fresh real points (Experiment 4) |
+| `retrieval_anchor(mode, m, frac, s, alpha)` | (1 − frac)·n synthetic + frac·n points anchored to a fixed memory bank of m original training points (Experiment 6) |
 
 `metrics.csv` logs `real_samples_used`: the real points in the training sets of generations 0..g, cumulative,
 including the 1,000 real points of generation 0 (so it stays at 1,000 without prevention).
@@ -392,3 +393,84 @@ share median 0.76 [25–75%: 0.54, 1.03] vs 0.56 [0.40, 0.80], equilibrium share
 cluster: late share 0.83 [0.72, 0.97] vs 0.88 [0.82, 1.14], equilibrium share 0.86 [0.71, 1.15] vs 0.79 [0.71, 1.10],
 never extinct. Final Wasserstein-2: 1.13 [0.94, 1.26] vs 0.92 [0.78, 1.16]. No difference is significant
 (Mann–Whitney p = 0.11–0.78).
+
+## Experiment 6: retrieval anchoring
+
+Question: can a fixed "memory bank" of real points, saved once at the start like the database of a retrieval-augmented
+generation (RAG) system, keep rare data alive without collecting new real data? No new real data is used after
+generation 0.
+
+Hypotheses. H1: uniform retrieval (every bank point equally likely) preserves rare clusters, because the bank keeps
+the true proportions. H2: query retrieval (the bank point nearest to a model sample) does not revive a cluster the model
+has forgotten, because the model no longer generates queries near it. H3: anchoring on a reused bank works about as
+well as reusing the same real points directly (`real_reuse_injection`) and worse than fresh real injection at the
+same fraction, especially for the 1% cluster with a small bank.
+
+**Mechanism** (`retrieval_anchor(mode, m, frac, s, alpha, seed, x_train, config)` in `src/strategies.py`):
+
+- **Bank**: m points of the original 1,000 training points, drawn once per seed without replacement (the first m of
+  one permutation, stream `BANK_SPAWN_KEY = (10,)`, so the m = 100 bank is part of the m = 500 bank) and never changed.
+- Every generation, n_anchor = round(frac · n) training points are anchored and the other n − n_anchor are the first
+  synthetic samples of the loop:
+  - `uniform`: n_anchor bank points b drawn uniformly with replacement; anchored = b + eps,
+  - `query`: n_anchor new model samples x, r = the bank point nearest to each x (Euclidean);
+    anchored = (1 − alpha) · x + alpha · r + eps,
+  - eps ~ N(0, s² Σ_k): Gaussian noise shaped like Σ_k, the covariance of the current model's component k, where
+    k = `gmm.predict` of the bank point; s = 0 adds no noise (exact bank points).
+- The training set (plain + anchored) is shuffled. All retrieval random numbers (bank picks, query samples, noise,
+  shuffle) come from `RETRIEVAL_SPAWN_KEY = (11,)`; the loop stream is never used, so frac = 0 is exactly no prevention.
+
+**Real-data accounting.** Retrieval uses no new real data (`n_real = 0`, so `real_samples_used` stays at the 1,000
+points of generation 0); the reused bank is logged as `reused_real_bank = m`. `summary.csv` reports `new_real_used`
+(real points that were not in the generation-0 training set) and `reused_real` (the bank, or the whole training set for
+`real_reuse_injection`, whose `real_samples_used` counts every reused point again).
+
+**Extra metrics.csv columns** (NaN in row 0): `n_anchor`, `n_distinct_bank`, `reused_real_bank`, `anchored_comp_k` and
+`retrieved_comp_k` (share of the anchored points and of the retrieved bank points in true cluster k, 3-std rule) and
+`train_comp_k`. `run_info.json` has the settings, all spawn keys and the bank composition (`bank_counts`, bank points
+per true cluster).
+
+**Conditions** (`results/exp6_retrieval/<condition>`, 20 seeds, G = 100, n = 1,000, `--w2-every 5 --quality-every 5`):
+
+| condition | mode | m | frac | alpha | s |
+|---|---|---|---|---|---|
+| `retrieval_uniform_m500_frac0.25_s0.5` | uniform | 500 | 0.25 | – | 0.5 |
+| `retrieval_uniform_m500_frac0.1_s0.5` | uniform | 500 | 0.10 | – | 0.5 |
+| `retrieval_uniform_m100_frac0.25_s0.5` | uniform | 100 | 0.25 | – | 0.5 |
+| `retrieval_uniform_m500_frac0.25_s0` | uniform | 500 | 0.25 | – | 0 |
+| `retrieval_query_m500_frac1_alpha0.5_s0.5` | query | 500 | 1.0 | 0.5 | 0.5 |
+| `retrieval_query_m500_frac1_alpha1_s0.5` | query | 500 | 1.0 | 1.0 | 0.5 |
+| `retrieval_query_m500_frac0.25_alpha0.5_s0.5` | query | 500 | 0.25 | 0.5 | 0.5 |
+
+Baselines: `real_reuse_injection0.25` (25% points drawn from the original training set each generation),
+`real_data_injection0.25` (25% fresh real), `no_prevention` and `fresh_real`. `no_prevention` and `fresh_real` are
+copies of the Experiment 4 runs (same settings): rerunning seeds 0 and 1 for 20 generations gave identical metrics,
+which `run_info.json` records (`reused_from`, `reproduction_check`). `real_data_injection0.25` was rerun, because the
+Experiment 3 run (`x25`) was made on another computer and does not reproduce exactly.
+
+```bash
+# one condition (20 seeds by default); output in results/exp6_retrieval/<condition>
+python scripts/run_strategies.py --strategy retrieval --mode uniform --m 500 --frac 0.25 --s 0.5 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy retrieval --mode query --m 500 --frac 1.0 --alpha 0.5 --s 0.5 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy real_reuse_injection --frac 0.25 --w2-every 5 --quality-every 5 --out results/exp6_retrieval/real_reuse_injection0.25
+python scripts/run_strategies.py --strategy real_data_injection --frac 0.25 --w2-every 5 --quality-every 5 --out results/exp6_retrieval/real_data_injection0.25
+
+# all conditions: 4 processes, the Mac kept awake (one job line per condition and group of 5 seeds in jobs.txt)
+OMP_NUM_THREADS=2 nohup caffeinate -i sh -c "tr '\n' '\0' < jobs.txt | xargs -0 -P 4 -n 1 sh -c" > logs/exp6.log 2>&1 &
+
+# -> figures/exp6_retrieval/, results/exp6_retrieval/{summary,anchoring,noise_floor}.csv
+python scripts/plot_strategies.py --experiment exp6
+```
+
+Figures: `fig_a_presence.png` / `fig_a_survival.png` (1% and 3% clusters), `fig_b_shares.png` (median share / true
+weight per rare cluster), `fig_c_anchoring.png` (share / true weight of the retrieved bank points and the anchored
+points per rare cluster over generations, uniform vs query), `fig_d_quality_vs_rare.png` (final true log-likelihood
+and coverage vs late share), `fig_e_extinction.png` (median half-life, seeds never extinct and time extinct per rare
+cluster), `fig_f_wasserstein.png` (mean ± std, with the fresh and training-set noise floors) and `fig_g_real_data.png`
+(late share of the 1% cluster vs total real points used, with the Experiment 3 and 4 conditions). `anchoring.csv`: bank
+points per rare cluster and late retrieved / anchored shares.
+
+**Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each, under `caffeinate -i`):
+59–167 s per seed (medians 84–116 s; query retrieval with frac = 1 is the slowest), 4.9 hours of process time and
+75 min of wall-clock time for the 9 conditions that were run (no prevention and fresh real are copies). Pilot with
+2 seeds and G = 20 for all 11 conditions: 169 s wall-clock time, 17–37 s per seed.
