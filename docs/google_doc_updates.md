@@ -120,6 +120,12 @@ candidates; "off" = points far from every cluster):
 - The no-prevention baseline was rerun for this experiment. It agrees with Experiment 1 statistically (1% cluster
   extinct in 17 vs 18 of 20 seeds, median generation 26 vs 20, final distance 3.03 vs 2.87) but not exactly, because
   results differ in the last digits between computing environments.
+- The same holds for 10% real data without a filter, compared with Experiment 3's 10% run (made on another computer). No
+  seed gives identical numbers; the runs drift apart from the first generations on. Over the 20 seeds they agree: the
+  1% cluster's late share is 0.76 here vs 0.56 in Experiment 3 (medians), its equilibrium share 0.62 vs 0.81, its time
+  extinct 11% vs 15%, and it is extinct at the end in 4 seeds in both runs; the 3% cluster's late share is 0.83 vs 0.88
+  and it never goes extinct; the final distance is 1.13 vs 0.92. None of these differences is statistically
+  significant. Conclusion: results agree between computers in distribution, not seed by seed.
 
 **Figures**
 

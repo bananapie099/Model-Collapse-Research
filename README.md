@@ -363,3 +363,11 @@ neither this branch nor `main` reproduces the saved `results/no_prevention` bit 
 generation 0–22 depending on the seed, because a last-digit difference in an EM fit changes the next generation's
 samples. The code of this branch gives byte-identical metrics to `main` for the existing strategies, and the rerun
 baselines in `results/exp4_quality` agree with Experiments 1 and 2 statistically, not exactly.
+The same holds for real-data injection 10% against Experiment 3 (`results/real_data_injection/x10`, made on another
+computer): no seed is identical (the Wasserstein distance differs in the last digits already at generation 0 in 18 of
+20 seeds, the shares first differ at generation 0–14), but across the 20 seeds the two runs agree. 1% cluster: late
+share median 0.76 [25–75%: 0.54, 1.03] vs 0.56 [0.40, 0.80], equilibrium share 0.62 [0.31, 0.99] vs 0.81
+[0.23, 1.06], time extinct 0.11 [0.07, 0.21] vs 0.15 [0.11, 0.22], extinct at generation 100 in 4 vs 4 seeds. 3%
+cluster: late share 0.83 [0.72, 0.97] vs 0.88 [0.82, 1.14], equilibrium share 0.86 [0.71, 1.15] vs 0.79 [0.71, 1.10],
+never extinct. Final Wasserstein-2: 1.13 [0.94, 1.26] vs 0.92 [0.78, 1.16]. No difference is significant
+(Mann–Whitney p = 0.11–0.78).
