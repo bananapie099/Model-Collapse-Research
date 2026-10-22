@@ -702,12 +702,16 @@ def load_reference_points(config):
     return out
 
 
+Y_CAP = 3.0  # fig_g: late shares above this are drawn at the cap with their value written next to them
+
+
 def figure_real_data(conditions, config, out):
     """Late share / true weight of the 1% cluster vs total real points used (generation-0 training set + new real
-    points; reused points are not new), one point per condition, with the Experiment 3 and 4 conditions."""
+    points; reused points are not new), one point per condition, with the Experiment 3 and 4 conditions. Points at the
+    same x are spread sideways; values above Y_CAP are drawn at the cap and labelled."""
     k = rare_by_weight(config)[0]
     w = config.weights[k]
-    fig, ax = plt.subplots(figsize=(10, 5.6))
+    fig, ax = plt.subplots(figsize=(10.5, 5.8))
 
     def point(runs, name):
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -715,23 +719,45 @@ def figure_real_data(conditions, config, out):
         new, _ = reused_and_new_real(name, runs)
         return float(runs[0]["metrics"]["real_samples_used"][0]) + new, late
 
-    for name, runs, marker in [(n, r, "o") for n, r in conditions.items()] + [
-            (label, runs, marker) for label, runs, marker in load_reference_points(config)]:
+    def draw(x, late, **kw):
+        capped = late > Y_CAP
+        ax.scatter(x, min(late, Y_CAP), **kw)
+        if capped:
+            ax.annotate(f"{late:.1f} (off scale)", (x, Y_CAP), textcoords="offset points", xytext=(7, -3), fontsize=8)
+
+    same = {}
+    for name, runs in conditions.items():
         x, late = point(runs, name)
-        if marker == "o":
+        same.setdefault(x, []).append((name, late))
+    for x, items in same.items():
+        for i, (name, late) in enumerate(items):
             label, color, _ = style(name)
-            ax.scatter(x, late, color=color, marker="o", s=70, edgecolor="black", lw=0.5, label=label, zorder=3)
-        else:
-            ax.scatter(x, late, color="white", marker=marker, s=55, edgecolor="#555555", lw=1, zorder=2)
-            ax.annotate(name, (x, late), textcoords="offset points", xytext=(6, -3), fontsize=7, color="#555555")
+            xj = x * 1.06 ** (i - (len(items) - 1) / 2)  # spread points that share an x
+            draw(xj, late, color=color, marker="o", s=70, edgecolor="black", lw=0.5, label=label, zorder=3)
+    at_start = []
+    for label, runs, marker in load_reference_points(config):
+        x, late = point(runs, label)
+        if x == float(runs[0]["metrics"]["real_samples_used"][0]):  # no new real data: summarised in one label
+            at_start.append((label, late))
+            ax.scatter(x * 0.82, late, color="white", marker=marker, s=50, edgecolor="#555555", lw=1, zorder=2)
+            continue
+        ax.scatter(x, late, color="white", marker=marker, s=55, edgecolor="#555555", lw=1, zorder=2)
+        ax.annotate(label, (x, late), textcoords="offset points", xytext=(6, -3), fontsize=7, color="#555555")
+    if at_start:
+        x0 = float(next(iter(conditions.values()))[0]["metrics"]["real_samples_used"][0])
+        ax.annotate(f"left of 1,000: {len(at_start)} Exp 3/4 conditions without new real data\n"
+                    f"(Exp 3 x = 0 and the Exp 4 filters), late share {min(v for _, v in at_start):.2f}-"
+                    f"{max(v for _, v in at_start):.2f}", (x0 * 0.82, 0), textcoords="offset points", xytext=(-10, 22),
+                    fontsize=7, color="#555555", ha="left")
     ax.scatter([], [], color="white", marker="s", edgecolor="#555555", label="Experiment 3 (fresh real injection x)")
     ax.scatter([], [], color="white", marker="^", edgecolor="#555555", label="Experiment 4 (quality filtering)")
     ax.set_xscale("log")
     ax.axhline(1.0, color="gray", lw=0.8)
     ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points\n"
-                  "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000)")
+                  "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000,"
+                  " spread sideways)")
     ax.set_ylabel(f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)")
-    ax.set_ylim(bottom=-0.05)
+    ax.set_ylim(-0.05, Y_CAP + 0.15)
     ax.grid(alpha=0.3)
     ax.set_title(f"Rare-data preservation vs real data used, Experiments 3, 4 and 6 ({setting(conditions)})", fontsize=10)
     ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
