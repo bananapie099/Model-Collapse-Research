@@ -5,11 +5,14 @@ Usage (from the repository root):
     python scripts/run_strategies.py --strategy provenance --detector symmetric --acc 0.95 --w2-every 5
     python scripts/run_strategies.py --strategy provenance --detector trained --w2-every 5
     python scripts/run_strategies.py --strategy real_data_injection --frac 0.95 --w2-every 5
+    python scripts/run_strategies.py --strategy quality --scorer self --keep 0.5 --w2-every 5 --quality-every 5
 
 Strategies: no_prevention, fresh_real, real_data_injection (--frac), real_reuse_injection (--frac),
-provenance (--detector symmetric | biased | trained, --acc, --r, --n-pool); see src/strategies.py.
-Writes results/exp2_provenance/<condition>/seed{seed}/metrics.csv and samples.npz (same format as
-run_no_prevention.py plus the strategy's extra columns) and <condition>/condition.json with the settings.
+provenance (--detector symmetric | biased | trained, --acc, --r, --n-pool), quality (--scorer self | reference,
+--keep, --real-frac); see src/strategies.py. --quality-every k adds the quality metrics of src/quality.py.
+Writes results/exp2_provenance/<condition>/seed{seed}/metrics.csv and samples.npz (results/exp4_quality/<condition>
+for quality; same format as run_no_prevention.py plus the strategy's extra columns) and <condition>/condition.json
+with the settings.
 """
 
 import argparse
@@ -30,29 +33,46 @@ from src.strategies import (  # noqa: E402
     fresh_real,
     no_prevention,
     provenance_filter,
+    quality_filter,
     real_data_injection,
     real_reuse_injection,
 )
 
-STRATEGIES = ("no_prevention", "fresh_real", "real_data_injection", "real_reuse_injection", "provenance")
+STRATEGIES = ("no_prevention", "fresh_real", "real_data_injection", "real_reuse_injection", "provenance", "quality")
 
 
-def make_strategy(args):
-    """(strategy function, condition name) from the command-line arguments."""
-    if args.strategy == "no_prevention":
-        return no_prevention, "no_prevention"
-    if args.strategy == "fresh_real":
-        return fresh_real, "fresh_real"
-    if args.strategy == "real_data_injection":
-        return real_data_injection(args.frac), f"real_data_injection{args.frac:g}"
-    if args.strategy == "real_reuse_injection":
-        return real_reuse_injection(args.frac), f"real_reuse_injection{args.frac:g}"
+def condition_name(args):
+    """Condition name (and default output folder) from the command-line arguments."""
+    if args.strategy in ("no_prevention", "fresh_real"):
+        return args.strategy
+    if args.strategy in ("real_data_injection", "real_reuse_injection"):
+        return f"{args.strategy}{args.frac:g}"
+    if args.strategy == "quality":
+        return f"quality_{args.scorer}_keep{args.keep:g}" + (f"_real{args.real_frac:g}" if args.real_frac else "")
     name = f"provenance_{args.detector}" + ("" if args.detector == "trained" else f"_acc{args.acc:g}")
     if args.r != 0.5:
         name += f"_r{args.r:g}"
     if args.n_pool != 1_500:
         name += f"_pool{args.n_pool}"
-    return provenance_filter(args.detector, acc=args.acc, r=args.r, n_pool=args.n_pool), name
+    return name
+
+
+def make_strategy(args, seed, x_train, config):
+    """Strategy function for one seed. Built per seed because quality filtering holds per-seed state (its random
+    stream and reference GMM); the other strategies are stateless, so this gives the same results as one shared
+    strategy."""
+    if args.strategy == "no_prevention":
+        return no_prevention
+    if args.strategy == "fresh_real":
+        return fresh_real
+    if args.strategy == "real_data_injection":
+        return real_data_injection(args.frac)
+    if args.strategy == "real_reuse_injection":
+        return real_reuse_injection(args.frac)
+    if args.strategy == "quality":
+        return quality_filter(args.scorer, keep=args.keep, real_frac=args.real_frac, seed=seed, x_train=x_train,
+                              config=config)
+    return provenance_filter(args.detector, acc=args.acc, r=args.r, n_pool=args.n_pool)
 
 
 def main():
@@ -63,15 +83,23 @@ def main():
     parser.add_argument("--acc", type=float, default=0.95, help="accuracy of a simulated detector")
     parser.add_argument("--r", type=float, default=0.5, help="real share of the web pool (provenance)")
     parser.add_argument("--n-pool", type=int, default=1_500, help="web pool = 2 * n_pool points (provenance)")
+    parser.add_argument("--scorer", choices=("self", "reference"), default="self",
+                        help="quality filter score: current model or a reference GMM fitted on x_train")
+    parser.add_argument("--keep", type=float, default=0.5, help="share of candidates the quality filter keeps")
+    parser.add_argument("--real-frac", type=float, default=0.0, help="fresh real share added after quality filtering")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
     parser.add_argument("--generations", "-G", type=int, default=100)
     parser.add_argument("--n-samples", "-n", type=int, default=1_000, help="training-set size per generation")
     parser.add_argument("--w2-every", type=int, default=1, help="compute the exact Wasserstein-2 every k generations")
-    parser.add_argument("--out", type=Path, default=None, help="default: results/exp2_provenance/<condition>")
+    parser.add_argument("--quality-every", type=int, default=0,
+                        help="compute the quality metrics (src/quality.py) every k generations (0 = off)")
+    parser.add_argument("--out", type=Path, default=None,
+                        help="default: results/exp2_provenance/<condition> (results/exp4_quality/<condition> for quality)")
     args = parser.parse_args()
 
-    strategy, condition = make_strategy(args)
-    out_root = args.out or ROOT / "results" / "exp2_provenance" / condition
+    condition = condition_name(args)
+    experiment = "exp4_quality" if args.strategy == "quality" else "exp2_provenance"
+    out_root = args.out or ROOT / "results" / experiment / condition
     out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
     out_root.mkdir(parents=True, exist_ok=True)
     settings = {k: v for k, v in vars(args).items() if k not in ("seeds", "out")}
@@ -84,18 +112,21 @@ def main():
         x_train, x_test, config = load_or_make_dataset(seed)
         rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=LOOP_SPAWN_KEY))
         real = RealData.from_seed(x_train, config, seed)
+        strategy = make_strategy(args, seed, x_train, config)
 
         def progress(row):
             g = row["generation"]
             if g % 10 == 0 or g == args.generations:
                 shares = " ".join(f"{row[f'share_{k}']:.3f}" for k in config.rare_idx)
                 extra = f"  real share {row['train_real_share']:.2f}" if "train_real_share" in row else ""
+                if "true_loglik" in row and not np.isnan(row["true_loglik"]):
+                    extra += f"  loglik {row['true_loglik']:.3f}  density {row['density']:.2f}  coverage {row['coverage']:.2f}"
                 print(f"  gen {g:4d}  rare [{shares}]  typical {row['typical_share']:.3f}{extra}  "
                       f"({time.time() - t_seed:.0f}s)", flush=True)
 
         metrics, saved, noise_floors = run_loop(x_train, x_test, config, args.generations, args.n_samples, rng,
                                                real=real, build_training_set=strategy, w2_every=args.w2_every,
-                                               progress=progress)
+                                               quality_every=args.quality_every, progress=progress)
         save_results(out_root / f"seed{seed}", metrics, saved, noise_floors, config, seed, args)
         print(f"  saved {out_root / f'seed{seed}'} ({time.time() - t_seed:.0f}s)", flush=True)
     print(f"Total runtime: {time.time() - t_start:.0f}s")

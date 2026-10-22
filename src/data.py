@@ -128,6 +128,14 @@ def true_log_posterior(points, config=None):
     return log_joint - log_norm
 
 
+def true_log_density(points, config):
+    """log p(x) under the true mixture."""
+    return np.logaddexp.reduce(np.column_stack([
+        np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
+        for k in range(config.n_components)
+    ]), axis=1)
+
+
 MAX_STD = 3.0
 OFF_DISTRIBUTION = -1
 

@@ -1,3 +1,145 @@
+### Update 22 Oct 2026 — Experiment 4: quality filtering
+
+**Status**
+
+Done on the 2D testbed: 10 conditions, 20 seeds each, 100 generations. Not yet run on MNIST.
+
+**Goal**
+
+Quality filtering ("cherry-picking", Alemohammad et al. 2024) is a common way to clean synthetic training data: the
+model generates more samples than needed, each sample gets a quality score, and only the best ones are used for
+training. Rare clusters lie in regions where the model gives low scores, so our hypothesis was that the filter removes
+rare data first: rare data should disappear faster than with no prevention, and faster the stronger the filter. We
+also asked whether a small share of fresh real data cancels the damage, and what happens to sample quality.
+
+**How the experiment was run**
+
+Same testbed and settings as Experiments 1–3: 6 clusters (39/30/20/7/3/1%, rare = 7/3/1%), a 6-component Gaussian
+mixture refitted every generation with 50 random starts, 1,000 training points per generation, 100 generations,
+20 seeds, and the 3-std counting rule. Each generation:
+
+- the model generates 1,000 / keep candidates (e.g. 2,000 for keep 0.5),
+- every candidate gets a score: its likelihood under the current model ("self" scorer), or under a fixed reference
+  model fitted once on the original 1,000 real training points ("reference" scorer, like a quality model trained on
+  real data),
+- the next model trains on the 1,000 highest-scoring candidates.
+
+Conditions: self scorer keeping 90%, 75%, 50% or 25% of the candidates; reference scorer keeping 75% or 50%; self
+scorer keeping 50% plus 10% fresh real data (900 filtered model samples + 100 new real points); and three baselines
+rerun with the new quality measurements: no prevention, fresh real data every generation, and 10% fresh real data
+without a filter (Experiment 3's 10% setting). The extra candidates come from their own random stream, so the first
+model is identical in every condition of a seed.
+
+New quality measurements, on 2,000 model samples every 5 generations, compared to real test data:
+
+- **true log-likelihood**: how likely the samples are under the real distribution (higher looks like "better quality"),
+- **density** (Naeem et al. 2020): whether samples lie where real data lies; about 1 for a perfect model,
+- **coverage** (Naeem et al. 2020): the share of real data that has a model sample nearby (diversity); 0.97 for
+  fresh real data,
+- **total variance**: how spread out the samples are (25.0 for real data).
+
+Rare-data metrics as before. "Time extinct": share of generations in which the cluster is below 0.1%. "Late share":
+share / true weight averaged over generations 51–100 (1.0 = fully preserved), median over seeds. "Equilibrium share"
+(Experiment 3): share / true weight averaged over the last 10 generations, mean ± std over seeds.
+
+**Results**
+
+1% cluster, per condition (fresh real data reaches −3.53 log-likelihood, density 1.00, coverage 0.97, distance 0.64):
+
+| Condition | Never extinct (of 20) | Time extinct | Late share | Equilibrium share | Real data used | Final Wasserstein-2 | Final true log-likelihood | Final density | Final coverage |
+|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 3 | 66% | 0.00 | 0.41 ± 1.14 | 1,000 | 3.03 ± 0.71 | −3.63 | 0.97 | 0.51 |
+| Quality, self, keep 90% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.81 ± 0.58 | −2.46 | 1.07 | 0.003 |
+| Quality, self, keep 75% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.88 ± 0.40 | −2.49 | 1.14 | 0.003 |
+| Quality, self, keep 50% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.77 ± 0.37 | −2.30 | 0.92 | 0.003 |
+| Quality, self, keep 25% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.56 ± 0.21 | −2.22 | 1.00 | 0.003 |
+| Quality, reference, keep 75% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.61 ± 0.08 | −2.09 | 1.00 | 0.003 |
+| Quality, reference, keep 50% | 0 | 100% | 0.00 | 0.00 | 1,000 | 6.61 ± 0.07 | −2.09 | 0.96 | 0.003 |
+| Quality, self, keep 50% + 10% real | 0 | 69% | 0.07 | 0.07 ± 0.03 | 11,000 | 6.23 ± 0.20 | −2.35 | 0.95 | 0.34 |
+| 10% real, no filter | 0 | 13% | 0.76 | 0.65 ± 0.41 | 11,000 | 1.10 ± 0.28 | −3.56 | 0.99 | 0.95 |
+| Fresh real data | 15 | 0% | 0.98 | 0.94 ± 0.10 | 101,000 | 0.81 ± 0.27 | −3.52 | 1.00 | 0.97 |
+
+With every quality filter, the 1% cluster is gone after the first filtered generation in all 20 seeds. The 3% cluster
+goes extinct at a median generation of 1–4 for every filter except "self, keep 90%" (38). The 7% cluster lasts longer
+only with the mildest filters (median extinction 46 at keep 90%, 17 at keep 75%) or with 10% real data (11 of 20
+seeds keep it); with every other filter it is gone by generation 2. Without prevention,
+the 1% cluster goes extinct at a median generation of 26.
+
+Share of candidates the filter keeps, per true cluster (averaged over the generations in which the cluster still had
+candidates; "off" = points far from every cluster):
+
+| Filter | 39% | 30% | 20% | 7% | 3% | 1% | off |
+|---|---|---|---|---|---|---|---|
+| Self, keep 90% | 0.86 | 0.88 | 0.84 | 0.85 | 0.74 | 0.05 | 0.00 |
+| Self, keep 75% | 0.71 | 0.70 | 0.67 | 0.54 | 0.00 | 0.00 | 0.00 |
+| Self, keep 50% | 0.49 | 0.45 | 0.40 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Self, keep 25% | 0.25 | 0.21 | 0.03 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Reference, keep 75% | 0.76 | 0.57 | 0.43 | 0.12 | 0.00 | 0.00 | 0.00 |
+| Reference, keep 50% | 0.51 | 0.31 | 0.17 | 0.00 | 0.00 | 0.00 | 0.00 |
+| Self, keep 50% + 10% real | 0.35 | 0.17 | 0.01 | 0.00 | 0.00 | 0.00 | 0.00 |
+
+**Main findings**
+
+- Quality filtering destroys rare data almost immediately. Even the mildest filter (dropping the worst 10%) removes
+  95% of the 1% cluster's samples, so the cluster dies after one generation instead of a median of 26 generations
+  without prevention. The filter removes rare clusters in order of rarity, as predicted.
+- A stronger filter removes rarer data at once and then also typical data. It ends in total collapse: the model shrinks
+  to almost a single point. Spread (total variance) reaches zero by generation 10 (keep 25%), 20 (keep 50%), 50
+  (keep 75%) and 100 (keep 90%), and coverage drops from 0.97 to 0.003. At the end, the model sits on a single cluster:
+  a typical one in almost every seed, the 7% cluster in 3 of the 80 self-scorer runs.
+- The reference scorer is even faster than the self scorer: it always pulls the model to the most likely point of the
+  real distribution (the centre of the 39% cluster, in all 20 seeds), and collapses within about 5–10 generations even
+  when keeping 75%. A fixed quality model does not protect rare data; it judges rare data as low quality.
+- 10% fresh real data does not cancel the damage. With the filter, rare clusters stay at about 0.07–0.10 of their true
+  weight, which is what the 100 real points alone supply: the filter discards the rare samples the model learns from
+  them. Coverage settles at 0.34 and the distance to real data at 6.2. The same 10% of real data without a filter keeps
+  the 1% cluster at 0.76 and coverage at 0.95.
+- Usual quality measures improve while the distribution collapses. True log-likelihood rises from −3.53 to between
+  −2.5 and −2.1 (samples sit on cluster centres), and density stays near 1. Only coverage, total variance and the
+  Wasserstein distance (6.6–6.9, more than twice no prevention) show the collapse.
+
+**Answer for SQ2 / SQ3 so far**
+
+- SQ2 (which strategy preserves rare data best): quality filtering is the worst strategy tested so far, worse than
+  no prevention. Strategies that let a steady stream of real data through (fresh real data, real-data injection,
+  provenance filtering) preserve rare data; filtering by likelihood removes it.
+- SQ3 (trade-off with quality): quality filtering trades diversity for sample-level "quality". Likelihood and density
+  look as good as or better than real data, but the model loses all rare data and almost all diversity. A quality
+  measure based on likelihood or density alone would rate the collapsed model as the best one; coverage, spread or a
+  distance to real data is needed to see the loss.
+
+**Limitations and next steps**
+
+- The scores are exact log-likelihoods of a Gaussian mixture, a hard cut at a fixed share. Real quality filters
+  (classifiers, reward models) are less directly tied to likelihood. Next: a softer filter (keep each sample with a
+  probability that grows with its score) and a filter that keeps a fixed share per cluster, to see whether any
+  version avoids the collapse.
+- Combinations with more real data (25%, 50%) are still to be run, to find how much real data a filter needs to stay
+  stable.
+- Only the 2D testbed. Next: repeat on MNIST, where a classifier-based quality score is more realistic.
+- The no-prevention baseline was rerun for this experiment. It agrees with Experiment 1 statistically (1% cluster
+  extinct in 17 vs 18 of 20 seeds, median generation 26 vs 20, final distance 3.03 vs 2.87) but not exactly, because
+  results differ in the last digits between computing environments.
+- The same holds for 10% real data without a filter, compared with Experiment 3's 10% run (made on another computer). No
+  seed gives identical numbers; the runs drift apart from the first generations on. Over the 20 seeds they agree: the
+  1% cluster's late share is 0.76 here vs 0.56 in Experiment 3 (medians), its equilibrium share 0.62 vs 0.81, its time
+  extinct 11% vs 15%, and it is extinct at the end in 4 seeds in both runs; the 3% cluster's late share is 0.83 vs 0.88
+  and it never goes extinct; the final distance is 1.13 vs 0.92. None of these differences is statistically
+  significant. Conclusion: results agree between computers in distribution, not seed by seed.
+
+**Figures**
+
+- Figure A: survival of the 1% and 3% clusters (share of seeds in which the cluster still exists), one line per
+  condition.
+- Figure B: median share / true weight of each rare cluster over generations.
+- Figure C: share of candidates the filter keeps, per true cluster.
+- Figure D: quality (true log-likelihood; density) against rare-data preservation (late share of the 1% and 3%
+  clusters), with the value of fresh real data.
+- Figure E: coverage and density over generations.
+- Figure F: distance to real data (Wasserstein-2) over generations, with the fresh-data floor.
+
+---
+
 ### Update 17 Oct 2026 — Experiment 2: provenance filtering
 
 **What was done**

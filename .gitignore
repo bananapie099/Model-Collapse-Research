@@ -2,3 +2,5 @@ __pycache__/
 *.pyc
 logs/
 .DS_Store
+results/exp4_quality/**/samples.npz
+results/exp4_quality_pilot/

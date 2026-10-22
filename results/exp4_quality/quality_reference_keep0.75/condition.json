@@ -1,0 +1,16 @@
+{
+  "condition": "quality_reference_keep0.75",
+  "strategy": "quality",
+  "frac": 0.5,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "scorer": "reference",
+  "keep": 0.75,
+  "real_frac": 0.0,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5,
+  "quality_every": 5
+}

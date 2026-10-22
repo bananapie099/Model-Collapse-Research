@@ -46,8 +46,8 @@ def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, arg
         writer.writeheader()
         writer.writerows(metrics)
     arrays = {f"x_gen{g}": x for g, x in saved.items()}
-    np.savez(out_dir / "samples.npz", generations=np.array(sorted(saved)),
-             noise_floor_train=noise_floors["train"], noise_floor_fresh=noise_floors["fresh"],
+    floors = {f"noise_floor_{k}": v for k, v in noise_floors.items()}  # train, fresh (+ fresh_<quality metric>)
+    np.savez(out_dir / "samples.npz", generations=np.array(sorted(saved)), **floors,
              seed=config_seed, n_generations=args.generations, n_samples=args.n_samples,
              **arrays, **config.to_dict(), **extra)
 
