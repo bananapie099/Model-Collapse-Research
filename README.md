@@ -423,7 +423,10 @@ same fraction, especially for the 1% cluster with a small bank.
 **Real-data accounting.** Retrieval uses no new real data (`n_real = 0`, so `real_samples_used` stays at the 1,000
 points of generation 0); the reused bank is logged as `reused_real_bank = m`. `summary.csv` reports `new_real_used`
 (real points that were not in the generation-0 training set) and `reused_real` (the bank, or the whole training set for
-`real_reuse_injection`, whose `real_samples_used` counts every reused point again).
+`real_reuse_injection`, whose `real_samples_used` counts every reused point again). It also has `log_dev_k`: per
+seed the median over generations 51–100 of |log(share / true weight)| (share / true weight floored at 1e-3, so an
+absent cluster scores log 1000 = 6.91), then the median over seeds. 0 = exact; over- and under-representation count
+alike, so a late share above 1 (over-representation) is not mistaken for better preservation.
 
 **Extra metrics.csv columns** (NaN in row 0): `n_anchor`, `n_distinct_bank`, `reused_real_bank`, `anchored_comp_k` and
 `retrieved_comp_k` (share of the anchored points and of the retrieved bank points in true cluster k, 3-std rule) and
@@ -438,11 +441,15 @@ per true cluster).
 | `retrieval_uniform_m500_frac0.1_s0.5` | uniform | 500 | 0.10 | – | 0.5 |
 | `retrieval_uniform_m100_frac0.25_s0.5` | uniform | 100 | 0.25 | – | 0.5 |
 | `retrieval_uniform_m500_frac0.25_s0` | uniform | 500 | 0.25 | – | 0 |
+| `retrieval_uniform_m1000_frac0.25_s0` | uniform | 1000 (all of `x_train`) | 0.25 | – | 0 |
 | `retrieval_query_m500_frac1_alpha0.5_s0.5` | query | 500 | 1.0 | 0.5 | 0.5 |
 | `retrieval_query_m500_frac1_alpha1_s0.5` | query | 500 | 1.0 | 1.0 | 0.5 |
 | `retrieval_query_m500_frac0.25_alpha0.5_s0.5` | query | 500 | 0.25 | 0.5 | 0.5 |
 
 Baselines: `real_reuse_injection0.25` (25% points drawn from the original training set each generation),
+`real_reuse_injection0.25_bank500` (the same, but drawn only from the 500 bank points of the uniform m = 500 conditions:
+`--reuse-pool bank --m 500`, `real_reuse_injection(frac, pool=memory_bank(x_train, 500, seed))`; for a comparison of
+anchoring and reuse with the same real points),
 `real_data_injection0.25` (25% fresh real), `no_prevention` and `fresh_real`. `no_prevention` and `fresh_real` are
 copies of the Experiment 4 runs (same settings): rerunning seeds 0 and 1 for 20 generations gave identical metrics,
 which `run_info.json` records (`reused_from`, `reproduction_check`). `real_data_injection0.25` was rerun, because the
@@ -453,6 +460,7 @@ Experiment 3 run (`x25`) was made on another computer and does not reproduce exa
 python scripts/run_strategies.py --strategy retrieval --mode uniform --m 500 --frac 0.25 --s 0.5 --w2-every 5 --quality-every 5
 python scripts/run_strategies.py --strategy retrieval --mode query --m 500 --frac 1.0 --alpha 0.5 --s 0.5 --w2-every 5 --quality-every 5
 python scripts/run_strategies.py --strategy real_reuse_injection --frac 0.25 --w2-every 5 --quality-every 5 --out results/exp6_retrieval/real_reuse_injection0.25
+python scripts/run_strategies.py --strategy real_reuse_injection --frac 0.25 --reuse-pool bank --m 500 --w2-every 5 --quality-every 5 --out results/exp6_retrieval/real_reuse_injection0.25_bank500
 python scripts/run_strategies.py --strategy real_data_injection --frac 0.25 --w2-every 5 --quality-every 5 --out results/exp6_retrieval/real_data_injection0.25
 
 # all conditions: 4 processes, the Mac kept awake (one job line per condition and group of 5 seeds in jobs.txt)
@@ -464,7 +472,8 @@ python scripts/plot_strategies.py --experiment exp6
 
 Figures: `fig_a_presence.png` / `fig_a_survival.png` (1% and 3% clusters), `fig_b_shares.png` (median share / true
 weight per rare cluster), `fig_c_anchoring.png` (share / true weight of the retrieved bank points and the anchored
-points per rare cluster over generations, uniform vs query), `fig_d_quality_vs_rare.png` (final true log-likelihood
+points per rare cluster over generations, uniform vs query; both shade share / true weight above 1.5 as
+over-representation), `fig_d_quality_vs_rare.png` (final true log-likelihood
 and coverage vs late share), `fig_e_extinction.png` (median half-life, seeds never extinct and time extinct per rare
 cluster), `fig_f_wasserstein.png` (mean ± std, with the fresh and training-set noise floors) and `fig_g_real_data.png`
 (late share of the 1% cluster vs total real points used, with the Experiment 3 and 4 conditions). `anchoring.csv`: bank
@@ -472,5 +481,6 @@ points per rare cluster and late retrieved / anchored shares.
 
 **Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each, under `caffeinate -i`):
 59–167 s per seed (medians 84–116 s; query retrieval with frac = 1 is the slowest), 4.9 hours of process time and
-75 min of wall-clock time for the 9 conditions that were run (no prevention and fresh real are copies). Pilot with
+75 min of wall-clock time for the 9 conditions that were run (no prevention and fresh real are copies); the two
+follow-up conditions (`real_reuse_injection0.25_bank500`, `retrieval_uniform_m1000_frac0.25_s0`) took 15 min. Pilot with
 2 seeds and G = 20 for all 11 conditions: 169 s wall-clock time, 17–37 s per seed.
