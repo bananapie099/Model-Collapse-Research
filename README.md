@@ -24,8 +24,8 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 
 | folder     | contents |
 |------------|----------|
-| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
+| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4) |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
@@ -87,6 +87,8 @@ build_training_set(gmm, synthetic, real, rng) -> (training set, number of real s
 | `fresh_real` | n new real samples every generation (upper bound) |
 | `real_data_injection(frac)` | (1 − frac)·n synthetic + frac·n **new** real samples, shuffled together (frac·n rounded to the nearest integer, halves up) |
 | `real_reuse_injection(frac)` | (1 − frac)·n synthetic + frac·n points drawn from the original `x_train` |
+| `provenance_filter(...)` | n points a real-vs-AI detector judges real, from a web pool of fresh real and synthetic points (Experiment 2) |
+| `quality_filter(scorer, keep, real_frac)` | the n highest-scoring of n / keep model samples, optionally plus real_frac·n fresh real points (Experiment 4) |
 
 `metrics.csv` logs `real_samples_used`: the real points in the training sets of generations 0..g, cumulative,
 including the 1,000 real points of generation 0 (so it stays at 1,000 without prevention).
@@ -270,3 +272,85 @@ is 0.0007 for the 1% cluster, which inflates every ratio for that seed about 14�
 equilibrium share on both scales (mean ± std), the half life (first generation >= 1 with share <= 0.5 × the
 generation-0 share; this differs from the Experiment 1 definition) and the total real samples for each x and rare
 cluster.
+
+## Experiment 4: quality filtering
+
+Question: does keeping only the model's "best" samples (cherry-picking, Alemohammad et al. 2024) preserve sample
+quality at the cost of rare data? Hypothesis: rare clusters lie in low-likelihood regions, so the filter removes them
+first; rare data disappears faster than with no prevention, and faster the stronger the filter.
+
+**Mechanism** (`quality_filter(scorer, keep, real_frac, seed, x_train, config)` in `src/strategies.py`), every
+generation with n = 1,000:
+
+1. Candidates = the n synthetic samples of the loop plus ceil(n / keep) − n extra samples from the current model.
+2. Every candidate is scored by its log-likelihood under the **scorer**:
+   - `self`: the current model (`gmm.score_samples`),
+   - `reference`: a GMM fitted once per seed on the original 1,000 training points (same `GMM_KWARGS`) and never
+     refitted, i.e. a fixed quality model trained on real data.
+3. The n_syn highest-scoring candidates are kept (n_syn = n − m with m = round(real_frac · n)). With `real_frac` > 0,
+   m fresh real points are added and shuffled in, exactly as in `real_data_injection`. The candidate pool is
+   ceil(n / keep) also when real_frac > 0, so keep 0.5 + real_frac 0.1 keeps 900 of 2,000 candidates.
+4. keep = 1 and real_frac = 0 returns the synthetic samples unchanged (no prevention).
+
+**Random streams.** The extra candidates come from their own stream (`FILTER_SPAWN_KEY = (5,)`) and the reference GMM
+is fitted with `REFERENCE_SPAWN_KEY = (6,)`, so the filter never draws from the loop stream (spawn key 2): with
+keep = 1 the run equals no prevention, and the generation-0 model is the same in every condition of a seed. The
+strategy holds per-seed state, so `run_strategies.py` builds every strategy inside the seed loop (for the stateless
+strategies this gives byte-identical results).
+
+**Extra metrics.csv columns** (row g describes how generation g's training set was built; NaN in row 0): `keep`,
+`real_frac`, `n_candidates`, `filter_retention_k` (share of the candidates of true cluster k, 3-std rule, that were
+kept; NaN if there were none), `filter_retention_off` (the same for off-distribution candidates) and `train_comp_k`
+(share of the training set in true cluster k). The scorer is stored in `condition.json`.
+
+**Quality metrics** (`src/quality.py`, `run_loop(..., quality_every=k)`; default 0 = off, which leaves metrics.csv
+unchanged). Every k generations and at the last one, from the first 2,000 evaluation samples, which the loop already
+draws (no extra random numbers):
+
+| column | meaning |
+|---|---|
+| `true_loglik` | mean log-density of the samples under the true mixture (higher = samples sit in likelier regions) |
+| `density` | Naeem et al. (2020), k = 5, vs the same 2,000 test points as the Wasserstein distance: about 1 for a perfect model, above 1 when samples crowd into dense regions |
+| `coverage` | Naeem et al. (2020), k = 5: share of test points with a model sample in their 5-NN ball (diversity) |
+| `total_variance` | trace of the sample covariance |
+
+Density and coverage use the `prdc` package. The same four metrics for the 2,000 fresh true samples of the noise
+floor are saved in `samples.npz` as `noise_floor_fresh_<metric>`.
+
+**Conditions** (20 seeds, G = 100, n = 1,000, `--w2-every 5 --quality-every 5`): self scorer with keep 0.9, 0.75, 0.5,
+0.25; reference scorer with keep 0.75, 0.5; self scorer keep 0.5 + 10% fresh real; and the baselines no prevention,
+fresh real and real-data injection 10%, rerun with the quality metrics into `results/exp4_quality`.
+
+```bash
+# one condition; output in results/exp4_quality/<condition> (e.g. quality_self_keep0.5, quality_reference_keep0.75,
+# quality_self_keep0.5_real0.1)
+python scripts/run_strategies.py --strategy quality --scorer self --keep 0.5 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy quality --scorer reference --keep 0.75 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy quality --scorer self --keep 0.5 --real-frac 0.1 --w2-every 5 --quality-every 5
+# baselines with the quality metrics
+python scripts/run_strategies.py --strategy no_prevention --w2-every 5 --quality-every 5 --out results/exp4_quality/no_prevention
+python scripts/run_strategies.py --strategy fresh_real --w2-every 5 --quality-every 5 --out results/exp4_quality/fresh_real
+python scripts/run_strategies.py --strategy real_data_injection --frac 0.1 --w2-every 5 --quality-every 5 --out results/exp4_quality/real_data_injection0.1
+
+# -> figures/exp4_quality/, results/exp4_quality/{summary,retention,noise_floor}.csv
+python scripts/plot_strategies.py --experiment exp4
+```
+
+Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters), `fig_b_shares.png` (median share / true weight
+per rare cluster), `fig_c_filter_retention.png` (share of candidates kept per true cluster), `fig_d_quality_vs_rare.png`
+(final true log-likelihood and density vs late share of the 1% and 3% clusters, with the fresh-real-data value),
+`fig_e_density_coverage.png` (median coverage and density over generations) and `fig_f_wasserstein.png`. `summary.csv`
+adds the **equilibrium share** of Experiment 3 (mean share / true weight over the last 10 generations, mean ± std
+across seeds) and the final quality metrics. Only CSVs, `condition.json` and figures are committed; `samples.npz`
+(needed by `plot_strategies.py`) is ignored for this experiment, so re-plotting needs a local rerun.
+
+**Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each): 58–96 s per seed (medians:
+63–80 s for the self scorer, 76–96 s for the reference scorer and the baselines), about 4.3 hours of process time and
+65–70 min of wall-clock time for all 10 conditions if the laptop stays awake (the saved run took longer because the
+laptop slept). Pilot with 2 seeds and G = 20: 108 s wall-clock time, 12–29 s per seed.
+
+**Reproducibility note.** In the environment of this run (numpy 1.20.1, scipy 1.10.1, scikit-learn 1.3.2, POT 0.9.5)
+neither this branch nor `main` reproduces the saved `results/no_prevention` bit for bit: the shares first differ at
+generation 0–22 depending on the seed, because a last-digit difference in an EM fit changes the next generation's
+samples. The code of this branch gives byte-identical metrics to `main` for the existing strategies, and the rerun
+baselines in `results/exp4_quality` agree with Experiments 1 and 2 statistically, not exactly.
