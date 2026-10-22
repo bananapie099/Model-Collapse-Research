@@ -14,6 +14,9 @@ seeds (a stray model component can count as a rare cluster at many times its wei
 reliable summary; the mean versions are kept for comparison.
 Figure G: Wasserstein-2 distance over generations, one line per x, with the noise floor.
 Figure H: training data at the final generation (first seed), one panel per x.
+Figure A (fig_a_presence.png): per generation, the share of seeds in which each rare cluster is present (share >=
+0.001) in that generation, one line per x. Experiment 3 has no survival figure: with real data a cluster can disappear
+and come back, so presence is the meaningful curve.
 Table: equilibrium share (median [25%, 75%] and mean ± std, both references), seeds extinct at the last
 generation, half life and total real samples per x and rare cluster -> <results>/summary.csv.
 """
@@ -33,7 +36,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 from scripts.plot_dataset import COLORS  # noqa: E402
-from scripts.plot_no_prevention import load_runs  # noqa: E402
+from scripts.plot_no_prevention import cluster_title, load_runs  # noqa: E402
 from src.data import OFF_DISTRIBUTION, GMMConfig, assign_true_cluster  # noqa: E402
 
 EQUILIBRIUM_WINDOW = 10
@@ -138,8 +141,7 @@ def total_real(runs):
 
 def panels(config):
     """(column, title, colour) for each rare cluster and the combined typical share."""
-    out = [(f"share_{k}", f"cluster {k} (rare, w = {config.weights[k]:.0%})", COLORS[k % len(COLORS)])
-           for k in config.rare_idx]
+    out = [(f"share_{k}", cluster_title(config, k), COLORS[k % len(COLORS)]) for k in config.rare_idx]
     out.append(("typical_share", f"typical combined (w = {config.weights[list(config.typical_idx)].sum():.0%})", "black"))
     return out
 
@@ -217,6 +219,31 @@ def figure_f(groups, config, out, ref="gen0", stat="median"):
                       f"Real data injection: equilibrium share vs real data budget, {REFERENCES[ref]['title']}\n"
                       f"({STATS[stat]['label']} across seeds, {n_seeds} seed{'s' * (n_seeds > 1)})",
                       out, xscale=dict(value="log"), ref=ref, stat=stat)
+
+
+def figure_presence(groups, config, out, threshold=EXTINCTION_THRESHOLD):
+    """Share of seeds in which each rare cluster is present (share >= threshold) in that generation, one line per x."""
+    sty = styles(list(groups))
+    rare = sorted(config.rare_idx, key=lambda k: config.weights[k])  # 1%, 3%, 7%
+    fig, axes = plt.subplots(1, len(rare), figsize=(5.2 * len(rare), 4.4), sharey=True)
+    for ax, k in zip(np.atleast_1d(axes), rare):
+        for x, runs in groups.items():
+            present = (stack(runs, f"share_{k}", ref=None) >= threshold).mean(axis=0)
+            ax.step(runs[0]["metrics"]["generation"], present, where="post", lw=1.8, **sty[x])
+        ax.set_title(cluster_title(config, k))
+        ax.set_xlabel("generation")
+        ax.set_ylim(-0.03, 1.03)
+        ax.grid(alpha=0.3)
+    np.atleast_1d(axes)[0].set_ylabel("fraction of seeds with the cluster present")
+    n_seeds = len(next(iter(groups.values())))
+    handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
+    fig.suptitle(f"Real data injection: presence of rare clusters ({n_seeds} seeds)\nPresence: share of seeds in which "
+                 f"the cluster is present (share >= {threshold:g}) in that generation; a cluster can disappear and "
+                 "come back.", fontsize=10)
+    fig.tight_layout(rect=(0, 0.1, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
 
 
 def figure_g(groups, out):
@@ -358,6 +385,7 @@ def main():
             outputs[f"fig_e_equilibrium_vs_x{sfx}.png"] = lambda p, ref=ref, stat=stat: figure_e(groups, config, p, ref, stat)
             outputs[f"fig_f_equilibrium_vs_real{sfx}.png"] = lambda p, ref=ref, stat=stat: figure_f(groups, config, p, ref, stat)
     outputs.update({
+        "fig_a_presence.png": lambda p: figure_presence(groups, config, p),
         "fig_g_wasserstein.png": lambda p: figure_g(groups, p),
         "fig_h_scatter_final.png": lambda p: figure_h(groups, config, p),
     })

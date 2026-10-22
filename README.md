@@ -25,12 +25,12 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4) |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
 | `tests/`   | tests for `src/data.py` and `src/strategies.py` |
-| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature |
+| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `environment.txt`: package versions of the Experiment 4 runs |
 
 ## Usage
 
@@ -67,6 +67,21 @@ point is labelled `-1` (off-distribution). `rare_share` ignores `-1` in the per-
 by all points, so rare + typical + off = 1, and returns the off-distribution share separately. Even exact samples
 from the true mixture lie beyond 3 std with probability exp(-4.5) ≈ 1.1%, so a perfect model has share / true
 weight ≈ 0.99. `assign_true_cluster(samples, max_std=None)` gives the old rule (every point gets a cluster).
+
+## Reproducibility
+
+Every run is seeded (one master seed per run, independent streams spawned from it), so it is **bit-for-bit
+reproducible only on the same machine with the same library versions**. On another machine or with other versions
+(numpy, scipy, scikit-learn, POT, BLAS), last-digit differences in an EM fit or a Wasserstein distance are amplified
+by the recursion, and individual seeds drift apart after a few generations. Results then agree in distribution
+across seeds, not seed by seed (see the checks under Experiments 3 and 4). The final runs will therefore all be made
+on one machine. `docs/environment.txt` records the environment of the Experiment 4 runs; its header lists the
+package versions actually imported, which differ from the `pip freeze` lines for numpy and matplotlib in that
+environment.
+
+Each seed folder also has a small `run_info.json` (seed, n per generation, noise floors, mixture config), written by
+`save_results`, or by `scripts/write_run_info.py` for older runs. `plot_strategies.py` falls back to it when
+`samples.npz` is not committed (Experiment 4); only figures that show the saved training sets need `samples.npz`.
 
 ## Training-set strategies
 
@@ -225,8 +240,10 @@ python scripts/run_strategies.py --strategy real_data_injection --frac 0.95 --w2
 python scripts/plot_strategies.py
 ```
 
-Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters), `fig_b_shares.png` (median share / true weight
-per rare cluster), `fig_c_wasserstein.png` (mean ± std with the fresh noise floor), `fig_d_retention.png` (share of
+Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters: share of seeds in which the cluster has not yet
+gone extinct; suits conditions without real data), `fig_a_presence.png` (share of seeds in which the cluster is present,
+share >= 0.001, in that generation; with real data a cluster can disappear and come back), `fig_b_shares.png` (median
+share / true weight per rare cluster), `fig_c_wasserstein.png` (mean ± std with the fresh noise floor), `fig_d_retention.png` (share of
 real pool points each detector keeps, per true cluster, plus synthetic points removed), `fig_e_real_data.png` (share
 / true weight of the 3% and 1% clusters over generations 51-100 vs total real data used).
 
@@ -266,7 +283,9 @@ Each x value is independent, so runs can be split across processes (e.g. one `--
 `results/real_data_injection/x{100x}/seed{seed}/` (`x0`, `x5`, `x10`, `x25`, `x100`); `samples.npz` also stores
 `x`, `n_real_per_gen` and `real_samples_used` at the saved generations.
 
-Figures: `fig_d_shares.png` (share over generations per rare cluster and typical total, one line per x),
+Figures: `fig_a_presence.png` (share of seeds in which each rare cluster is present, share >= 0.001, in that
+generation, one line per x; there is no survival figure, because with real data clusters can come back),
+`fig_d_shares.png` (share over generations per rare cluster and typical total, one line per x),
 `fig_e_equilibrium_vs_x.png` (equilibrium share against x), `fig_f_equilibrium_vs_real.png` (equilibrium share
 against total real samples used), `fig_g_wasserstein.png` (distance to the test set with the fresh noise floor)
 and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x; off-distribution points in grey). The bounds x = 0 and
@@ -345,13 +364,15 @@ python scripts/run_strategies.py --strategy real_data_injection --frac 0.1 --w2-
 python scripts/plot_strategies.py --experiment exp4
 ```
 
-Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters), `fig_b_shares.png` (median share / true weight
-per rare cluster), `fig_c_filter_retention.png` (share of candidates kept per true cluster), `fig_d_quality_vs_rare.png`
-(final true log-likelihood and density vs late share of the 1% and 3% clusters, with the fresh-real-data value),
+Figures: `fig_a_survival.png` (survival of the 1% and 3% clusters) and `fig_a_presence.png` (presence per generation,
+as in Experiment 2; the six filter-only curves overlap: they fall at generation 1, to 0 or, for keep 0.9 and the 1%
+cluster, to 0.05), `fig_b_shares.png` (median share / true weight per rare cluster), `fig_c_filter_retention.png`
+(share of candidates kept per true cluster), `fig_d_quality_vs_rare.png` (final true log-likelihood and coverage vs
+late share of the 1% and 3% clusters, points shifted horizontally per condition, with the fresh-real-data value),
 `fig_e_density_coverage.png` (median coverage and density over generations) and `fig_f_wasserstein.png`. `summary.csv`
 adds the **equilibrium share** of Experiment 3 (mean share / true weight over the last 10 generations, mean ± std
-across seeds) and the final quality metrics. Only CSVs, `condition.json` and figures are committed; `samples.npz`
-(needed by `plot_strategies.py`) is ignored for this experiment, so re-plotting needs a local rerun.
+across seeds) and the final quality metrics. Only CSVs, `condition.json`, `run_info.json` and figures are committed;
+`samples.npz` is ignored for this experiment, and `plot_strategies.py` reads `run_info.json` instead.
 
 **Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each): 58–96 s per seed (medians:
 63–80 s for the self scorer, 76–96 s for the reference scorer and the baselines), about 4.3 hours of process time and

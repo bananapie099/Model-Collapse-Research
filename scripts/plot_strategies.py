@@ -8,7 +8,10 @@ Usage (from the repository root):
 Each condition is a results folder with seed{N}/metrics.csv (from run_strategies.py or run_no_prevention.py).
 By default: no prevention (Experiment 1, results/no_prevention) and every folder of results/exp2_provenance that
 exists, in the order of CONDITIONS. Shares are divided by the true weight, as in plot_no_prevention.py.
-Figure A: survival curves of the 1% and 3% clusters, one line per condition.
+Figure A: survival curves of the 1% and 3% clusters, one line per condition (fig_a_survival.png: not yet extinct, which
+          suits conditions without real data), and presence (fig_a_presence.png: share of seeds in which the cluster
+          is present, share >= the extinction threshold, in that generation; clusters can come back with real data).
+Figures read samples.npz, or run_info.json where samples.npz is not committed (Experiment 4).
 Figure B: median share / true weight of each rare cluster over generations, one line per condition.
 Figure C: Wasserstein-2 to the real test set (mean ± std), one line per condition, with the fresh noise floor.
 Figure D: share of real pool points kept by each detector, per true cluster (averaged over generations and seeds).
@@ -18,8 +21,8 @@ seeds per rare cluster, share of generations below the extinction threshold (ext
 late share (median over seeds of the mean share / true weight over the second half of the run), final Wasserstein-2,
 real data used, detector retention per cluster.
 
-With --experiment exp4 (EXP4_CONDITIONS): Figure A survival, Figure B shares, Figure C quality-filter retention per
-true cluster, Figure D quality (true log-likelihood; density) vs late share of the 1% and 3% clusters, Figure E
+With --experiment exp4 (EXP4_CONDITIONS): Figure A survival and presence, Figure B shares, Figure C quality-filter retention per
+true cluster, Figure D quality (true log-likelihood; coverage) vs late share of the 1% and 3% clusters, Figure E
 coverage and density over generations, Figure F Wasserstein-2. summary.csv also has the equilibrium share
 (Experiment 3: mean share / true weight over the last 10 generations, mean ± std across seeds) and the final quality
 metrics; retention.csv has the filter retention; noise_floor.csv the quality of fresh real data.
@@ -42,6 +45,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.plot_no_prevention import (  # noqa: E402
     EXTINCTION_THRESHOLD,
     HALF_LIFE_THRESHOLD,
+    cluster_title,
     extinction,
     half_life,
     load_runs,
@@ -84,6 +88,7 @@ EXP4_CONDITIONS = [
     ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS}
+JITTER = 0.012  # horizontal offset between conditions in the trade-off figure (share / true weight units)
 EQUILIBRIUM_GENERATIONS = 10  # Experiment 3: equilibrium share = mean share over the last 10 generations
 QUALITY = (("true_loglik", "true log-likelihood"), ("density", "density"), ("coverage", "coverage"),
            ("total_variance", "total variance"))
@@ -138,21 +143,39 @@ def survival(runs, k, threshold):
     return np.array([[e is None or g < e for g in gens] for e in ext]).mean(axis=0)
 
 
-def figure_a(conditions, config, out, threshold, clusters):
-    """Survival curves of the given clusters, one panel per cluster, one line per condition."""
+SURVIVAL_CAPTION = ("Survival counts a cluster as gone from its first generation below the threshold on; this suits "
+                    "conditions without real data. With real data a cluster can come back: see fig_a_presence.png.")
+PRESENCE_CAPTION = ("Presence: share of seeds in which the cluster is present (share >= {t:g}) in that generation; "
+                    "a cluster can disappear and come back.")
+
+
+def survival_or_presence(runs, k, threshold, presence):
+    """Survival (not yet extinct) or presence (share >= threshold in that generation) across seeds, per generation."""
+    if presence:
+        return (np.array([r["metrics"][f"share_{k}"] for r in runs]) >= threshold).mean(axis=0)
+    return survival(runs, k, threshold)
+
+
+def figure_a(conditions, config, out, threshold, clusters, presence=False, note=""):
+    """Survival curves (or presence curves, presence=True) of the given clusters, one panel per cluster, one line per
+    condition. note: an extra caption line."""
     fig, axes = plt.subplots(1, len(clusters), figsize=(6.5 * len(clusters), 4.6), sharey=True)
     for ax, k in zip(np.atleast_1d(axes), clusters):
         for name, runs in conditions.items():
             label, color, ls = style(name)
-            ax.step(runs[0]["metrics"]["generation"], survival(runs, k, threshold), where="post",
+            ax.step(runs[0]["metrics"]["generation"], survival_or_presence(runs, k, threshold, presence), where="post",
                     color=color, ls=ls, lw=1.8, label=label)
-        ax.set_title(f"cluster {k} (rare, w={config.weights[k]:.3g})")
+        ax.set_title(cluster_title(config, k))
         ax.set_xlabel("generation")
         ax.set_ylim(-0.03, 1.03)
         ax.grid(alpha=0.3)
-    np.atleast_1d(axes)[0].set_ylabel("fraction of seeds not yet extinct")
+    np.atleast_1d(axes)[0].set_ylabel("fraction of seeds with the cluster present" if presence
+                                      else "fraction of seeds not yet extinct")
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
-    fig.suptitle(f"Survival of rare clusters, extinct = share < {threshold:g} ({setting(conditions)})")
+    caption = PRESENCE_CAPTION.format(t=threshold) if presence else SURVIVAL_CAPTION
+    title = "Presence of rare clusters" if presence else "Survival of rare clusters"
+    fig.suptitle(f"{title}, extinct = share < {threshold:g} ({setting(conditions)})\n{caption}"
+                 + (f"\n{note}" if note else ""), fontsize=10)
     fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -169,7 +192,7 @@ def figure_b(conditions, config, out, threshold):
                     color=color, ls=ls, lw=1.6, label=label)
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.axhline(threshold, color="gray", lw=0.8, ls=":")
-        ax.set_title(f"cluster {k} (rare, w={config.weights[k]:.3g})")
+        ax.set_title(cluster_title(config, k))
         ax.set_xlabel("generation")
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
@@ -239,7 +262,8 @@ def figure_d(conditions, config, out):
                error_kw={"lw": 0.8})
     names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
              if c.startswith("cluster") else "synthetic\nremoved" for c in cats]
-    ax.set_xticks(x, names)
+    ax.set_xticks(x)
+    ax.set_xticklabels(names)  # set_xticks(x, labels) needs matplotlib >= 3.5
     ax.set_ylabel("share of real pool points kept as real")
     ax.set_ylim(0, 1.05)
     ax.axvline(len(cats) - 1.5, color="gray", lw=0.8)
@@ -277,7 +301,7 @@ def figure_e(conditions, config, out, threshold):
             ax.annotate(f"{alive}/{len(runs)}", ((train + det) / 1000, final), textcoords="offset points",
                         xytext=(6, 4), fontsize=8)
         ax.axhline(1.0, color="gray", lw=0.8)
-        ax.set_title(f"cluster {k} (w={config.weights[k]:.3g}); label = seeds never extinct")
+        ax.set_title(f"{cluster_title(config, k)}; label = seeds never extinct")
         ax.set_xlabel("total real points used per run (thousands; diamonds include detector training data)")
         ax.set_ylim(bottom=-0.05)
         ax.grid(alpha=0.3)
@@ -407,38 +431,44 @@ def quality_floor(runs, col):
 
 
 def figure_tradeoff(conditions, config, out):
-    """SQ3 trade-off: final quality (true log-likelihood; density) vs late share of the 1% and 3% clusters, one
-    point per condition and cluster (circle: rarest, triangle: second rarest), with the fresh-real-data floor."""
+    """SQ3 trade-off: final quality (true log-likelihood; coverage) vs late share of the 1% and 3% clusters, one
+    point per condition and cluster (circle: rarest, triangle: second rarest), with the value of fresh real data.
+    Points get a small horizontal offset per condition (JITTER), so overlapping points at 0 stay visible."""
     measured = {name: runs for name, runs in conditions.items() if "true_loglik" in runs[0]["metrics"]}
     if not measured:
         print("skip trade-off figure: no quality metrics")
         return
     rare = sorted(config.rare_idx, key=lambda k: config.weights[k])[:2]  # 1% then 3%
     markers = dict(zip(rare, ("o", "^")))
-    fig, axes = plt.subplots(1, 2, figsize=(12.5, 4.8))
-    for ax, (col, label_q) in zip(axes, QUALITY[:2]):
+    offsets = {name: JITTER * (i - (len(measured) - 1) / 2) for i, name in enumerate(measured)}
+    fig, axes = plt.subplots(1, 2, figsize=(13, 5.2))
+    for ax, (col, label_q) in zip(axes, (QUALITY[0], QUALITY[2])):  # true log-likelihood, coverage
         for name, runs in measured.items():
             label, color, _ = style(name)
             G = int(runs[0]["metrics"]["generation"][-1])
             q = stack(runs, col)[:, -1]
             for k in rare:
                 late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / config.weights[k]
-                ax.errorbar(late, np.mean(q), yerr=np.std(q), color=color, marker=markers[k], ms=7, mec="black",
-                            mew=0.5, lw=0.8, capsize=2, label=label if k == rare[0] else None, zorder=3)
+                ax.errorbar(late + offsets[name], np.mean(q), yerr=np.std(q), color=color, marker=markers[k], ms=7,
+                            mec="black", mew=0.5, lw=0.8, capsize=2, label=label if k == rare[0] else None, zorder=3)
         floor = np.mean([quality_floor(runs, col) for runs in measured.values()])
-        ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"fresh real data ({floor:.3f})")
+        ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)))
+        ax.annotate(f"real data ({floor:.2f})", (0.3, floor), xycoords=("axes fraction", "data"), ha="left",
+                    va="bottom", fontsize=9, xytext=(0, 2), textcoords="offset points")
         ax.axvline(1.0, color="gray", lw=0.8)
-        ax.set_xlabel(f"late share / true weight (generations {G // 2 + 1}-{G}, mean per seed, median across seeds)")
-        ax.set_ylabel(f"final {label_q} (generation {G}, mean ± std)")
-        ax.set_xlim(left=-0.05)
+        ax.set_xlabel(f"late share / true weight (generations {G // 2 + 1}-{G}, mean per seed, median across seeds;\n"
+                      "points shifted horizontally per condition for visibility)")
+        ax.set_ylabel(f"final {label_q}\n(generation {G}, mean ± std across seeds)")
+        ax.set_xlim(-0.08, 1.08)
         ax.grid(alpha=0.3)
-    axes[0].set_title("quality vs rare-data preservation: true log-likelihood", fontsize=10)
-    axes[1].set_title("quality vs rare-data preservation: density", fontsize=10)
+    axes[1].set_ylim(-0.03, 1.03)
+    axes[0].set_title("true log-likelihood vs rare-data preservation", fontsize=10)
+    axes[1].set_title("coverage vs rare-data preservation", fontsize=10)
     handles, labels = axes[0].get_legend_handles_labels()
     shape = [plt.Line2D([], [], color="gray", marker=markers[k], ls="", mec="black", mew=0.5,
-                        label=f"cluster {k} (w={config.weights[k]:.3g})") for k in rare]
+                        label=cluster_title(config, k)) for k in rare]
     fig.suptitle(f"Quality vs rare-data preservation ({setting(measured)})")
-    fig.tight_layout(rect=(0, 0.14, 1, 1))
+    fig.tight_layout(rect=(0, 0.14, 1, 1), w_pad=3)
     fig.legend(handles + shape, labels + [h.get_label() for h in shape], loc="lower center",
                ncol=(len(labels) + len(shape) + 2) // 3, frameon=False, fontsize=8.5)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -507,7 +537,10 @@ def noise_floor_table(conditions, out):
 
 def main_exp4(conditions, config, args, hl, ex, rarest_two):
     """Experiment 4 figures and tables."""
-    figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
+    note = ("1% cluster: the six filter-only curves fall at generation 1 (keep 0.9 to 0.05, the others to 0) and "
+            "overlap; 3% cluster: five overlap at 0 (all but keep 0.9).")
+    figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two, note=note)
+    figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True, note=note)
     figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
     table = figure_filter_retention(conditions, config, args.figures / "fig_c_filter_retention.png")
     figure_tradeoff(conditions, config, args.figures / "fig_d_quality_vs_rare.png")
@@ -549,6 +582,7 @@ def main():
         return
 
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
+    figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True)
     figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
     figure_c(conditions, args.figures / "fig_c_wasserstein.png")
     table = figure_d(conditions, config, args.figures / "fig_d_retention.png")

@@ -129,12 +129,13 @@ candidates; "off" = points far from every cluster):
 
 **Figures**
 
-- Figure A: survival of the 1% and 3% clusters (share of seeds in which the cluster still exists), one line per
-  condition.
+- Figure A: survival of the 1% and 3% clusters (share of seeds in which the cluster has not yet gone extinct), one
+  line per condition, and presence (share of seeds in which the cluster is present in that generation; with real data
+  a cluster can disappear and come back). The six filter-only curves overlap: they fall at generation 1.
 - Figure B: median share / true weight of each rare cluster over generations.
 - Figure C: share of candidates the filter keeps, per true cluster.
-- Figure D: quality (true log-likelihood; density) against rare-data preservation (late share of the 1% and 3%
-  clusters), with the value of fresh real data.
+- Figure D: quality (true log-likelihood; coverage) against rare-data preservation (late share of the 1% and 3%
+  clusters), with the value of real data.
 - Figure E: coverage and density over generations.
 - Figure F: distance to real data (Wasserstein-2) over generations, with the fresh-data floor.
 
