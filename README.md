@@ -244,8 +244,15 @@ reused, so every x uses the same loop random numbers and generation 0 is identic
 et al. (2024).
 
 **Saved results.** `results/real_data_injection` and `figures/real_data_injection` are the 20-seed run with the
-current code (`n_init=50`, 3-std counting rule). Because the strategy never touches the loop's random stream, the x = 0
-runs must equal `results/no_prevention` (Experiment 1). The first run (5 seeds, `n_init=1`, old counting rule, before
+current code (`n_init=50`, 3-std counting rule). The strategy never touches the loop's random stream, so on the same
+machine the x = 0 runs equal the no-prevention runs exactly. Across machines they do not: `results/no_prevention` was
+made on a different computer, and BLAS rounding differences (last digit of e.g. the Wasserstein distance at generation
+0) are amplified by the recursion until individual seeds diverge. Compare x = 0 with Experiment 1 statistically, not
+seed by seed. Over 20 seeds they agree for the 3% and 1% clusters (10 vs 10 and 13 vs 16 seeds extinct at generation
+100) and the Wasserstein distance (2.87 at generation 100 in both). The 7% cluster ends higher here (median share /
+true weight 1.07 vs 0.27; 2 vs 7 seeds extinct), which is within chance for 20 seeds (Fisher p = 0.13), because its
+outcome varies hugely between seeds. Comparisons between x values are paired: all x come from the same machine and seeds,
+and generation 0 is identical. The first run (5 seeds, `n_init=1`, old counting rule, before
 the Experiment 1 fixes were merged) is kept as `results/real_data_injection_v1` and `figures/real_data_injection_v1`;
 its x = 0 runs equal `results/no_prevention_v1`.
 
@@ -265,13 +272,15 @@ against total real samples used), `fig_g_wasserstein.png` (distance to the test 
 and `fig_h_scatter_final.png` (final-generation training data, first seed, one panel per x; off-distribution points in grey). The bounds x = 0 and
 x = 1 are dashed. **Equilibrium share** = mean share over the last 10 generations, per seed.
 
-Figures D, E and F come in two versions: divided by the generation-0 share (default file names) and divided by the
-true weight (`*_vs_true_weight.png`, 1.0 = as common as in reality, the same normalisation as Experiments 1 and 2).
-The true-weight version is easier to read, because the generation-0 share is itself a noisy estimate (in one seed it
-is 0.0007 for the 1% cluster, which inflates every ratio for that seed about 14×). `summary.csv` gives the
-equilibrium share on both scales (mean ± std), the half life (first generation >= 1 with share <= 0.5 × the
-generation-0 share; this differs from the Experiment 1 definition) and the total real samples for each x and rare
-cluster.
+Figures D, E and F come in four versions: divided by the generation-0 share (default file names) or by the true
+weight (`*_vs_true_weight.png`, 1.0 = as common as in reality, the same normalisation as Experiments 1 and 2), each
+summarised across seeds by the **median with the 25-75% range** (main files) or by mean ± std (`*_mean.png`). Rare
+shares are heavy-tailed across seeds: at x = 0 a stray model component sometimes counts as a rare cluster at many
+times its weight (up to 23× for the 1% cluster), so the mean shows the rare clusters as preserved although most seeds
+lost them. Read the median versions; the mean versions are kept for comparison. `summary.csv` gives, for each x and
+rare cluster, the equilibrium share / true weight (median [25%, 75%] and mean ± std; the generation-0 reference too),
+the number of seeds extinct at the last generation (share < 0.001), the half life (first generation >= 1 with
+share <= 0.5 × the generation-0 share; this differs from the Experiment 1 definition) and the total real samples.
 
 ## Experiment 4: quality filtering
 
