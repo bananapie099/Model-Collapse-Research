@@ -112,14 +112,19 @@ def real_data_injection(x):
     return build
 
 
-def real_reuse_injection(frac):
+def real_reuse_injection(frac, pool=None):
     """Strategy: like real_data_injection, but the real part is drawn (without replacement, a new
-    subset each generation) from the original training set instead of new real data (not shuffled)."""
+    subset each generation) from the original training set instead of new real data (not shuffled).
+    pool: draw from these points instead of real.original (e.g. a retrieval memory bank); None (default)
+    is the original training set."""
     def build(gmm, synthetic, real, rng):
+        source = real.original if pool is None else pool
         n_syn, m = _split(len(synthetic), frac)
-        idx = rng.choice(len(real.original), size=m, replace=m > len(real.original))
-        return np.concatenate([synthetic[:n_syn], real.original[idx]]), m
-    build.__name__ = f"real_reuse_injection_{frac:g}"
+        idx = rng.choice(len(source), size=m, replace=m > len(source))
+        return np.concatenate([synthetic[:n_syn], source[idx]]), m
+    build.__name__ = f"real_reuse_injection_{frac:g}" + ("" if pool is None else f"_pool{len(pool)}")
+    if pool is not None:
+        build.pool = pool
     return build
 
 

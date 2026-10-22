@@ -335,6 +335,22 @@ def test_retrieval_frac0_is_no_prevention():
     assert runs[0] == runs[1]
 
 
+def test_real_reuse_injection_pool_draws_from_bank():
+    """With pool = the retrieval bank, the reused points come from the bank only; pool=None is unchanged; a bank of
+    m = 1000 is all of x_train."""
+    from src.strategies import memory_bank
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    bank = memory_bank(x_train, 500, 0)
+    x, n_real = real_reuse_injection(0.25, pool=bank)(gmm, synthetic, real, rng)
+    assert x.shape == (N, 2) and n_real == 250 and contains_rows(bank, x[750:])
+    assert len({tuple(r) for r in x[750:]}) == 250
+    a = real_reuse_injection(0.25)(gmm, synthetic, real, np.random.default_rng(3))[0]
+    b = real_reuse_injection(0.25, pool=None)(gmm, synthetic, real, np.random.default_rng(3))[0]
+    assert np.array_equal(a, b)
+    full = memory_bank(x_train, 1000, 0)
+    assert {tuple(r) for r in full} == {tuple(r) for r in x_train}
+
+
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
         if name.startswith("test_") and callable(fn):

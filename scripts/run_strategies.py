@@ -30,16 +30,18 @@ sys.path.insert(0, str(ROOT))
 
 from scripts.run_no_prevention import LOOP_SPAWN_KEY, load_or_make_dataset, save_results  # noqa: E402
 from src import strategies as strategies_module  # noqa: E402
+from src.data import assign_true_cluster  # noqa: E402
 from src.loop import run_loop  # noqa: E402
 from src.strategies import (  # noqa: E402
     RealData,
     fresh_real,
+    memory_bank,
     no_prevention,
     provenance_filter,
     quality_filter,
     real_data_injection,
-    retrieval_anchor,
     real_reuse_injection,
+    retrieval_anchor,
 )
 
 STRATEGIES = ("no_prevention", "fresh_real", "real_data_injection", "real_reuse_injection", "provenance", "quality",
@@ -56,6 +58,8 @@ def condition_name(args):
     """Condition name (and default output folder) from the command-line arguments."""
     if args.strategy in ("no_prevention", "fresh_real"):
         return args.strategy
+    if args.strategy == "real_reuse_injection" and args.reuse_pool == "bank":
+        return f"real_reuse_injection{args.frac:g}_bank{args.m}"
     if args.strategy in ("real_data_injection", "real_reuse_injection"):
         return f"{args.strategy}{args.frac:g}"
     if args.strategy == "quality":
@@ -82,7 +86,8 @@ def make_strategy(args, seed, x_train, config):
     if args.strategy == "real_data_injection":
         return real_data_injection(args.frac)
     if args.strategy == "real_reuse_injection":
-        return real_reuse_injection(args.frac)
+        pool = memory_bank(x_train, args.m, seed) if args.reuse_pool == "bank" else None
+        return real_reuse_injection(args.frac, pool=pool)
     if args.strategy == "quality":
         return quality_filter(args.scorer, keep=args.keep, real_frac=args.real_frac, seed=seed, x_train=x_train,
                               config=config)
@@ -109,6 +114,8 @@ def main():
     parser.add_argument("--m", type=int, default=500, help="retrieval: memory bank size (points of x_train)")
     parser.add_argument("--s", type=float, default=0.5, help="retrieval: noise scale, eps ~ N(0, s^2 Sigma_k)")
     parser.add_argument("--alpha", type=float, default=0.5, help="retrieval (query): weight of the bank point")
+    parser.add_argument("--reuse-pool", choices=("all", "bank"), default="all",
+                        help="real_reuse_injection: draw from all of x_train, or from the retrieval bank of size --m")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
     parser.add_argument("--generations", "-G", type=int, default=100)
     parser.add_argument("--n-samples", "-n", type=int, default=1_000, help="training-set size per generation")
@@ -151,6 +158,10 @@ def main():
                                                real=real, build_training_set=strategy, w2_every=args.w2_every,
                                                quality_every=args.quality_every, progress=progress)
         info = {"condition": condition, "settings": settings, "spawn_keys": SPAWN_KEYS}
+        if hasattr(strategy, "pool"):
+            info.update({"reuse_pool_m": len(strategy.pool),
+                         "reuse_pool_counts": [int(np.sum(assign_true_cluster(strategy.pool, config) == k))
+                                               for k in range(config.n_components)]})
         if hasattr(strategy, "bank_counts"):
             info.update({"bank_m": len(strategy.bank), "bank_counts": strategy.bank_counts})
             print(f"  memory bank: {len(strategy.bank)} points, per true cluster {strategy.bank_counts}")
