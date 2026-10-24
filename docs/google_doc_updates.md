@@ -103,7 +103,9 @@ anchoring here without noise, s = 0, except the main condition):
 With the same pool, anchoring and direct reuse do not differ beyond seed-to-seed noise (paired over the 20 seeds, no
 difference in late share, time extinct or log deviation is significant). The pool size matters: going from 500 to
 1,000 points lowers the 1% cluster's log deviation for both (0.55 → 0.40 for anchoring, 0.45 → 0.39 for reuse; paired
-test p = 0.03 for each).
+test p = 0.03 for each). The 3% cluster's late share looks lower for reuse of the 500 bank points (0.87) than for the
+main uniform condition (0.97), but seed by seed the difference is small (median −0.01, reuse lower in 12 of 20 seeds)
+and not significant (paired Wilcoxon test, p = 0.55).
 
 Points of each rare cluster in the bank (per seed): m = 500: 2–10 points of the 1% cluster (median 4.5), 5–22 of the
 3% cluster, 26–39 of the 7% cluster. m = 100: 0–3 points of the 1% cluster (none in 6 of 20 seeds), 0–8 of the 3%
@@ -172,14 +174,17 @@ What happens after the model loses the 1% cluster (generations in which it had l
 
 - Figure A: presence (share of seeds in which the 1% and 3% clusters are present in each generation) and survival.
 - Figure B: median share / true weight of each rare cluster over generations; values above 1.5 (over-representation)
-  are shaded.
+  are shaded. The 1% panel is cut at 2 so the uniform, reuse and fresh-data lines can be compared; the two query
+  lines that go above it are marked with an arrow and their peak value (4.6 and 14.0).
 - Figure C: share / true weight of the retrieved bank points and the anchored points per rare cluster over
   generations, uniform vs query retrieval; values above 1.5 are shaded.
 - Figure D: final log-likelihood and coverage against the late share of the 1% and 3% clusters.
 - Figure E: half-life, seeds never extinct and time extinct per rare cluster and condition.
 - Figure F: distance to real data (Wasserstein-2) over generations, with the noise floors of fresh real data and of
   the 1,000 training points.
-- Figure G: late share of the 1% cluster against total real data used, with the Experiment 3 and 4 conditions.
+- Figure G: log deviation of the 1% cluster (0 = exact, lower = better; loss and over-representation both count as
+  bad) against total real data used, with the Experiment 3 and 4 conditions and no prevention as a reference line.
+  The earlier version with the late share is kept as fig_g_real_data_share.
 
 ---
 

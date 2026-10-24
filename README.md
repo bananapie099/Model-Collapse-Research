@@ -476,7 +476,9 @@ points per rare cluster over generations, uniform vs query; both shade share / t
 over-representation), `fig_d_quality_vs_rare.png` (final true log-likelihood
 and coverage vs late share), `fig_e_extinction.png` (median half-life, seeds never extinct and time extinct per rare
 cluster), `fig_f_wasserstein.png` (mean ± std, with the fresh and training-set noise floors) and `fig_g_real_data.png`
-(late share of the 1% cluster vs total real points used, with the Experiment 3 and 4 conditions). `anchoring.csv`: bank
+(log deviation of the 1% cluster, 0 = exact and lower = better, vs total real points used, with the Experiment 3 and 4
+conditions and no prevention as a reference line; `fig_g_real_data_share.png` is the same with the late share).
+In `fig_b_shares.png` the 1% panel is cut at 2; lines above it get an arrow and their peak value. `anchoring.csv`: bank
 points per rare cluster and late retrieved / anchored shares.
 
 **Runtime** (20 seeds, G = 100, 8-core laptop, 4 parallel processes with 2 BLAS threads each, under `caffeinate -i`):
