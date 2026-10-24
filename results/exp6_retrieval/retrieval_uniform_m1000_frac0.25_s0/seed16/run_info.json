@@ -1,0 +1,171 @@
+{
+ "noise_floor_train": 1.1313198896694523,
+ "noise_floor_fresh": 0.9814187100002004,
+ "noise_floor_fresh_true_loglik": -3.4919450798950544,
+ "noise_floor_fresh_density": 1.0123,
+ "noise_floor_fresh_coverage": 0.972,
+ "noise_floor_fresh_total_variance": 24.79446177901546,
+ "seed": 16,
+ "n_generations": 100,
+ "n_samples": 1000,
+ "means": [
+  [
+   5.0,
+   0.0
+  ],
+  [
+   -2.499999999999999,
+   4.330127018922194
+  ],
+  [
+   -2.500000000000002,
+   -4.330127018922192
+  ],
+  [
+   2.5000000000000004,
+   4.330127018922193
+  ],
+  [
+   -5.0,
+   6.123233995736766e-16
+  ],
+  [
+   2.5000000000000004,
+   -4.330127018922193
+  ]
+ ],
+ "covs": [
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ]
+ ],
+ "weights": [
+  0.39,
+  0.3,
+  0.2,
+  0.07,
+  0.03,
+  0.01
+ ],
+ "rare_idx": [
+  3,
+  4,
+  5
+ ],
+ "condition": "retrieval_uniform_m1000_frac0.25_s0",
+ "settings": {
+  "strategy": "retrieval",
+  "frac": 0.25,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "scorer": "self",
+  "keep": 0.5,
+  "real_frac": 0.0,
+  "mode": "uniform",
+  "m": 1000,
+  "s": 0.0,
+  "alpha": 0.5,
+  "reuse_pool": "all",
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5,
+  "quality_every": 5
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ],
+  "detector": [
+   4
+  ],
+  "filter": [
+   5
+  ],
+  "reference": [
+   6
+  ],
+  "bank": [
+   10
+  ],
+  "retrieval": [
+   11
+  ]
+ },
+ "bank_m": 1000,
+ "bank_counts": [
+  413,
+  303,
+  184,
+  55,
+  29,
+  9
+ ]
+}

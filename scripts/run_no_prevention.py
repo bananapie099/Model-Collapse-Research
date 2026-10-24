@@ -49,9 +49,9 @@ def run_info(samples):
     return {k: np.asarray(samples[k]).tolist() for k in keys}
 
 
-def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args, **extra):
-    """Write metrics.csv, samples.npz and run_info.json (see run_info) for one seed (extra keyword arrays are added
-    to the npz)."""
+def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, args, info=None, **extra):
+    """Write metrics.csv, samples.npz and run_info.json (see run_info, plus the JSON-able dict info, e.g. settings)
+    for one seed (extra keyword arrays are added to the npz)."""
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "metrics.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(metrics[0]))
@@ -62,13 +62,14 @@ def save_results(out_dir, metrics, saved, noise_floors, config, config_seed, arg
     np.savez(out_dir / "samples.npz", generations=np.array(sorted(saved)), **floors,
              seed=config_seed, n_generations=args.generations, n_samples=args.n_samples,
              **arrays, **config.to_dict(), **extra)
-    write_run_info(out_dir)
+    write_run_info(out_dir, info)
 
 
-def write_run_info(out_dir):
-    """Write out_dir/run_info.json from out_dir/samples.npz."""
+def write_run_info(out_dir, info=None):
+    """Write out_dir/run_info.json from out_dir/samples.npz, plus the entries of info."""
     with np.load(out_dir / "samples.npz") as samples:
-        (out_dir / "run_info.json").write_text(json.dumps(run_info(samples), indent=1) + "\n")
+        content = {**run_info(samples), **(info or {})}
+    (out_dir / "run_info.json").write_text(json.dumps(content, indent=1) + "\n")
 
 
 def main():

@@ -4,3 +4,5 @@ logs/
 .DS_Store
 results/exp4_quality/**/samples.npz
 results/exp4_quality_pilot/
+results/exp6_retrieval/**/samples.npz
+results/exp6_retrieval_pilot/

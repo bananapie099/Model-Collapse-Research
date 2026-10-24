@@ -26,10 +26,22 @@ true cluster, Figure D quality (true log-likelihood; coverage) vs late share of 
 coverage and density over generations, Figure F Wasserstein-2. summary.csv also has the equilibrium share
 (Experiment 3: mean share / true weight over the last 10 generations, mean ± std across seeds) and the final quality
 metrics; retention.csv has the filter retention; noise_floor.csv the quality of fresh real data.
+
+With --experiment exp6 (EXP6_CONDITIONS, retrieval anchoring): fig_a_presence / fig_a_survival, fig_b_shares,
+fig_c_anchoring (share / true weight of the retrieved bank points and the anchored points per rare cluster over
+generations), fig_d_quality_vs_rare (true log-likelihood and coverage vs late share), fig_e_extinction (half-life,
+seeds never extinct and time extinct per rare cluster), fig_f_wasserstein (with both noise floors), fig_g_real_data
+(log deviation of the 1% cluster vs real data used, with the Experiment 3 and 4 conditions; fig_g_real_data_share:
+the same with the late share). summary.csv also has the
+new real data used (real points never seen before generation 0), the reused real points (bank size, or the reuse
+pool for real_reuse_injection) and log_dev_k (median |log(share / true weight)| over generations 51-100, 0 = exact;
+over- and under-representation count alike); fig_b and fig_c shade share / true weight above 1.5 as
+over-representation; anchoring.csv has the bank composition and retrieval shares.
 """
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -87,8 +99,37 @@ EXP4_CONDITIONS = [
     ("real_data_injection0.1", "results/exp4_quality/real_data_injection0.1", "real data injection 10%", "#17becf", "--"),
     ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
-STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS}
+EXP6_RESULTS = ROOT / "results" / "exp6_retrieval"
+EXP6_CONDITIONS = [
+    ("no_prevention", "results/exp6_retrieval/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("retrieval_uniform_m500_frac0.25_s0.5", "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0.5",
+     "uniform, m 500, 25%, s 0.5", "#1f77b4", "-"),
+    ("retrieval_uniform_m500_frac0.1_s0.5", "results/exp6_retrieval/retrieval_uniform_m500_frac0.1_s0.5",
+     "uniform, m 500, 10%, s 0.5", "#9ecae1", "-"),
+    ("retrieval_uniform_m100_frac0.25_s0.5", "results/exp6_retrieval/retrieval_uniform_m100_frac0.25_s0.5",
+     "uniform, m 100, 25%, s 0.5", "#9467bd", "-"),
+    ("retrieval_uniform_m500_frac0.25_s0", "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0",
+     "uniform, m 500, 25%, s 0", "#08306b", "-."),
+    ("retrieval_query_m500_frac1_alpha0.5_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac1_alpha0.5_s0.5",
+     "query, m 500, 100%, alpha 0.5", "#ff7f0e", "-"),
+    ("retrieval_query_m500_frac1_alpha1_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac1_alpha1_s0.5",
+     "query, m 500, 100%, alpha 1", "#d62728", "-"),
+    ("retrieval_query_m500_frac0.25_alpha0.5_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac0.25_alpha0.5_s0.5",
+     "query, m 500, 25%, alpha 0.5", "#8c564b", "-."),
+    ("retrieval_uniform_m1000_frac0.25_s0", "results/exp6_retrieval/retrieval_uniform_m1000_frac0.25_s0",
+     "uniform, m 1000, 25%, s 0", "#6a51a3", "-."),
+    ("real_reuse_injection0.25", "results/exp6_retrieval/real_reuse_injection0.25", "reuse real points 25%",
+     "#2ca02c", "--"),
+    ("real_reuse_injection0.25_bank500", "results/exp6_retrieval/real_reuse_injection0.25_bank500",
+     "reuse bank points 25% (m 500)", "#98df8a", "--"),
+    ("real_data_injection0.25", "results/exp6_retrieval/real_data_injection0.25", "fresh real injection 25%",
+     "#17becf", "--"),
+    ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (upper bound)", "gray", "--"),
+]
+STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS + EXP6_CONDITIONS}
 JITTER = 0.012  # horizontal offset between conditions in the trade-off figure (share / true weight units)
+OVER_REPRESENTED = 1.5  # Experiment 6 figures shade share / true weight above this as over-representation
+LOG_DEV_FLOOR = 1e-3  # share / true weight floor for the log deviation (an absent cluster counts as 1e-3)
 EQUILIBRIUM_GENERATIONS = 10  # Experiment 3: equilibrium share = mean share over the last 10 generations
 QUALITY = (("true_loglik", "true log-likelihood"), ("density", "density"), ("coverage", "coverage"),
            ("total_variance", "total variance"))
@@ -182,8 +223,9 @@ def figure_a(conditions, config, out, threshold, clusters, presence=False, note=
     plt.close(fig)
 
 
-def figure_b(conditions, config, out, threshold):
-    """Median share / true weight per rare cluster, one line per condition."""
+def figure_b(conditions, config, out, threshold, over=False, cap=None):
+    """Median share / true weight per rare cluster, one line per condition (over=True: shade over-representation).
+    cap: {cluster: y maximum}; lines that go above it are marked at the top edge with their peak value."""
     fig, axes = plt.subplots(1, len(config.rare_idx), figsize=(5.2 * len(config.rare_idx), 4.4))
     for ax, k in zip(axes, config.rare_idx):
         for name, runs in conditions.items():
@@ -192,10 +234,14 @@ def figure_b(conditions, config, out, threshold):
                     color=color, ls=ls, lw=1.6, label=label)
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.axhline(threshold, color="gray", lw=0.8, ls=":")
-        ax.set_title(cluster_title(config, k))
+        ax.set_title(cluster_title(config, k) + (f" (axis cut at {cap[k]:g})" if cap and k in cap else ""))
         ax.set_xlabel("generation")
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
+        if cap and k in cap:
+            mark_off_scale(ax, conditions, k, config.weights[k], cap[k])
+        if over:
+            mark_over(ax)
     axes[0].set_ylabel("median share / true weight")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.suptitle(f"Rare-cluster share relative to the true weight, median across seeds ({setting(conditions)}); "
@@ -206,8 +252,27 @@ def figure_b(conditions, config, out, threshold):
     plt.close(fig)
 
 
-def figure_c(conditions, out):
-    """Wasserstein-2 to the real test set, mean ± std across seeds, at the generations where it was computed."""
+def mark_off_scale(ax, conditions, k, w, top):
+    """Cut the y axis at top; each line that goes above it gets an arrow at its first crossing and its peak value."""
+    ax.set_ylim(0, top)
+    n = 0
+    for name, runs in conditions.items():
+        med = np.median(stack(runs, f"share_{k}"), axis=0) / w
+        if med.max() <= top:
+            continue
+        label, color, _ = style(name)
+        gens = runs[0]["metrics"]["generation"]
+        g = gens[np.argmax(med > top)]
+        ax.annotate("", xy=(g, top), xytext=(g, top * 0.88), arrowprops=dict(arrowstyle="->", color=color, lw=1.5),
+                    annotation_clip=False)
+        ax.text(0.02, 0.02 + 0.08 * n, f"\u2191 {label}: peak {med.max():.1f}", transform=ax.transAxes, color=color,
+                fontsize=7.5, va="bottom", bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1))
+        n += 1
+
+
+def figure_c(conditions, out, train_floor=False):
+    """Wasserstein-2 to the real test set, mean ± std across seeds, at the generations where it was computed, with the
+    fresh noise floor (and, with train_floor=True, the floor of the 1,000 real training points)."""
     fig, ax = plt.subplots(figsize=(9, 5))
     floors = []
     for name, runs in conditions.items():
@@ -221,6 +286,9 @@ def figure_c(conditions, out):
         floors += [float(r["samples"]["noise_floor_fresh"]) for r in runs]
     floor = float(np.mean(floors))
     ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"noise floor: 2000 fresh real vs test ({floor:.3f})")
+    if train_floor:
+        tf = float(np.mean([r["samples"]["noise_floor_train"] for runs in conditions.values() for r in runs]))
+        ax.axhline(tf, color="black", lw=1, ls=(0, (4, 2)), label=f"noise floor: 1000 training points vs test ({tf:.3f})")
     ax.set_xlabel("generation")
     ax.set_ylabel("Wasserstein-2 distance (mean ± std)")
     ax.set_ylim(bottom=0)
@@ -314,10 +382,44 @@ def figure_e(conditions, config, out, threshold):
     plt.close(fig)
 
 
-def summary_table(conditions, config, hl, ex, out, quality=False):
+def log_deviation(runs, k, w, G):
+    """Per seed: median over generations G//2+1..G of |log(share / true weight)|, with share / true weight floored at
+    LOG_DEV_FLOOR. 0 = exactly as common as in reality; under- and over-representation count alike (log 2 = 0.69 for
+    half or double the true weight)."""
+    ratio = np.maximum(stack(runs, f"share_{k}")[:, G // 2 + 1:] / w, LOG_DEV_FLOOR)
+    return np.median(np.abs(np.log(ratio)), axis=1)
+
+
+def mark_over(ax, level=OVER_REPRESENTED):
+    """Shade share / true weight above level as over-representation (keeps the current y limits)."""
+    lo, hi = ax.get_ylim()
+    if hi > level:
+        ax.axhspan(level, hi, color="#d62728", alpha=0.07, lw=0)
+        ax.axhline(level, color="#d62728", lw=0.8, ls="--")
+        ax.text(0.99, level, f" over-represented (> {level:g}x)", transform=ax.get_yaxis_transform(), ha="right",
+                va="bottom", fontsize=7.5, color="#d62728")
+    ax.set_ylim(lo, hi)
+
+
+def reused_and_new_real(name, runs):
+    """(new real points used, reused real points) per run. New = real points in training sets that were not in the
+    generation-0 training set; reused = the retrieval bank (reused_real_bank) or, for real_reuse_injection, the whole
+    original training set it draws from. real_samples_used counts reused points as real, so it is not used for them."""
+    m = runs[0]["metrics"]
+    gen0 = float(m["real_samples_used"][0])
+    if "reused_real_bank" in m:
+        return 0.0, float(np.nanmax(m["reused_real_bank"]))
+    if name.startswith("real_reuse_injection"):
+        pool = name.rsplit("_bank", 1)[1] if "_bank" in name else None
+        return 0.0, float(pool) if pool else gen0
+    return float(np.mean([r["metrics"]["real_samples_used"][-1] for r in runs])) - gen0, 0.0
+
+
+def summary_table(conditions, config, hl, ex, out, quality=False, bank=False):
     """One row per condition: half-life and extinction per rare cluster, final W2, real data used. With quality=True
     also the equilibrium share per rare cluster and the final quality metrics ("not measured" if a condition has
-    none)."""
+    none). With bank=True also new_real_used and reused_real (see reused_and_new_real) and log_dev_k (median over
+    seeds of log_deviation)."""
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -334,6 +436,8 @@ def summary_table(conditions, config, hl, ex, out, quality=False):
             # Robust to one-generation dips: per seed, mean share / true weight over the second half of the run.
             late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
             row[f"late_share_{k}"] = f"{np.median(late):.2f}"
+            if bank:
+                row[f"log_dev_{k}"] = f"{np.median(log_deviation(runs, k, w, G)):.2f}"
             if quality:
                 eq = stack(runs, f"share_{k}")[:, -EQUILIBRIUM_GENERATIONS:].mean(axis=1) / w
                 row[f"equilibrium_share_{k}"] = f"{np.mean(eq):.2f} ± {np.std(eq):.2f}"
@@ -349,6 +453,10 @@ def summary_table(conditions, config, hl, ex, out, quality=False):
         train, det = real_used(runs)
         row["real_train_used"] = f"{train:.0f}"
         row["real_detector_used"] = f"{det:.0f}"
+        if bank:
+            new, reused = reused_and_new_real(name, runs)
+            row["new_real_used"] = f"{new:.0f}"
+            row["reused_real"] = f"{reused:.0f}"
         if "train_real_share" in runs[0]["metrics"]:
             row["train_real_share"] = f"{np.nanmean(stack(runs, 'train_real_share')[:, 1:]):.3f}"
         else:
@@ -554,10 +662,243 @@ def main_exp4(conditions, config, args, hl, ex, rarest_two):
           f"{args.results / 'noise_floor.csv'}")
 
 
+def rare_by_weight(config):
+    """Rare clusters from the rarest up (1%, 3%, 7%)."""
+    return sorted(config.rare_idx, key=lambda k: config.weights[k])
+
+
+def figure_anchoring(conditions, config, out):
+    """Median share / true weight of the retrieved bank points (top row) and the anchored training points (bottom
+    row) per rare cluster over generations, one line per retrieval condition. Uniform retrieval keeps the bank's
+    proportions; query retrieval only retrieves near the model's own samples."""
+    anchored = {name: runs for name, runs in conditions.items() if "retrieved_comp_0" in runs[0]["metrics"]}
+    if not anchored:
+        print("skip anchoring figure: no retrieval conditions")
+        return
+    rare = rare_by_weight(config)
+    fig, axes = plt.subplots(2, len(rare), figsize=(5.2 * len(rare), 7.6), sharex=True)
+    for row, (prefix, what) in enumerate((("retrieved_comp", "retrieved bank points"),
+                                          ("anchored_comp", "anchored training points"))):
+        for ax, k in zip(axes[row], rare):
+            for name, runs in anchored.items():
+                label, color, ls = style(name)
+                v = stack(runs, f"{prefix}_{k}")[:, 1:] / config.weights[k]
+                ax.plot(runs[0]["metrics"]["generation"][1:], np.median(v, axis=0), color=color, ls=ls, lw=1.6,
+                        label=label)
+            ax.axhline(1.0, color="gray", lw=0.8)
+            ax.set_title(f"{cluster_title(config, k)}: {what}", fontsize=10)
+            ax.set_ylim(bottom=0)
+            ax.grid(alpha=0.3)
+            mark_over(ax)
+        axes[row][0].set_ylabel(f"{what}:\nshare / true weight (median across seeds)")
+    for ax in axes[-1]:
+        ax.set_xlabel("generation")
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.suptitle(f"What retrieval brings into the training set ({setting(anchored)})\nUniform: bank points drawn "
+                 "uniformly; query: bank point nearest to a model sample. 1.0 = as common as in reality; above 1 = "
+                 "over-represented (shaded above 1.5).", fontsize=11)
+    fig.tight_layout(rect=(0, 0.08, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False, fontsize=9)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def figure_extinction(conditions, config, out, hl, ex):
+    """Per condition and rare cluster: median half-life (censored seeds count as G), number of seeds in which the
+    cluster never goes extinct, and the share of generations below the extinction threshold."""
+    rare = rare_by_weight(config)
+    names = list(conditions)
+    y = np.arange(len(names))
+    height = 0.8 / len(rare)
+    colors = dict(zip(rare, ("#d62728", "#ff7f0e", "#1f77b4")))
+    fig, axes = plt.subplots(1, 3, figsize=(15, 0.42 * len(names) + 2.2), sharey=True)
+    G = int(next(iter(conditions.values()))[0]["metrics"]["generation"][-1])
+    for i, k in enumerate(rare):
+        w = config.weights[k]
+        hlv, never, frac = [], [], []
+        for name in names:
+            runs = conditions[name]
+            h = [half_life(r["metrics"][f"share_{k}"] / w, hl) for r in runs]
+            hlv.append(np.median([G + 1 if v is None else v for v in h]))
+            never.append(sum(extinction(r["metrics"][f"share_{k}"], ex) is None for r in runs))
+            frac.append(np.mean(stack(runs, f"share_{k}")[:, 1:] < ex))
+        pos = y - 0.4 + height * (i + 0.5)
+        kw = dict(height=height, color=colors[k], label=cluster_title(config, k))
+        axes[0].barh(pos, hlv, **kw)
+        axes[1].barh(pos, never, **kw)
+        axes[2].barh(pos, frac, **kw)
+    axes[0].axvline(G, color="gray", lw=0.8, ls=":")
+    axes[0].set_xlabel(f"median half-life (generations; > {G} = never halved)")
+    axes[1].set_xlabel(f"seeds in which the cluster never goes extinct (of {len(next(iter(conditions.values())))})")
+    axes[2].set_xlabel(f"time extinct (share of generations with share < {ex:g})")
+    axes[2].set_xlim(0, 1)
+    axes[0].set_yticks(y)
+    axes[0].set_yticklabels([style(n)[0] for n in names])
+    axes[0].invert_yaxis()
+    for ax in axes:
+        ax.grid(axis="x", alpha=0.3)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.suptitle(f"Half-life and extinction of the rare clusters ({setting(conditions)}); half-life: share / true "
+                 f"weight <= {hl:g}", fontsize=11)
+    fig.tight_layout(rect=(0, 0.06, 1, 1))
+    fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def load_reference_points(config):
+    """(label, runs, marker) for the Experiment 3 x values and the Experiment 4 conditions that have results."""
+    out = []
+    exp3 = ROOT / "results" / "real_data_injection"
+    for d in sorted(exp3.glob("x*"), key=lambda p: float(p.name[1:])):
+        if any(d.glob("seed*")):
+            out.append((f"Exp 3: {float(d.name[1:]):g}% fresh real", load_runs(d), "s"))
+    for name, folder, *_ in EXP4_CONDITIONS:
+        if name.startswith("quality") and any((ROOT / folder).glob("seed*")):
+            out.append((f"Exp 4: {style(name)[0]}", load_runs(ROOT / folder), "^"))
+    return out
+
+
+Y_CAP = 3.0  # fig_g: late shares above this are drawn at the cap with their value written next to them
+
+
+def figure_real_data(conditions, config, out, metric="log_dev"):
+    """1% cluster vs total real points used (generation-0 training set + new real points; reused points are not new),
+    one point per condition, with the Experiment 3 and 4 conditions; points at the same x are spread sideways.
+    metric "log_dev": log deviation (median over seeds of log_deviation; 0 = exact, lower = better; loss and
+    over-representation both count as bad), with no prevention as a reference line. metric "share": late share / true
+    weight; values above Y_CAP are drawn at the cap and labelled."""
+    k = rare_by_weight(config)[0]
+    w = config.weights[k]
+    fig, ax = plt.subplots(figsize=(10.5, 5.8))
+
+    def point(runs, name):
+        G = int(runs[0]["metrics"]["generation"][-1])
+        if metric == "log_dev":
+            late = float(np.median(log_deviation(runs, k, w, G)))
+        else:
+            late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / w
+        new, _ = reused_and_new_real(name, runs)
+        return float(runs[0]["metrics"]["real_samples_used"][0]) + new, late
+
+    def draw(x, late, **kw):
+        capped = metric == "share" and late > Y_CAP
+        ax.scatter(x, min(late, Y_CAP) if capped else late, **kw)
+        if capped:
+            ax.annotate(f"{late:.1f} (off scale)", (x, Y_CAP), textcoords="offset points", xytext=(7, -3), fontsize=8)
+
+    same = {}
+    for name, runs in conditions.items():
+        x, late = point(runs, name)
+        same.setdefault(x, []).append((name, late))
+    for x, items in same.items():
+        for i, (name, late) in enumerate(items):
+            label, color, _ = style(name)
+            xj = x * 1.06 ** (i - (len(items) - 1) / 2)  # spread points that share an x
+            draw(xj, late, color=color, marker="o", s=70, edgecolor="black", lw=0.5, label=label, zorder=3)
+    at_start = []
+    for label, runs, marker in load_reference_points(config):
+        x, late = point(runs, label)
+        if x == float(runs[0]["metrics"]["real_samples_used"][0]):  # no new real data: summarised in one label
+            at_start.append((label, late))
+            ax.scatter(x * 0.82, late, color="white", marker=marker, s=50, edgecolor="#555555", lw=1, zorder=2)
+            continue
+        ax.scatter(x, late, color="white", marker=marker, s=55, edgecolor="#555555", lw=1, zorder=2)
+        ax.annotate(label, (x, late), textcoords="offset points", xytext=(6, -3), fontsize=7, color="#555555")
+    if at_start:
+        x0 = float(next(iter(conditions.values()))[0]["metrics"]["real_samples_used"][0])
+        lo, hi = min(v for _, v in at_start), max(v for _, v in at_start)
+        what = "log deviation" if metric == "log_dev" else "late share"
+        values = f"{lo:.2f}" if f"{lo:.2f}" == f"{hi:.2f}" else f"{lo:.2f}-{hi:.2f}"
+        ax.annotate(f"left of 1,000: {len(at_start)} Exp 3/4 conditions without new real data\n"
+                    f"(Exp 3 x = 0 and the Exp 4 filters), {what} {values}", (x0 * 0.82, hi),
+                    textcoords="offset points", xytext=(-10, -30 if metric == "log_dev" else 22),
+                    fontsize=7, color="#555555", ha="left")
+    ax.scatter([], [], color="white", marker="s", edgecolor="#555555", label="Experiment 3 (fresh real injection x)")
+    ax.scatter([], [], color="white", marker="^", edgecolor="#555555", label="Experiment 4 (quality filtering)")
+    ax.set_xscale("log")
+    if metric == "log_dev":
+        ax.axhline(0.0, color="gray", lw=0.8)
+        if "no_prevention" in conditions:
+            ref = point(conditions["no_prevention"], "no_prevention")[1]
+            ax.axhline(ref, color="black", lw=1, ls=":", label=f"no prevention ({ref:.2f}; 6.91 = cluster absent)")
+    else:
+        ax.axhline(1.0, color="gray", lw=0.8)
+    ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points\n"
+                  "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000,"
+                  " spread sideways)")
+    if metric == "log_dev":
+        ax.set_ylabel(f"log deviation of the {cluster_title(config, k)}: median |log(share / true weight)|,\n"
+                      "generations 51-100, median across seeds (0 = exact, lower = better)")
+        ax.set_ylim(-0.15, 7.4)
+    else:
+        ax.set_ylabel(f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)")
+        ax.set_ylim(-0.05, Y_CAP + 0.15)
+    ax.grid(alpha=0.3)
+    ax.set_title(f"Rare-data preservation vs real data used, Experiments 3, 4 and 6 ({setting(conditions)})", fontsize=10)
+    ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def anchoring_table(conditions, folders, config, out):
+    """Bank composition and retrieval shares per retrieval condition, saved and printed."""
+    rare = rare_by_weight(config)
+    rows = []
+    for name, runs in conditions.items():
+        if "retrieved_comp_0" not in runs[0]["metrics"]:
+            continue
+        infos = [json.loads((folders[name] / f"seed{r['seed']}" / "run_info.json").read_text()) for r in runs]
+        counts = np.array([i["bank_counts"] for i in infos])
+        G = int(runs[0]["metrics"]["generation"][-1])
+        row = {"condition": name, "bank_m": infos[0]["bank_m"]}
+        for k in rare:
+            c = counts[:, k]
+            row[f"bank_count_{k}"] = f"{np.median(c):g} [{c.min()}-{c.max()}]"
+        for prefix in ("retrieved_comp", "anchored_comp"):
+            for k in rare:
+                v = stack(runs, f"{prefix}_{k}")[:, G // 2 + 1:].mean(axis=1) / config.weights[k]
+                row[f"late_{prefix}_{k}"] = f"{np.median(v):.2f}"
+        row["n_distinct_bank"] = f"{np.mean(stack(runs, 'n_distinct_bank')[:, 1:]):.0f}"
+        rows.append(row)
+    if not rows:
+        return
+    with open(out, "w", newline="") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    print("Anchoring: bank points per rare cluster (median [min-max] over seeds); late (generations "
+          f"{G // 2 + 1}-{G}) share / true weight of retrieved bank points and anchored points (median over seeds)")
+    widths = {k: max(len(k), *(len(str(r[k])) for r in rows)) for k in rows[0]}
+    print("  ".join(k.ljust(widths[k]) for k in widths))
+    for r in rows:
+        print("  ".join(str(r[k]).ljust(widths[k]) for k in widths))
+
+
+def main_exp6(conditions, folders, config, args, hl, ex, rarest_two):
+    """Experiment 6 figures and tables."""
+    figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
+    figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True)
+    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl, over=True, cap={rare_by_weight(config)[0]: 2.0})
+    figure_anchoring(conditions, config, args.figures / "fig_c_anchoring.png")
+    figure_tradeoff(conditions, config, args.figures / "fig_d_quality_vs_rare.png")
+    figure_extinction(conditions, config, args.figures / "fig_e_extinction.png", hl, ex)
+    figure_c(conditions, args.figures / "fig_f_wasserstein.png", train_floor=True)
+    figure_real_data(conditions, config, args.figures / "fig_g_real_data.png", metric="log_dev")
+    figure_real_data(conditions, config, args.figures / "fig_g_real_data_share.png", metric="share")
+    print(f"Saved figures to {args.figures}")
+    summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True)
+    anchoring_table(conditions, folders, config, args.results / "anchoring.csv")
+    noise_floor_table(conditions, args.results / "noise_floor.csv")
+    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'anchoring.csv'} and "
+          f"{args.results / 'noise_floor.csv'}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--experiment", choices=("exp2", "exp4"), default="exp2",
-                        help="default conditions and folders: exp2 (provenance) or exp4 (quality filtering)")
+    parser.add_argument("--experiment", choices=("exp2", "exp4", "exp6"), default="exp2",
+                        help="default conditions and folders: exp2 (provenance), exp4 (quality filtering) or exp6 "
+                             "(retrieval anchoring)")
     parser.add_argument("--conditions", nargs="+", default=None, metavar="NAME=FOLDER",
                         help="conditions to compare (default: the experiment's conditions that have results)")
     parser.add_argument("--results", type=Path, default=None, help="where summary.csv and retention.csv go")
@@ -565,20 +906,26 @@ def main():
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD)
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD)
     args = parser.parse_args()
-    exp4 = args.experiment == "exp4"
-    args.results = args.results or (EXP4_RESULTS if exp4 else RESULTS)
-    args.figures = args.figures or ROOT / "figures" / ("exp4_quality" if exp4 else "exp2_provenance")
+    results, folder, default = {"exp2": (RESULTS, "exp2_provenance", CONDITIONS),
+                                "exp4": (EXP4_RESULTS, "exp4_quality", EXP4_CONDITIONS),
+                                "exp6": (EXP6_RESULTS, "exp6_retrieval", EXP6_CONDITIONS)}[args.experiment]
+    args.results = args.results or results
+    args.figures = args.figures or ROOT / "figures" / folder
 
     pairs = ([(c.split("=", 1)[0], Path(c.split("=", 1)[1])) for c in args.conditions] if args.conditions
-             else [(name, Path(folder)) for name, folder, *_ in (EXP4_CONDITIONS if exp4 else CONDITIONS)])
+             else [(name, Path(folder)) for name, folder, *_ in default])
     conditions = load_conditions(pairs)
     config = GMMConfig.from_dict(next(iter(conditions.values()))[0]["samples"])
     hl, ex = args.half_life_threshold, args.extinction_threshold
     rarest_two = sorted(config.rare_idx, key=lambda k: config.weights[k])[:2]
     args.figures.mkdir(parents=True, exist_ok=True)
     args.results.mkdir(parents=True, exist_ok=True)
-    if exp4:
+    if args.experiment == "exp4":
         main_exp4(conditions, config, args, hl, ex, rarest_two)
+        return
+    if args.experiment == "exp6":
+        folders = {name: (f if f.is_absolute() else ROOT / f) for name, f in pairs}
+        main_exp6(conditions, folders, config, args, hl, ex, rarest_two)
         return
 
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
