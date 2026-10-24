@@ -31,7 +31,8 @@ With --experiment exp6 (EXP6_CONDITIONS, retrieval anchoring): fig_a_presence / 
 fig_c_anchoring (share / true weight of the retrieved bank points and the anchored points per rare cluster over
 generations), fig_d_quality_vs_rare (true log-likelihood and coverage vs late share), fig_e_extinction (half-life,
 seeds never extinct and time extinct per rare cluster), fig_f_wasserstein (with both noise floors), fig_g_real_data
-(late share of the 1% cluster vs real data used, with the Experiment 3 and 4 conditions). summary.csv also has the
+(log deviation of the 1% cluster vs real data used, with the Experiment 3 and 4 conditions; fig_g_real_data_share:
+the same with the late share). summary.csv also has the
 new real data used (real points never seen before generation 0), the reused real points (bank size, or the reuse
 pool for real_reuse_injection) and log_dev_k (median |log(share / true weight)| over generations 51-100, 0 = exact;
 over- and under-representation count alike); fig_b and fig_c shade share / true weight above 1.5 as
@@ -222,8 +223,9 @@ def figure_a(conditions, config, out, threshold, clusters, presence=False, note=
     plt.close(fig)
 
 
-def figure_b(conditions, config, out, threshold, over=False):
-    """Median share / true weight per rare cluster, one line per condition (over=True: shade over-representation)."""
+def figure_b(conditions, config, out, threshold, over=False, cap=None):
+    """Median share / true weight per rare cluster, one line per condition (over=True: shade over-representation).
+    cap: {cluster: y maximum}; lines that go above it are marked at the top edge with their peak value."""
     fig, axes = plt.subplots(1, len(config.rare_idx), figsize=(5.2 * len(config.rare_idx), 4.4))
     for ax, k in zip(axes, config.rare_idx):
         for name, runs in conditions.items():
@@ -232,10 +234,12 @@ def figure_b(conditions, config, out, threshold, over=False):
                     color=color, ls=ls, lw=1.6, label=label)
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.axhline(threshold, color="gray", lw=0.8, ls=":")
-        ax.set_title(cluster_title(config, k))
+        ax.set_title(cluster_title(config, k) + (f" (axis cut at {cap[k]:g})" if cap and k in cap else ""))
         ax.set_xlabel("generation")
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.3)
+        if cap and k in cap:
+            mark_off_scale(ax, conditions, k, config.weights[k], cap[k])
         if over:
             mark_over(ax)
     axes[0].set_ylabel("median share / true weight")
@@ -246,6 +250,24 @@ def figure_b(conditions, config, out, threshold, over=False):
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False)
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
+
+
+def mark_off_scale(ax, conditions, k, w, top):
+    """Cut the y axis at top; each line that goes above it gets an arrow at its first crossing and its peak value."""
+    ax.set_ylim(0, top)
+    n = 0
+    for name, runs in conditions.items():
+        med = np.median(stack(runs, f"share_{k}"), axis=0) / w
+        if med.max() <= top:
+            continue
+        label, color, _ = style(name)
+        gens = runs[0]["metrics"]["generation"]
+        g = gens[np.argmax(med > top)]
+        ax.annotate("", xy=(g, top), xytext=(g, top * 0.88), arrowprops=dict(arrowstyle="->", color=color, lw=1.5),
+                    annotation_clip=False)
+        ax.text(0.02, 0.02 + 0.08 * n, f"\u2191 {label}: peak {med.max():.1f}", transform=ax.transAxes, color=color,
+                fontsize=7.5, va="bottom", bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1))
+        n += 1
 
 
 def figure_c(conditions, out, train_floor=False):
@@ -740,23 +762,28 @@ def load_reference_points(config):
 Y_CAP = 3.0  # fig_g: late shares above this are drawn at the cap with their value written next to them
 
 
-def figure_real_data(conditions, config, out):
-    """Late share / true weight of the 1% cluster vs total real points used (generation-0 training set + new real
-    points; reused points are not new), one point per condition, with the Experiment 3 and 4 conditions. Points at the
-    same x are spread sideways; values above Y_CAP are drawn at the cap and labelled."""
+def figure_real_data(conditions, config, out, metric="log_dev"):
+    """1% cluster vs total real points used (generation-0 training set + new real points; reused points are not new),
+    one point per condition, with the Experiment 3 and 4 conditions; points at the same x are spread sideways.
+    metric "log_dev": log deviation (median over seeds of log_deviation; 0 = exact, lower = better; loss and
+    over-representation both count as bad), with no prevention as a reference line. metric "share": late share / true
+    weight; values above Y_CAP are drawn at the cap and labelled."""
     k = rare_by_weight(config)[0]
     w = config.weights[k]
     fig, ax = plt.subplots(figsize=(10.5, 5.8))
 
     def point(runs, name):
         G = int(runs[0]["metrics"]["generation"][-1])
-        late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / w
+        if metric == "log_dev":
+            late = float(np.median(log_deviation(runs, k, w, G)))
+        else:
+            late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / w
         new, _ = reused_and_new_real(name, runs)
         return float(runs[0]["metrics"]["real_samples_used"][0]) + new, late
 
     def draw(x, late, **kw):
-        capped = late > Y_CAP
-        ax.scatter(x, min(late, Y_CAP), **kw)
+        capped = metric == "share" and late > Y_CAP
+        ax.scatter(x, min(late, Y_CAP) if capped else late, **kw)
         if capped:
             ax.annotate(f"{late:.1f} (off scale)", (x, Y_CAP), textcoords="offset points", xytext=(7, -3), fontsize=8)
 
@@ -780,19 +807,33 @@ def figure_real_data(conditions, config, out):
         ax.annotate(label, (x, late), textcoords="offset points", xytext=(6, -3), fontsize=7, color="#555555")
     if at_start:
         x0 = float(next(iter(conditions.values()))[0]["metrics"]["real_samples_used"][0])
+        lo, hi = min(v for _, v in at_start), max(v for _, v in at_start)
+        what = "log deviation" if metric == "log_dev" else "late share"
+        values = f"{lo:.2f}" if f"{lo:.2f}" == f"{hi:.2f}" else f"{lo:.2f}-{hi:.2f}"
         ax.annotate(f"left of 1,000: {len(at_start)} Exp 3/4 conditions without new real data\n"
-                    f"(Exp 3 x = 0 and the Exp 4 filters), late share {min(v for _, v in at_start):.2f}-"
-                    f"{max(v for _, v in at_start):.2f}", (x0 * 0.82, 0), textcoords="offset points", xytext=(-10, 22),
+                    f"(Exp 3 x = 0 and the Exp 4 filters), {what} {values}", (x0 * 0.82, hi),
+                    textcoords="offset points", xytext=(-10, -30 if metric == "log_dev" else 22),
                     fontsize=7, color="#555555", ha="left")
     ax.scatter([], [], color="white", marker="s", edgecolor="#555555", label="Experiment 3 (fresh real injection x)")
     ax.scatter([], [], color="white", marker="^", edgecolor="#555555", label="Experiment 4 (quality filtering)")
     ax.set_xscale("log")
-    ax.axhline(1.0, color="gray", lw=0.8)
+    if metric == "log_dev":
+        ax.axhline(0.0, color="gray", lw=0.8)
+        if "no_prevention" in conditions:
+            ref = point(conditions["no_prevention"], "no_prevention")[1]
+            ax.axhline(ref, color="black", lw=1, ls=":", label=f"no prevention ({ref:.2f}; 6.91 = cluster absent)")
+    else:
+        ax.axhline(1.0, color="gray", lw=0.8)
     ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points\n"
                   "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000,"
                   " spread sideways)")
-    ax.set_ylabel(f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)")
-    ax.set_ylim(-0.05, Y_CAP + 0.15)
+    if metric == "log_dev":
+        ax.set_ylabel(f"log deviation of the {cluster_title(config, k)}: median |log(share / true weight)|,\n"
+                      "generations 51-100, median across seeds (0 = exact, lower = better)")
+        ax.set_ylim(-0.15, 7.4)
+    else:
+        ax.set_ylabel(f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)")
+        ax.set_ylim(-0.05, Y_CAP + 0.15)
     ax.grid(alpha=0.3)
     ax.set_title(f"Rare-data preservation vs real data used, Experiments 3, 4 and 6 ({setting(conditions)})", fontsize=10)
     ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
@@ -838,12 +879,13 @@ def main_exp6(conditions, folders, config, args, hl, ex, rarest_two):
     """Experiment 6 figures and tables."""
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
     figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True)
-    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl, over=True)
+    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl, over=True, cap={rare_by_weight(config)[0]: 2.0})
     figure_anchoring(conditions, config, args.figures / "fig_c_anchoring.png")
     figure_tradeoff(conditions, config, args.figures / "fig_d_quality_vs_rare.png")
     figure_extinction(conditions, config, args.figures / "fig_e_extinction.png", hl, ex)
     figure_c(conditions, args.figures / "fig_f_wasserstein.png", train_floor=True)
-    figure_real_data(conditions, config, args.figures / "fig_g_real_data.png")
+    figure_real_data(conditions, config, args.figures / "fig_g_real_data.png", metric="log_dev")
+    figure_real_data(conditions, config, args.figures / "fig_g_real_data_share.png", metric="share")
     print(f"Saved figures to {args.figures}")
     summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True)
     anchoring_table(conditions, folders, config, args.results / "anchoring.csv")
