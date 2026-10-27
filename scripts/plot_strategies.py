@@ -1,9 +1,11 @@
-"""Compare prevention strategies (Experiment 2: data provenance filtering; Experiment 4: quality filtering).
+"""Compare prevention strategies (Experiment 2: data provenance filtering; Experiment 4: quality filtering;
+Experiment 5: multi-agent verification; Experiment 6: retrieval anchoring).
 
 Usage (from the repository root):
     python scripts/plot_strategies.py
     python scripts/plot_strategies.py --conditions no_prevention=results/no_prevention fresh_real=results/exp2_provenance/fresh_real
     python scripts/plot_strategies.py --experiment exp4      # results/exp4_quality -> figures/exp4_quality
+    python scripts/plot_strategies.py --experiment exp5      # results/exp5_verification -> figures/exp5_verification
 
 Each condition is a results folder with seed{N}/metrics.csv (from run_strategies.py or run_no_prevention.py).
 By default: no prevention (Experiment 1, results/no_prevention) and every folder of results/exp2_provenance that
@@ -26,6 +28,14 @@ true cluster, Figure D quality (true log-likelihood; coverage) vs late share of 
 coverage and density over generations, Figure F Wasserstein-2. summary.csv also has the equilibrium share
 (Experiment 3: mean share / true weight over the last 10 generations, mean ± std across seeds) and the final quality
 metrics; retention.csv has the filter retention; noise_floor.csv the quality of fresh real data.
+
+With --experiment exp5 (EXP5_CONDITIONS, multi-agent verification): fig_a_survival / fig_a_presence (1% and 3%
+clusters), fig_b_shares, fig_c_acceptance (share of candidates the verifiers accept per true cluster, off-distribution
+and overall; mean over generations and generation 1; median across seeds with 25-75% whiskers), fig_d_quality_vs_rare
+(with the Experiment 4 quality filters for comparison), fig_e_wasserstein (with both noise floors) and
+fig_f_verifier_coverage (fixed verifiers: late share and extinction of the 1% cluster per seed vs its points in the
+training set and the number of verifiers covering it). summary.csv as for exp6, with the equilibrium share as median
+[25%, 75%]; acceptance.csv has the acceptance per true cluster; noise_floor.csv the quality of fresh real data.
 
 With --experiment exp6 (EXP6_CONDITIONS, retrieval anchoring): fig_a_presence / fig_a_survival, fig_b_shares,
 fig_c_anchoring (share / true weight of the retrieved bank points and the anchored points per rare cluster over
@@ -126,7 +136,47 @@ EXP6_CONDITIONS = [
      "#17becf", "--"),
     ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
-STYLE = {name: (label, color, ls) for name, _, label, color, ls in CONDITIONS + EXP4_CONDITIONS + EXP6_CONDITIONS}
+EXP5_RESULTS = ROOT / "results" / "exp5_verification"
+EXP5_CONDITIONS = [
+    ("no_prevention", "results/exp5_verification/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("verification_fixed_k3_all_q0.05", "results/exp5_verification/verification_fixed_k3_all_q0.05",
+     "fixed, K 3, all, q 0.05", "#08306b", "-"),
+    ("verification_fixed_k3_majority_q0.05", "results/exp5_verification/verification_fixed_k3_majority_q0.05",
+     "fixed, K 3, majority, q 0.05", "#2171b5", "-"),
+    ("verification_fixed_k3_any_q0.05", "results/exp5_verification/verification_fixed_k3_any_q0.05",
+     "fixed, K 3, any, q 0.05", "#6baed6", "-"),
+    ("verification_fixed_k5_majority_q0.05", "results/exp5_verification/verification_fixed_k5_majority_q0.05",
+     "fixed, K 5, majority, q 0.05", "#6a51a3", "-"),
+    ("verification_peer_k3_all_q0.05", "results/exp5_verification/verification_peer_k3_all_q0.05",
+     "peer, K 3, all, q 0.05", "#e6550d", "-."),
+    ("verification_peer_k3_majority_q0.05", "results/exp5_verification/verification_peer_k3_majority_q0.05",
+     "peer, K 3, majority, q 0.05", "#fdae6b", "-."),
+    ("verification_fixed_k3_majority_q0.2", "results/exp5_verification/verification_fixed_k3_majority_q0.2",
+     "fixed, K 3, majority, q 0.20", "#8c564b", "-"),
+    ("verification_fixed_k3_majority_q0.05_real0.1",
+     "results/exp5_verification/verification_fixed_k3_majority_q0.05_real0.1",
+     "fixed, K 3, majority, q 0.05 + 10% fresh real", "#2ca02c", "--"),
+    ("quality_self_keep0.5", "results/exp5_verification/quality_self_keep0.5", "quality, self, keep 0.5", "#de2d26",
+     "-"),
+    ("real_data_injection0.1", "results/exp5_verification/real_data_injection0.1", "real data injection 10%",
+     "#17becf", "--"),
+    ("fresh_real", "results/exp5_verification/fresh_real", "fresh real (upper bound)", "gray", "--"),
+]
+# Experiment 4 quality filters, shown in the Experiment 5 trade-off figure (fig D) for comparison only.
+EXP5_EXP4_COMPARISON = [
+    ("exp4_quality_self_keep0.9", "results/exp4_quality/quality_self_keep0.9", "Exp 4: quality, self, keep 0.9",
+     "#fcae91", "-"),
+    ("exp4_quality_self_keep0.75", "results/exp4_quality/quality_self_keep0.75", "Exp 4: quality, self, keep 0.75",
+     "#fb6a4a", "-"),
+    ("exp4_quality_self_keep0.25", "results/exp4_quality/quality_self_keep0.25", "Exp 4: quality, self, keep 0.25",
+     "#a50f15", "-"),
+    ("exp4_quality_reference_keep0.75", "results/exp4_quality/quality_reference_keep0.75",
+     "Exp 4: quality, reference, keep 0.75", "#c994c7", "-."),
+    ("exp4_quality_reference_keep0.5", "results/exp4_quality/quality_reference_keep0.5",
+     "Exp 4: quality, reference, keep 0.5", "#ce1256", "-."),
+]
+STYLE = {name: (label, color, ls) for name, _, label, color, ls in
+         EXP5_CONDITIONS + EXP5_EXP4_COMPARISON + CONDITIONS + EXP4_CONDITIONS + EXP6_CONDITIONS}
 JITTER = 0.012  # horizontal offset between conditions in the trade-off figure (share / true weight units)
 OVER_REPRESENTED = 1.5  # Experiment 6 figures shade share / true weight above this as over-representation
 LOG_DEV_FLOOR = 1e-3  # share / true weight floor for the log deviation (an absent cluster counts as 1e-3)
@@ -409,17 +459,21 @@ def reused_and_new_real(name, runs):
     gen0 = float(m["real_samples_used"][0])
     if "reused_real_bank" in m:
         return 0.0, float(np.nanmax(m["reused_real_bank"]))
+    if "reused_real_verifiers" in m:  # verification: fresh real points (if any) are new, the verifiers' data reused
+        new = float(np.mean([r["metrics"]["real_samples_used"][-1] for r in runs])) - gen0
+        return new, float(np.nanmax(m["reused_real_verifiers"]))
     if name.startswith("real_reuse_injection"):
         pool = name.rsplit("_bank", 1)[1] if "_bank" in name else None
         return 0.0, float(pool) if pool else gen0
     return float(np.mean([r["metrics"]["real_samples_used"][-1] for r in runs])) - gen0, 0.0
 
 
-def summary_table(conditions, config, hl, ex, out, quality=False, bank=False):
+def summary_table(conditions, config, hl, ex, out, quality=False, bank=False, median_equilibrium=False):
     """One row per condition: half-life and extinction per rare cluster, final W2, real data used. With quality=True
     also the equilibrium share per rare cluster and the final quality metrics ("not measured" if a condition has
     none). With bank=True also new_real_used and reused_real (see reused_and_new_real) and log_dev_k (median over
-    seeds of log_deviation)."""
+    seeds of log_deviation). median_equilibrium=True gives the equilibrium share as median [25%, 75%] across seeds
+    instead of mean ± std (Experiment 5: rare shares are summarised by medians)."""
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -440,7 +494,9 @@ def summary_table(conditions, config, hl, ex, out, quality=False, bank=False):
                 row[f"log_dev_{k}"] = f"{np.median(log_deviation(runs, k, w, G)):.2f}"
             if quality:
                 eq = stack(runs, f"share_{k}")[:, -EQUILIBRIUM_GENERATIONS:].mean(axis=1) / w
-                row[f"equilibrium_share_{k}"] = f"{np.mean(eq):.2f} ± {np.std(eq):.2f}"
+                row[f"equilibrium_share_{k}"] = (f"{np.median(eq):.2f} [{np.percentile(eq, 25):.2f}, "
+                                                 f"{np.percentile(eq, 75):.2f}]" if median_equilibrium
+                                                 else f"{np.mean(eq):.2f} ± {np.std(eq):.2f}")
         w2 = stack(runs, "wasserstein2")[:, -1]
         row["final_w2"] = f"{np.mean(w2):.2f} ± {np.std(w2):.2f}"
         if quality:
@@ -894,11 +950,152 @@ def main_exp6(conditions, folders, config, args, hl, ex, rarest_two):
           f"{args.results / 'noise_floor.csv'}")
 
 
+def acceptance_summary(runs, config, generation=None):
+    """{category: (median, 25%, 75%) across seeds} of the verification acceptance rate per true cluster, off-distribution
+    and overall. Per seed: the mean over generations 1..G in which the category had candidates, or the value at one
+    generation if given."""
+    cats = {f"cluster {k}": f"accept_rate_{k}" for k in range(config.n_components)}
+    cats.update({"off-distribution": "accept_rate_off", "overall": "accept_rate"})
+    out = {}
+    for cat, col in cats.items():
+        v = stack(runs, col)
+        per_seed = v[:, generation] if generation is not None else np.nanmean(v[:, 1:], axis=1)
+        per_seed = per_seed[~np.isnan(per_seed)]
+        out[cat] = ((float(np.median(per_seed)), float(np.percentile(per_seed, 25)), float(np.percentile(per_seed, 75)))
+                    if len(per_seed) else (np.nan, np.nan, np.nan))
+    return out
+
+
+def figure_acceptance(conditions, config, out):
+    """Grouped bars: share of candidates the verifiers accept per true cluster, off-distribution and overall, per
+    verification condition; top: mean over all generations, bottom: generation 1 (before the model has drifted).
+    Bars: median across seeds, whiskers: 25-75%."""
+    verified = {name: runs for name, runs in conditions.items() if "accept_rate_0" in runs[0]["metrics"]}
+    if not verified:
+        print("skip acceptance figure: no verification conditions")
+        return {}
+    tables = {"all generations": {n: acceptance_summary(r, config) for n, r in verified.items()},
+              "generation 1": {n: acceptance_summary(r, config, generation=1) for n, r in verified.items()}}
+    cats = list(next(iter(tables["all generations"].values())))
+    x = np.arange(len(cats))
+    width = 0.8 / len(verified)
+    fig, axes = plt.subplots(2, 1, figsize=(12, 8.6), sharex=True)
+    for ax, (when, table) in zip(axes, tables.items()):
+        for i, (name, acc) in enumerate(table.items()):
+            label, color, _ = style(name)
+            med = np.array([acc[c][0] for c in cats])
+            err = np.array([[acc[c][0] - acc[c][1] for c in cats], [acc[c][2] - acc[c][0] for c in cats]])
+            ax.bar(x - 0.4 + width * (i + 0.5), med, width, yerr=err, color=color, label=label, capsize=2,
+                   error_kw={"lw": 0.8})
+        ax.axvline(len(cats) - 2.5, color="gray", lw=0.8)
+        ax.set_ylabel(f"share of candidates accepted\n({when})")
+        ax.set_ylim(0, 1.05)
+        ax.grid(axis="y", alpha=0.3)
+    names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
+             if c.startswith("cluster") else c.replace("-", "-\n") for c in cats]
+    axes[1].set_xticks(x)
+    axes[1].set_xticklabels(names)
+    axes[0].set_title("Verification acceptance per true cluster (bars: median across seeds, whiskers: 25-75%; top: "
+                      "mean over the generations in which the cluster had candidates, bottom: generation 1) "
+                      f"({setting(verified)})", fontsize=10)
+    axes[0].legend(frameon=False, fontsize=8.5, loc="upper left", bbox_to_anchor=(1.01, 1))
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+    return tables
+
+
+def acceptance_table(tables, out):
+    """Save and print the acceptance per true cluster (median across seeds) for all generations and generation 1."""
+    if not tables:
+        return
+    cats = list(next(iter(tables["all generations"].values())))
+    with open(out, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["condition", "generations"] + cats)
+        for when, table in tables.items():
+            for name, acc in table.items():
+                writer.writerow([name, when] + [f"{acc[c][0]:.3f}" for c in cats])
+    for when, table in tables.items():
+        print(f"Acceptance per true cluster ({when}; median across seeds; last columns: off-distribution, overall):")
+        print("condition".ljust(48) + "".join(c.replace("cluster ", "c").replace("off-distribution", "off")[:7].ljust(8)
+                                              for c in cats))
+        for name, acc in table.items():
+            print(name.ljust(48) + "".join(f"{acc[c][0]:.3f}".ljust(8) for c in cats))
+
+
+def figure_verifier_coverage(conditions, folders, config, out, ex):
+    """Fixed verifiers, one point per seed: late share / true weight (top), extinction generation (middle; never
+    extinct drawn at G + 5) and generation-1 acceptance (bottom) of the rarest cluster against the number of its points in the original training set
+    (= summed over the verifiers' disjoint parts; left) and against the number of verifiers with a fitted mean within
+    3 true std of it (right)."""
+    fixed = {name: runs for name, runs in conditions.items()
+             if (folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").exists()
+             and "verifier_counts" in json.loads((folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").read_text())}
+    if not fixed:
+        print("skip verifier coverage figure: no fixed-verifier conditions")
+        return
+    k = rare_by_weight(config)[0]
+    w = config.weights[k]
+    fig, axes = plt.subplots(3, 2, figsize=(13, 12.5), sharex="col")
+    offsets = {name: 0.12 * (i - (len(fixed) - 1) / 2) for i, name in enumerate(fixed)}
+    G = int(next(iter(fixed.values()))[0]["metrics"]["generation"][-1])
+    for name, runs in fixed.items():
+        label, color, _ = style(name)
+        infos = [json.loads((folders[name] / f"seed{r['seed']}" / "run_info.json").read_text()) for r in runs]
+        points = np.array([sum(part[k] for part in i["verifier_counts"]) for i in infos])
+        covering = np.array([sum(c[k] for c in i["verifier_covers"]) for i in infos])
+        late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
+        ext = np.array([extinction(r["metrics"][f"share_{k}"], ex) for r in runs], dtype=object)
+        ext = np.array([G + 5 if e is None else e for e in ext], dtype=float)
+        accept1 = stack(runs, f"accept_rate_{k}")[:, 1]
+        for col, xv in enumerate((points, covering)):
+            for row, yv in enumerate((late, ext, accept1)):
+                axes[row][col].scatter(xv + offsets[name], yv, color=color, s=28, edgecolor="black", lw=0.4,
+                                       label=label if (row, col) == (0, 0) else None, zorder=3)
+    axes[0][0].set_ylabel(f"late share / true weight\n(generations {G // 2 + 1}-{G}, mean per seed)")
+    axes[1][0].set_ylabel(f"extinction generation (share < {ex:g};\nnever extinct drawn at {G + 5})")
+    axes[2][0].set_ylabel(f"share of the {w:.0%} cluster's candidates\naccepted in generation 1")
+    axes[2][0].set_xlabel(f"points of the {w:.0%} cluster in the 1,000 training points (= over all verifiers' parts)")
+    axes[2][1].set_xlabel(f"verifiers with a fitted mean within 3 true std of the {w:.0%} cluster")
+    for ax in axes.flat:
+        ax.grid(alpha=0.3)
+    for ax in axes[1]:
+        ax.axhline(G + 5, color="gray", lw=0.8, ls=":")
+    fig.suptitle(f"What fixed verifiers know about the {w:.0%} cluster, one point per seed ({setting(fixed)}); points "
+                 "shifted horizontally per condition", fontsize=11)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    handles, labels = axes[0][0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=9)
+    fig.savefig(out, dpi=300, bbox_inches="tight")
+    plt.close(fig)
+
+
+def main_exp5(conditions, folders, config, args, hl, ex, rarest_two):
+    """Experiment 5 figures and tables."""
+    figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two)
+    figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True)
+    figure_b(conditions, config, args.figures / "fig_b_shares.png", hl, over=True, cap={rare_by_weight(config)[0]: 2.0})
+    tables = figure_acceptance(conditions, config, args.figures / "fig_c_acceptance.png")
+    comparison = {}
+    if not args.conditions:  # the default set: add the Experiment 4 quality filters to the trade-off figure
+        comparison = load_conditions([(name, Path(folder)) for name, folder, *_ in EXP5_EXP4_COMPARISON])
+    figure_tradeoff({**conditions, **comparison}, config, args.figures / "fig_d_quality_vs_rare.png")
+    figure_c(conditions, args.figures / "fig_e_wasserstein.png", train_floor=True)
+    figure_verifier_coverage(conditions, folders, config, args.figures / "fig_f_verifier_coverage.png", ex)
+    print(f"Saved figures to {args.figures}")
+    summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True,
+                  median_equilibrium=True)
+    acceptance_table(tables, args.results / "acceptance.csv")
+    noise_floor_table(conditions, args.results / "noise_floor.csv")
+    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'acceptance.csv'} and "
+          f"{args.results / 'noise_floor.csv'}")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--experiment", choices=("exp2", "exp4", "exp6"), default="exp2",
-                        help="default conditions and folders: exp2 (provenance), exp4 (quality filtering) or exp6 "
-                             "(retrieval anchoring)")
+    parser.add_argument("--experiment", choices=("exp2", "exp4", "exp5", "exp6"), default="exp2",
+                        help="default conditions and folders: exp2 (provenance), exp4 (quality filtering), exp5 "
+                             "(multi-agent verification) or exp6 (retrieval anchoring)")
     parser.add_argument("--conditions", nargs="+", default=None, metavar="NAME=FOLDER",
                         help="conditions to compare (default: the experiment's conditions that have results)")
     parser.add_argument("--results", type=Path, default=None, help="where summary.csv and retention.csv go")
@@ -908,6 +1105,7 @@ def main():
     args = parser.parse_args()
     results, folder, default = {"exp2": (RESULTS, "exp2_provenance", CONDITIONS),
                                 "exp4": (EXP4_RESULTS, "exp4_quality", EXP4_CONDITIONS),
+                                "exp5": (EXP5_RESULTS, "exp5_verification", EXP5_CONDITIONS),
                                 "exp6": (EXP6_RESULTS, "exp6_retrieval", EXP6_CONDITIONS)}[args.experiment]
     args.results = args.results or results
     args.figures = args.figures or ROOT / "figures" / folder
@@ -922,6 +1120,10 @@ def main():
     args.results.mkdir(parents=True, exist_ok=True)
     if args.experiment == "exp4":
         main_exp4(conditions, config, args, hl, ex, rarest_two)
+        return
+    if args.experiment == "exp5":
+        folders = {name: (f if f.is_absolute() else ROOT / f) for name, f in pairs}
+        main_exp5(conditions, folders, config, args, hl, ex, rarest_two)
         return
     if args.experiment == "exp6":
         folders = {name: (f if f.is_absolute() else ROOT / f) for name, f in pairs}

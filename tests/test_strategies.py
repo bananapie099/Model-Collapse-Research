@@ -15,7 +15,9 @@ from src.loop import fit_gmm, next_training_set, run_loop, sample_gmm  # noqa: E
 from src.quality import density_coverage  # noqa: E402
 from src.strategies import (  # noqa: E402
     RealData,
+    agreement,
     fresh_real,
+    multi_agent_verification,
     no_prevention,
     provenance_filter,
     quality_filter,
@@ -349,6 +351,106 @@ def test_real_reuse_injection_pool_draws_from_bank():
     assert np.array_equal(a, b)
     full = memory_bank(x_train, 1000, 0)
     assert {tuple(r) for r in full} == {tuple(r) for r in x_train}
+
+
+def verification(config, x_train, **kwargs):
+    """multi_agent_verification for seed 0 with fast verifier fits (n_init = 1)."""
+    return multi_agent_verification(seed=0, x_train=x_train, config=config, verifier_n_init=1, **kwargs)
+
+
+def test_agreement_rules_hand_example():
+    """all / majority / any on hand-made votes: K = 3 voters (columns = candidates), and K = 5 for the majority."""
+    votes = np.array([[1, 1, 1, 0],
+                      [1, 1, 0, 0],
+                      [1, 0, 0, 0]], bool)
+    assert agreement(votes, "all").tolist() == [True, False, False, False]
+    assert agreement(votes, "majority").tolist() == [True, True, False, False]
+    assert agreement(votes, "any").tolist() == [True, True, True, False]
+    five = np.array([[1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 0, 0], [1, 1, 1, 0, 0, 0],
+                     [1, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]], bool)  # 5, 4, 3, 2, 1, 0 votes
+    assert agreement(five, "majority").tolist() == [True, True, True, False, False, False]
+    try:
+        agreement(votes, "most")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("unknown rule accepted")
+
+
+def test_verification_fixed_training_size_and_rule():
+    """Fixed and peer verifiers, every rule: exactly n points, all accepted by the rule, in the order drawn."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    for kind in ("fixed", "peer"):
+        for rule in ("all", "majority", "any"):
+            strategy = verification(config, x_train, verifier=kind, rule=rule)
+            x, n_real, log = strategy(gmm, synthetic, real, rng)
+            assert x.shape == (N, 2) and n_real == 0 and log["train_size"] == N and log["cap_reached"] == 0
+            votes = np.array([g.score_samples(x) >= tau for g, tau in strategy.verifiers])
+            assert agreement(votes, rule).all(), (kind, rule)
+            assert log["n_candidates"] % N == 0 and log["n_candidates"] >= N
+            accepted_first = synthetic[agreement(np.array([g.score_samples(synthetic) >= tau
+                                                           for g, tau in strategy.verifiers]), rule)]
+            assert np.array_equal(x[:len(accepted_first)], accepted_first[:N])  # first batch = loop samples, in order
+            assert {f"accept_rate_{k}" for k in range(6)} | {"accept_rate_off", "verifier_accept_2"} <= set(log)
+
+
+def test_verification_cap():
+    """A threshold almost no candidate passes: the cap stops at max_factor * n candidates and train_size < n."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    small = synthetic[:100]
+    x, _, log = verification(config, x_train, rule="all", q=0.999, max_factor=5)(gmm, small, real, rng)
+    assert log["cap_reached"] == 1 and log["n_candidates"] == 500 and len(x) == log["train_size"] < 100
+
+
+def test_verification_fixed_parts_and_composition():
+    """Fixed verifiers: k disjoint parts that together are x_train; composition and coverage per verifier."""
+    config, x_train, _, _, _, _, _ = setup()
+    for k in (3, 5):
+        strategy = verification(config, x_train, k=k)
+        joined = np.concatenate(strategy.parts)
+        assert len(strategy.parts) == k and sorted(joined.tolist()) == list(range(N))
+        assert len(strategy.verifier_counts) == k and all(len(c) == 6 for c in strategy.verifier_counts)
+        assert sum(map(sum, strategy.verifier_counts)) <= N and len(strategy.verifier_covers[0]) == 6
+
+
+def test_verification_peer_refits_every_generation():
+    """Peer verifiers get new fits and thresholds every call; fixed verifiers never change."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    peer = verification(config, x_train, verifier="peer")
+    peer(gmm, synthetic, real, rng)
+    first = [tau for _, tau in peer.verifiers]
+    peer(gmm, synthetic, real, rng)
+    assert [tau for _, tau in peer.verifiers] != first
+    fixed = verification(config, x_train)
+    before = list(fixed.verifiers)
+    fixed(gmm, synthetic, real, rng)
+    assert all(a is b for a, b in zip(before, fixed.verifiers))
+
+
+def test_verification_real_frac():
+    """real_frac = 0.1: 900 verified model samples + exactly 100 new real points, shuffled."""
+    config, x_train, _, gmm, synthetic, real, rng = setup()
+    x, n_real, log = verification(config, x_train, real_frac=0.1)(gmm, synthetic, real, rng)
+    from_model = np.array([tuple(r) in {tuple(c) for c in synthetic} for r in x])
+    assert x.shape == (N, 2) and n_real == 100 and log["train_size"] == N
+    assert from_model.sum() == 900 or log["n_candidates"] > N  # all 900 from the first batch unless more were needed
+    assert not from_model[-100:].all()
+
+
+def test_verification_never_touches_loop_rng_and_gen0_is_no_prevention():
+    """The loop rng is untouched, so generation 0 of a run equals no prevention for the same seed."""
+    config, x_train, x_test, gmm, synthetic, real, rng = setup()
+    state = rng.bit_generator.state
+    for kwargs in ({"verifier": "fixed", "rule": "all"}, {"verifier": "peer"}, {"real_frac": 0.1}):
+        verification(config, x_train, **kwargs)(gmm, synthetic, real, rng)
+        assert rng.bit_generator.state == state, kwargs
+    rows = []
+    for strategy in (no_prevention, verification(config, x_train)):
+        metrics, _, _ = run_loop(x_train, x_test, config, 1, N, np.random.default_rng(0),
+                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
+                                 n_eval=500, n_wasserstein=200)
+        rows.append(metrics[0])
+    assert {k: rows[0][k] for k in rows[0]} == {k: rows[1][k] for k in rows[0]}
 
 
 if __name__ == "__main__":

@@ -23,18 +23,21 @@ from scipy.spatial import cKDTree
 from sklearn.exceptions import ConvergenceWarning
 from sklearn.neural_network import MLPClassifier
 
-from src.data import OFF_DISTRIBUTION, assign_true_cluster, sample_real, true_log_density
+from src.data import OFF_DISTRIBUTION, assign_true_cluster, covered_clusters, sample_real, true_log_density
 from src.loop import _new_seed, fit_gmm, sample_gmm
 
 # Spawn keys of SeedSequence(seed): 0 and 1 are the dataset's train and test streams
 # (scripts/make_dataset.py), 2 is the loop (scripts/run_no_prevention.py), 3 is fresh real
 # data for training sets, 4 is fresh labelled real data for training a detector, 5 is the
-# quality filter's extra model samples, 6 is fitting the quality filter's reference GMM, 10 is drawing the
+# quality filter's extra model samples, 6 is fitting the quality filter's reference GMM, 7 is the verifiers of
+# multi-agent verification (subsets, bootstrap samples, fits), 8 is its extra candidates, 10 is drawing the
 # retrieval memory bank and 11 is every random number of retrieval anchoring.
 REAL_SPAWN_KEY = (3,)
 DETECTOR_SPAWN_KEY = (4,)
 FILTER_SPAWN_KEY = (5,)
 REFERENCE_SPAWN_KEY = (6,)
+VERIFIER_SPAWN_KEY = (7,)
+CANDIDATE_SPAWN_KEY = (8,)
 BANK_SPAWN_KEY = (10,)
 RETRIEVAL_SPAWN_KEY = (11,)
 
@@ -417,4 +420,121 @@ def retrieval_anchor(mode="uniform", m=500, frac=0.25, s=0.5, alpha=0.5, seed=No
     build.__name__ = f"retrieval_{mode}_m{m}_frac{frac:g}" + (f"_alpha{alpha:g}" if mode == "query" else "") + f"_s{s:g}"
     build.bank = bank
     build.bank_counts = [int(np.sum(bank_labels == c)) for c in range(K)]
+    return build
+
+
+# ---------------------------------------------------------------------------------------------
+# Multi-agent verification
+# ---------------------------------------------------------------------------------------------
+
+VERIFIER_TYPES = ("fixed", "peer")
+RULES = ("all", "majority", "any")
+
+
+def agreement(votes, rule):
+    """One decision per candidate from a (K, n) boolean array of votes (votes[j, i]: verifier j accepts candidate i):
+    "all" = every verifier accepts, "majority" = more than K / 2 accept, "any" = at least one accepts."""
+    votes = np.asarray(votes, bool)
+    count = votes.sum(axis=0)
+    if rule == "all":
+        return count == votes.shape[0]
+    if rule == "majority":
+        return 2 * count > votes.shape[0]
+    if rule == "any":
+        return count >= 1
+    raise ValueError(f"rule must be one of {RULES}, got {rule!r}")
+
+
+def _fit_verifier(x, q, n_components, rng, n_init=None):
+    """(GMM fitted on x with the fixed settings, threshold tau = q quantile of the log-likelihoods of x under it)."""
+    gmm = fit_gmm(x, n_components, rng, **({"n_init": n_init} if n_init else {}))
+    return gmm, float(np.quantile(gmm.score_samples(x), q))
+
+
+def multi_agent_verification(verifier="fixed", k=3, rule="majority", q=0.05, real_frac=0.0, max_factor=50,
+                             verifier_n_init=None, seed=None, x_train=None, config=None):
+    """Strategy: train only on model samples that a committee of k GMM verifiers accepts.
+
+    Verifier j accepts a candidate if its log-likelihood under verifier j is at least tau_j, the q quantile of the
+    log-likelihoods of verifier j's own training points; agreement(votes, rule) combines the k votes (all, majority,
+    any). Verifiers use the main model's settings (fit_gmm), or n_init = verifier_n_init if given.
+      "fixed": fitted once on k disjoint random parts of x_train (one permutation, np.array_split) and never changed,
+      "peer":  refitted every generation, each on a bootstrap resample (size n) of one pool of n new samples from
+               the current model; tau_j is recomputed every generation.
+    Create one strategy per seed: it holds the verifier stream SeedSequence(seed, spawn_key=VERIFIER_SPAWN_KEY)
+    (parts, pools, resamples, fits) and the candidate stream SeedSequence(seed, spawn_key=CANDIDATE_SPAWN_KEY).
+
+    Each generation, with n = len(synthetic) and (n_syn, m) = _split(n, real_frac):
+      1. candidates come in batches of n: first the loop's synthetic samples, then new model samples from the
+         candidate stream, until n_syn are accepted or max_factor * n candidates have been drawn,
+      2. the training set is the first n_syn accepted candidates in the order drawn (fewer if the cap is reached);
+         if m > 0, m fresh real points are added and shuffled with real.rng, as in real_data_injection.
+    The loop `rng` is never used, so the loop stream (and generation 0) is identical to no prevention.
+    Extra logs: train_size, n_candidates, cap_reached (1 if fewer than n_syn were accepted), accept_rate (share of
+    all drawn candidates accepted), accept_rate_k / accept_rate_off (the same per true cluster, 3-std rule, NaN if
+    none), verifier_accept_j (share accepted by verifier j alone), train_comp_k, real_frac and reused_real_verifiers
+    (original points the verifiers were trained on: len(x_train) for fixed, 0 for peer). For fixed verifiers,
+    verifier_counts (points per true cluster in each part) and verifier_covers (per verifier, covered_clusters of
+    its fitted means) are attributes of the returned function.
+    """
+    if verifier not in VERIFIER_TYPES:
+        raise ValueError(f"verifier must be one of {VERIFIER_TYPES}, got {verifier!r}")
+    if rule not in RULES:
+        raise ValueError(f"rule must be one of {RULES}, got {rule!r}")
+    if k < 1 or not 0 <= q < 1 or max_factor < 1:
+        raise ValueError(f"need k >= 1, q in [0, 1) and max_factor >= 1, got k={k}, q={q}, max_factor={max_factor}")
+    _split(1, real_frac)  # checks real_frac
+    if seed is None or config is None or (verifier == "fixed" and x_train is None):
+        raise ValueError("multi_agent_verification needs seed and config (and x_train for fixed verifiers)")
+    verifier_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=VERIFIER_SPAWN_KEY))
+    candidate_rng = np.random.default_rng(np.random.SeedSequence(seed, spawn_key=CANDIDATE_SPAWN_KEY))
+    K = config.n_components
+
+    def build(gmm, synthetic, real, rng):
+        n = len(synthetic)
+        n_syn, m = _split(n, real_frac)
+        if verifier == "peer":
+            pool = sample_gmm(gmm, n, verifier_rng)
+            build.verifiers = [_fit_verifier(pool[verifier_rng.integers(n, size=n)], q, K, verifier_rng,
+                                             verifier_n_init) for _ in range(k)]
+        batches, votes, n_accepted, batch = [], [], 0, synthetic
+        while True:
+            v = np.array([g.score_samples(batch) >= tau for g, tau in build.verifiers])
+            batches.append(batch)
+            votes.append(v)
+            n_accepted += int(agreement(v, rule).sum())
+            drawn = sum(len(b) for b in batches)
+            if n_accepted >= n_syn or drawn >= max_factor * n:
+                break
+            batch = sample_gmm(gmm, min(n, max_factor * n - drawn), candidate_rng)
+        candidates, votes = np.concatenate(batches), np.concatenate(votes, axis=1)
+        accepted = agreement(votes, rule)
+        train = candidates[np.flatnonzero(accepted)[:n_syn]]
+        cap_reached = len(train) < n_syn
+        if m > 0:
+            train = np.concatenate([train, real.fresh(m)])
+            train = train[real.rng.permutation(len(train))]
+
+        labels = assign_true_cluster(candidates, config)
+        train_labels = assign_true_cluster(train, config)
+        log = {"train_size": len(train), "n_candidates": len(candidates), "cap_reached": int(cap_reached),
+               "accept_rate": float(accepted.mean()), "real_frac": real_frac,
+               "reused_real_verifiers": len(x_train) if verifier == "fixed" else 0}
+        for c in [*range(K), OFF_DISTRIBUTION]:
+            in_c = labels == c
+            log[f"accept_rate_{'off' if c == OFF_DISTRIBUTION else c}"] = (float(accepted[in_c].mean()) if in_c.any()
+                                                                           else np.nan)
+        log.update({f"verifier_accept_{j}": float(votes[j].mean()) for j in range(k)})
+        log.update({f"train_comp_{c}": float(np.mean(train_labels == c)) if len(train) else np.nan for c in range(K)})
+        return train, m, log
+
+    build.verifiers = []
+    if verifier == "fixed":
+        parts = np.array_split(verifier_rng.permutation(len(x_train)), k)
+        build.verifiers = [_fit_verifier(x_train[p], q, K, verifier_rng, verifier_n_init) for p in parts]
+        part_labels = assign_true_cluster(x_train, config)
+        build.parts = parts
+        build.verifier_counts = [[int(np.sum(part_labels[p] == c)) for c in range(K)] for p in parts]
+        build.verifier_covers = [[bool(b) for b in covered_clusters(g.means_, config)] for g, _ in build.verifiers]
+    build.__name__ = f"verification_{verifier}_k{k}_{rule}_q{q:g}" + (f"_real{real_frac:g}" if real_frac else "")
     return build
