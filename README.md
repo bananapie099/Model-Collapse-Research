@@ -25,12 +25,12 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4) |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy verification` / `plot_strategies.py --experiment exp5` for Experiment 5; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
 | `figures/` | saved plots |
 | `tests/`   | tests for `src/data.py` and `src/strategies.py` |
-| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `environment.txt`: package versions of the Experiment 4 runs |
+| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `verification_notes.md`: references, design choices and hypotheses of Experiment 5; `environment.txt`: package versions of the Experiment 4 runs |
 
 ## Usage
 
@@ -104,6 +104,7 @@ build_training_set(gmm, synthetic, real, rng) -> (training set, number of real s
 | `real_reuse_injection(frac)` | (1 − frac)·n synthetic + frac·n points drawn from the original `x_train` |
 | `provenance_filter(...)` | n points a real-vs-AI detector judges real, from a web pool of fresh real and synthetic points (Experiment 2) |
 | `quality_filter(scorer, keep, real_frac)` | the n highest-scoring of n / keep model samples, optionally plus real_frac·n fresh real points (Experiment 4) |
+| `multi_agent_verification(verifier, k, rule, q, real_frac)` | n model samples accepted by a committee of k GMM verifiers (all, majority or any must accept), optionally (1 − real_frac)·n accepted + real_frac·n fresh real points (Experiment 5) |
 | `retrieval_anchor(mode, m, frac, s, alpha)` | (1 − frac)·n synthetic + frac·n points anchored to a fixed memory bank of m original training points (Experiment 6) |
 
 `metrics.csv` logs `real_samples_used`: the real points in the training sets of generations 0..g, cumulative,
@@ -393,6 +394,115 @@ share median 0.76 [25–75%: 0.54, 1.03] vs 0.56 [0.40, 0.80], equilibrium share
 cluster: late share 0.83 [0.72, 0.97] vs 0.88 [0.82, 1.14], equilibrium share 0.86 [0.71, 1.15] vs 0.79 [0.71, 1.10],
 never extinct. Final Wasserstein-2: 1.13 [0.94, 1.26] vs 0.92 [0.78, 1.16]. No difference is significant
 (Mann–Whitney p = 0.11–0.78).
+
+## Experiment 5: multi-agent verification
+
+Question: does accepting a model sample only when several verifiers approve it preserve rare data, or does
+verification act like quality filtering (Experiment 4) and remove rare data first? References, design choices and
+hypotheses are in `docs/verification_notes.md`. Hypotheses in short: H1 verification is selection (rare clusters lie
+where likelihood is low and are rejected more often); H2 with fixed verifiers each cluster's share shrinks by its
+acceptance relative to the overall acceptance every generation; H3 the stricter the rule (all < majority < any), the
+faster rare data is lost; H4 fixed verifiers protect a rare cluster only if their training parts contain it; H5 peer
+verifiers collapse the model like repeated quality filtering; H6 likelihood rises while coverage falls; H7 10% fresh
+real data does not undo the selection.
+
+"Multi-agent" here means a committee: the verifiers vote independently, with no exchange between them.
+
+**Mechanism** (`multi_agent_verification(verifier, k, rule, q, real_frac, max_factor, verifier_n_init, seed, x_train,
+config)` in `src/strategies.py`), every generation with n = 1,000:
+
+1. **Verifiers**: k `GaussianMixture` models with the main model's settings (`fit_gmm`: 6 components, full covariance,
+   `n_init=50`; `--verifier-n-init` can lower n_init for the verifiers only; not used in the saved runs).
+   - `fixed`: fitted once per seed on k disjoint random parts of the original 1,000 training points (one permutation,
+     `np.array_split`: 334/333/333 points for k = 3, 200 each for k = 5) and never changed; no new real data.
+   - `peer`: refitted every generation; one pool of n new samples is drawn from the current model and each verifier
+     is fitted on its own bootstrap resample (with replacement, size n) of the pool.
+2. **Threshold**: verifier j accepts a candidate if its log-likelihood under verifier j is at least tau_j, the q
+   quantile of the log-likelihoods of verifier j's own training points (recomputed every generation for peer verifiers).
+3. **Rule** (`agreement(votes, rule)`): a candidate is accepted if `all` k verifiers accept it, a `majority` (more
+   than k / 2), or `any` (at least one).
+4. **Fixed training size**: candidates come in batches of n (first the loop's n synthetic samples, then new model
+   samples) until n − m are accepted; the first n − m accepted candidates in the order drawn are kept, with
+   m = round(real_frac · n). At most `max_factor` · n = 50,000 candidates are drawn per generation; if the cap is
+   reached, the smaller training set is used and logged (`cap_reached`). With real_frac > 0, m fresh real points are
+   added and shuffled in, as in `real_data_injection`.
+
+**Random streams.** Verifier parts, peer pools, bootstrap resamples and verifier fits use `VERIFIER_SPAWN_KEY = (7,)`;
+the extra candidate batches use `CANDIDATE_SPAWN_KEY = (8,)`. The loop stream (spawn key 2) is never used, so
+generation 0 is identical to no prevention for the same seed (tested in `tests/test_strategies.py` and checked in the
+pilot).
+
+**Conditions** (`results/exp5_verification/<condition>`, 20 seeds, G = 100, n = 1,000, `--w2-every 5 --quality-every 5`):
+
+| condition | verifiers | k | rule | q | fresh real |
+|---|---|---|---|---|---|
+| `verification_fixed_k3_all_q0.05` | fixed | 3 | all | 0.05 | – |
+| `verification_fixed_k3_majority_q0.05` | fixed | 3 | majority | 0.05 | – |
+| `verification_fixed_k3_any_q0.05` | fixed | 3 | any | 0.05 | – |
+| `verification_fixed_k5_majority_q0.05` | fixed | 5 | majority | 0.05 | – |
+| `verification_peer_k3_all_q0.05` | peer | 3 | all | 0.05 | – |
+| `verification_peer_k3_majority_q0.05` | peer | 3 | majority | 0.05 | – |
+| `verification_fixed_k3_majority_q0.2` | fixed | 3 | majority | 0.20 | – |
+| `verification_fixed_k3_majority_q0.05_real0.1` | fixed | 3 | majority | 0.05 | 10% (900 verified + 100 new real points) |
+
+Baselines, rerun on this machine into `results/exp5_verification`: `no_prevention`, `fresh_real`,
+`real_data_injection0.1` (10% fresh real data without verification) and `quality_self_keep0.5` (Experiment 4's self
+scorer keeping 50%). A rerun of no prevention (seeds 0 and 1, G = 20) on this machine did not reproduce
+`results/exp4_quality/no_prevention` exactly (last-digit differences at generation 0, shares apart from generation 2
+in seed 0; the Experiment 4 runs were made on another machine with other library versions, see Reproducibility), so
+the Experiment 4 runs are not reused. The rerun `no_prevention` and `real_data_injection0.1` are identical, seed by
+seed, to `results/real_data_injection/x0` and `x10` (Experiment 3, made on this machine).
+`fig_d_quality_vs_rare.png` also shows the other Experiment 4 quality filters from `results/exp4_quality` (made on
+the other machine) for comparison only.
+
+**Real-data accounting.** `real_samples_used` counts only real points in training sets (1,000 at generation 0, plus
+100 new points per generation with 10% fresh real data). Fixed verifiers reuse the 1,000 original points; this is
+logged as `reused_real_verifiers` (1,000 for fixed, 0 for peer) and reported as `reused_real` in `summary.csv`, next
+to `new_real_used`.
+
+**Extra metrics.csv columns** (row g describes how generation g's training set was built; NaN in row 0):
+`train_size`, `n_candidates` (candidates drawn), `cap_reached`, `accept_rate` (share of all drawn candidates accepted),
+`accept_rate_k` (share of the candidates of true cluster k accepted, 3-std rule; NaN if there were none),
+`accept_rate_off` (off-distribution candidates), `verifier_accept_j` (share accepted by verifier j alone),
+`train_comp_k`, `real_frac` and `reused_real_verifiers`. For fixed verifiers, `run_info.json` also has
+`verifier_counts` (training points per true cluster in each verifier's part, 3-std rule) and `verifier_covers`
+(per verifier and true cluster: a fitted mean within 3 true std of the true mean, as in `check_gen0_coverage.py`).
+
+```bash
+# one condition (20 seeds by default); output in results/exp5_verification/<condition>
+python scripts/run_strategies.py --strategy verification --verifier fixed --k 3 --rule majority --q 0.05 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy verification --verifier peer --k 3 --rule all --q 0.05 --w2-every 5 --quality-every 5
+python scripts/run_strategies.py --strategy verification --verifier fixed --k 3 --rule majority --q 0.05 --frac 0.1 --w2-every 5 --quality-every 5
+# baselines
+python scripts/run_strategies.py --strategy no_prevention --w2-every 5 --quality-every 5 --out results/exp5_verification/no_prevention
+python scripts/run_strategies.py --strategy quality --scorer self --keep 0.5 --w2-every 5 --quality-every 5 --out results/exp5_verification/quality_self_keep0.5
+
+# all conditions: 4 processes with 2 BLAS threads each (one job line per condition and group of 5 seeds in logs/exp5_jobs.txt)
+OMP_NUM_THREADS=2 nohup sh -c "tr '\n' '\0' < logs/exp5_jobs.txt | xargs -0 -P 4 -n 1 sh -c" > logs/exp5.log 2>&1 &
+
+# -> figures/exp5_verification/, results/exp5_verification/{summary,acceptance,noise_floor}.csv
+python scripts/plot_strategies.py --experiment exp5
+```
+
+Figures: `fig_a_survival.png` / `fig_a_presence.png` (survival and presence of the 1% and 3% clusters),
+`fig_b_shares.png` (median share / true weight per rare cluster; the 1% panel is cut at 2), `fig_c_acceptance.png`
+(share of candidates accepted per true cluster, off-distribution and overall; mean over the generations in which
+the cluster had candidates, and generation 1 only; median across seeds with 25-75% whiskers),
+`fig_d_quality_vs_rare.png` (final true log-likelihood and coverage vs late share of the 1% and 3% clusters, with
+the Experiment 4 quality filters), `fig_e_wasserstein.png` (mean ± std, with both noise floors) and
+`fig_f_verifier_coverage.png` (fixed verifiers, one point per seed: late share, extinction generation and
+generation-1 acceptance of the 1% cluster vs its points in the training set and the number of verifiers covering
+it). `summary.csv` has the columns of Experiment 6 (half-life, extinction, time extinct, late share, log deviation,
+final quality, new and reused real data), with the equilibrium share as median [25%, 75%]; `acceptance.csv` the
+acceptance per true cluster (median across seeds, all generations and generation 1). Only CSVs, `condition.json`,
+`run_info.json` and figures are committed (`samples.npz` is ignored, as for Experiments 4 and 6).
+
+**Runtime** (20 seeds, G = 100, WSL2, 16 threads, Python 3.12, numpy 2.4.6, scikit-learn 1.9.0, POT 0.9.7;
+4 parallel processes with 2 BLAS threads each): 94–112 s per seed for fixed verifiers (mean per condition; they are
+fitted once), 261–314 s for peer verifiers (3 new fits with 50 random starts every generation) and 84–109 s for the
+baselines; 8.6 hours of process time and 2 hours 10 minutes of wall-clock time for all 12 conditions. The candidate
+cap was never reached (at most 2 batches, 2,000 candidates, per generation). Pilot with 2 seeds and G = 20 for all 8
+verification conditions: 197 s wall-clock time, 25–37 s per seed (fixed) and 65–69 s (peer).
 
 ## Experiment 6: retrieval anchoring
 

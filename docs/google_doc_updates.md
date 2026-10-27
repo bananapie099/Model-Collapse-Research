@@ -3,7 +3,7 @@
 **Status**
 
 Done on the 2D testbed: 8 retrieval conditions and 5 baselines, 20 seeds each, 100 generations. Not yet run on MNIST.
-(Experiment 5 is not run yet; the number is kept for it.)
+(Experiment 5 was run afterwards, on 27 Oct 2026; its section follows this one.)
 
 **Goal**
 
@@ -188,6 +188,278 @@ What happens after the model loses the 1% cluster (generations in which it had l
 
 ---
 
+### Update 27 Oct 2026, Experiment 5: multi-agent verification on the 2D testbed (SQ2, SQ3)
+
+**Status**
+
+Done on the 2D testbed on 27 Oct 2026: 8 verification conditions and 4 baselines, 20 seeds each, 100 generations,
+1,000 training points per generation. Not yet run on MNIST. References and the reasoning behind the hypotheses are in
+`docs/verification_notes.md`.
+
+**Goal**
+
+A common proposal against model collapse is to check synthetic data before training on it: a "verifier" approves or
+rejects each sample (Feng et al. 2025, Yi et al. 2026). We tested a committee version: several verifiers vote on
+every sample produced by the model, and only approved samples are used for training. The question is whether this
+preserves rare data, or whether verification acts like quality filtering (Experiment 4) and removes rare data first.
+
+**Hypotheses**
+
+- H1, verification is selection: rare clusters lie where likelihood is low, so they are rejected more often than
+  typical clusters, and rare data is lost faster than with no prevention. Based on Feng et al. (2025), Alemohammad et
+  al. (2024, sampling bias), Yi et al. (2026, Sec. 5.2), Ferbach et al. (2024) and Experiment 4.
+- H2, steady decay with fixed verifiers: each generation shrinks a cluster's share by its acceptance relative to the
+  overall acceptance, so clusters die in order 1%, 3%, 7% (predicted for majority: 1% within about 1–3 generations,
+  3% within about 6–15, 7% within about 25–60). Based on Yi et al. (2026, Thm 4.1), Qiao et al. (2026, Thm 1) and our
+  own derivation.
+- H3, strictness of the rule: the stricter the rule, the faster rare data is lost (all before majority before any), and
+  no rule preserves the 1% cluster. With 3 verifiers that each reject 5%, the all rule rejects between 5% and 14% of
+  real-looking data (14% only if the verifiers were independent). Based on set inclusion and Du et al. (2024).
+- H4, what fixed verifiers know: a fixed verifier protects the 1% cluster only if its share of the real data contains
+  it; under all, one verifier that does not know the cluster is enough to reject it, under any, one that knows it is
+  enough to accept it. 5 verifiers (200 real points each) should do worse than 3 (about 333 each). Based on Qiao et
+  al. (2026) and the bank result of Experiment 6.
+- H5, peer verifiers collapse the model: verifiers retrained on the model's own samples carry no outside information
+  and cut the model's own least likely 5–10% every generation, like Experiment 4's quality filter applied again and
+  again. Predicted: progressive collapse (falling spread and coverage, distance above no prevention), worse with all
+  than with majority. Based on Qiao et al. (2026, Thm 1–2), Ferbach et al. (2024, Thm 2.1) and Experiment 4.
+- H6, quality versus diversity: verification raises the true log-likelihood above real data and lowers coverage, as
+  in Experiment 4 but much more mildly with fixed verifiers (predicted coverage 0.85–0.9 and no collapse to a point).
+  With the stricter threshold (q 0.20) the 3% and 1% clusters should be gone at generation 1. Based on Alemohammad et
+  al. (2024) and Experiment 4.
+- H7, real data does not fix the selection: with 10% fresh real data the rare clusters settle far below the level of
+  10% fresh real data without verification (predicted share / true weight: 1% about 0.13–0.2, 3% about 0.2–0.35, 7%
+  about 0.4–0.6). Based on Ferbach et al. (2024, Thm 2.4) and Experiment 4.
+
+**New symbols and terms**
+
+- **Verifier**: a separate Gaussian mixture model (6 components, same settings as the main model) that judges model
+  samples. It approves a sample if the sample is likely enough under it.
+- **K**: the number of verifiers (3 or 5).
+- **Candidate**: a sample from the current model that the verifiers have not judged yet.
+- **q and tau (threshold)**: each verifier approves a candidate if its log-likelihood is at least tau, where tau is
+  the q quantile of the log-likelihoods of the verifier's own training points. With q = 0.05 a verifier rejects about
+  5% of data that looks like its own training data; q = 0.20 is the stricter setting.
+- **Rule**: how the votes are combined. "All": every verifier must approve. "Majority": more than half must approve
+  (2 of 3, 3 of 5). "Any": one approval is enough.
+- **Fixed verifiers**: trained once at the start, each on its own part of the original 1,000 real training points (3
+  parts of about 333 points, or 5 parts of 200), and never changed. They use no new real data.
+- **Peer verifiers**: retrained every generation on samples from the current model (each on its own resample of the
+  same 1,000 samples), with a new threshold every generation. They know only what the model already produces.
+- **Acceptance rate**: the share of candidates approved. "Acceptance per true cluster" is the same, counted only over
+  candidates that lie in one true cluster (3-std rule).
+- **Covering**: a verifier covers a cluster if one of its fitted components has its centre within 3 true standard
+  deviations of the cluster's true centre.
+- **Candidate cap**: the model generates candidates in batches of 1,000 until 1,000 are approved, at most 50,000 per
+  generation. The cap was never reached.
+
+**How the experiment was run**
+
+Same testbed and settings as Experiments 1–4 and 6: 6 clusters (39/30/20/7/3/1%, rare = 7/3/1%), a 6-component
+Gaussian mixture refitted every generation with 50 random starts, 1,000 training points per generation, 100
+generations, 20 seeds, 3-std counting rule. Each generation:
+
+- the current model generates candidates in batches of 1,000,
+- every verifier votes on every candidate, and the rule turns the votes into one decision,
+- the next model trains on the first 1,000 approved candidates (900 when 10% fresh real data is added).
+
+Verifiers use the main model's settings (50 random starts). The verifiers' parts of the real data, their training,
+and the extra candidates have their own random streams, so the first model is identical in every condition of a seed
+and identical to no prevention.
+
+Conditions: fixed verifiers with K = 3 and the all, majority or any rule (q = 0.05); fixed, K = 5, majority; peer
+verifiers with K = 3 and the all or majority rule; fixed, K = 3, majority with the stricter q = 0.20; and fixed, K = 3,
+majority plus 10% fresh real data (900 approved samples and 100 new real points). Baselines: no prevention, fresh real
+data every generation, 10% fresh real data without verification, and quality filtering with the self scorer keeping
+50% (Experiment 4). The baselines were rerun for this experiment because a rerun of two seeds did not reproduce the
+Experiment 4 runs, which were made on another computer. The rerun no prevention and 10% fresh real runs are identical,
+seed by seed, to Experiment 3's x = 0 and x = 0.10 runs, which were made on this computer.
+
+Real data used counts only new real points (never seen in the first generation). Fixed verifiers reuse the 1,000
+original points; they are counted separately as reused.
+
+Runtime: 2 hours 10 minutes on 4 parallel processes (8.6 hours of computing). Per seed: 94–112 s for fixed verifiers,
+261–314 s for peer verifiers (they fit 3 new models every generation) and 84–109 s for the baselines.
+
+**Results**
+
+Same metrics as Experiments 4 and 6. "Extinction": first generation in which the cluster is below 0.1% of samples
+(median over seeds; in brackets, seeds in which it never happened, out of 20). "Time extinct": share of generations
+below 0.1%. "Late share": share / true weight averaged over generations 51–100, median over seeds. "Equilibrium share":
+share / true weight averaged over the last 10 generations, median over seeds [25%, 75%]. "Log deviation": see
+Experiment 6 (0 = exact, 6.91 = absent). Fresh real data reaches log-likelihood −3.53, density 1.00, coverage 0.97,
+total variance 25.0 and distance 0.64.
+
+1% cluster, with final quality per condition:
+
+| Condition | Extinction (never extinct, of 20) | Time extinct | Late share | Equilibrium share | Log deviation | New real data | Reused real points | Final Wasserstein-2 | Final true log-likelihood | Final density | Final coverage | Final total variance |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 39 (7) | 49% | 0.00 | 0.00 [0.00, 2.23] | 6.91 | 0 | 0 | 2.87 ± 0.68 | −3.87 | 0.98 | 0.51 | 23.0 |
+| Fixed, K 3, all | 1 (0) | 98% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 1,000 | 3.08 ± 0.94 | −2.80 | 1.02 | 0.33 | 22.0 |
+| Fixed, K 3, majority | 1 (0) | 98% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 1,000 | 3.11 ± 1.06 | −2.82 | 1.01 | 0.34 | 21.2 |
+| Fixed, K 3, any | 4.5 (0) | 85% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 1,000 | 3.16 ± 0.85 | −2.90 | 1.03 | 0.41 | 21.2 |
+| Fixed, K 5, majority | 1 (0) | 100% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 1,000 | 3.37 ± 0.70 | −2.82 | 1.02 | 0.36 | 21.3 |
+| Peer, K 3, all | 1 (0) | 99% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 0 | 6.59 ± 0.72 | −2.38 | 1.00 | 0.003 | 2.1 |
+| Peer, K 3, majority | 1.5 (0) | 99% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 0 | 6.23 ± 1.10 | −2.36 | 1.03 | 0.005 | 5.6 |
+| Fixed, K 3, majority, q 0.20 | 1 (0) | 100% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 1,000 | 3.41 ± 0.86 | −2.65 | 1.01 | 0.28 | 19.9 |
+| Fixed, K 3, majority + 10% real | 1 (0) | 78% | 0.05 | 0.05 [0.02, 0.07] | 6.91 | 10,000 | 1,000 | 1.30 ± 0.39 | −3.14 | 1.02 | 0.92 | 24.2 |
+| Quality filter, self, keep 50% | 1 (0) | 100% | 0.00 | 0.00 [0.00, 0.00] | 6.91 | 0 | 0 | 6.80 ± 0.35 | −2.31 | 0.90 | 0.002 | 0.0 |
+| 10% real, no verification | 32.5 (1) | 18% | 0.56 | 0.81 [0.23, 1.06] | 0.98 | 10,000 | 0 | 0.98 ± 0.29 | −3.57 | 0.99 | 0.95 | 24.8 |
+| Fresh real data | never (15) | 0% | 0.98 | 0.93 [0.87, 1.04] | 0.22 | 100,000 | 0 | 0.82 ± 0.27 | −3.52 | 1.00 | 0.97 | 24.8 |
+
+3% cluster:
+
+| Condition | Extinction (never extinct, of 20) | Half-life | Time extinct | Late share | Equilibrium share | Log deviation |
+|---|---|---|---|---|---|---|
+| No prevention | 64.5 (8) | 11.5 | 31% | 0.14 | 0.01 [0.00, 1.34] | 5.15 |
+| Fixed, K 3, all | 29 (3) | 1 | 60% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Fixed, K 3, majority | 41 (5) | 2 | 50% | 0.00 | 0.00 [0.00, 0.04] | 6.91 |
+| Fixed, K 3, any | 83 (9) | 11 | 30% | 0.48 | 0.00 [0.00, 1.35] | 4.02 |
+| Fixed, K 5, majority | 23.5 (1) | 1 | 64% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Peer, K 3, all | 3 (0) | 1.5 | 98% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Peer, K 3, majority | 5 (0) | 2 | 91% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Fixed, K 3, majority, q 0.20 | 1 (0) | 1 | 98% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Fixed, K 3, majority + 10% real | never (10) | 3 | 2% | 0.33 | 0.33 [0.25, 0.43] | 1.15 |
+| Quality filter, self, keep 50% | 1 (0) | 1 | 100% | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| 10% real, no verification | never (20) | 36.5 | 0% | 0.88 | 0.79 [0.71, 1.10] | 0.32 |
+| Fresh real data | never (20) | > 100 | 0% | 0.98 | 0.98 [0.95, 1.02] | 0.13 |
+
+The 7% cluster: with fixed verifiers and q = 0.05 its late share is 0.58 (all), 0.46 (majority), 0.29 (any) and 0.42
+(K 5), against 1.21 with no prevention; it halves within 11.5–21.5 generations (median; no prevention: 74) and goes
+extinct in 8–9 of 20 seeds (no prevention: 2). With q = 0.20 its late share is 0.13 and it goes extinct in 12 of 20
+seeds. With peer verifiers it goes extinct in every seed (median generation 10 with all, 18.5 with majority). With 10%
+fresh real data it never goes extinct (late share 0.85).
+
+Share of candidates the verifiers accept, per true cluster (median over seeds). Generation 1 shows the first
+verification, of samples from the first model; later the model has adapted to the verifiers.
+
+| Condition | Generations | 39% | 30% | 20% | 7% | 3% | 1% | Off | Overall |
+|---|---|---|---|---|---|---|---|---|---|
+| Fixed, K 3, all | generation 1 | 0.97 | 0.96 | 0.92 | 0.76 | 0.36 | 0.00 | 0.00 | 0.90 |
+| Fixed, K 3, majority | generation 1 | 0.99 | 0.98 | 0.96 | 0.85 | 0.61 | 0.00 | 0.00 | 0.94 |
+| Fixed, K 3, any | generation 1 | 0.99 | 0.99 | 0.98 | 0.93 | 0.80 | 0.51 | 0.00 | 0.96 |
+| Fixed, K 5, majority | generation 1 | 0.98 | 0.96 | 0.94 | 0.81 | 0.49 | 0.00 | 0.00 | 0.92 |
+| Peer, K 3, all | generation 1 | 0.98 | 0.97 | 0.94 | 0.82 | 0.51 | 0.04 | 0.00 | 0.92 |
+| Peer, K 3, majority | generation 1 | 0.99 | 0.98 | 0.96 | 0.87 | 0.64 | 0.24 | 0.00 | 0.94 |
+| Fixed, K 3, majority, q 0.20 | generation 1 | 0.91 | 0.87 | 0.79 | 0.38 | 0.00 | 0.00 | 0.00 | 0.79 |
+| Fixed, K 3, majority + 10% real | generation 1 | 0.99 | 0.97 | 0.95 | 0.84 | 0.65 | 0.00 | 0.00 | 0.93 |
+| Fixed, K 3, all | all generations | 1.00 | 1.00 | 1.00 | 0.99 | 0.96 | 0.00 | 0.00 | 1.00 |
+| Fixed, K 3, majority | all generations | 1.00 | 1.00 | 1.00 | 1.00 | 0.98 | 0.00 | 0.00 | 1.00 |
+| Fixed, K 3, any | all generations | 1.00 | 1.00 | 1.00 | 1.00 | 0.99 | 0.79 | 0.01 | 1.00 |
+| Fixed, K 5, majority | all generations | 1.00 | 1.00 | 1.00 | 1.00 | 0.96 | 0.00 | 0.00 | 1.00 |
+| Peer, K 3, all | all generations | 0.92 | 0.88 | 0.86 | 0.63 | 0.31 | 0.03 | 0.00 | 0.92 |
+| Peer, K 3, majority | all generations | 0.94 | 0.94 | 0.89 | 0.79 | 0.51 | 0.13 | 0.00 | 0.94 |
+| Fixed, K 3, majority, q 0.20 | all generations | 1.00 | 1.00 | 1.00 | 0.99 | 0.00 | 0.00 | 0.00 | 1.00 |
+| Fixed, K 3, majority + 10% real | all generations | 0.99 | 0.99 | 0.98 | 0.96 | 0.78 | 0.00 | 0.00 | 0.98 |
+
+"All generations" is, per seed, the mean over the generations in which the cluster still had candidates. With fixed
+verifiers the overall acceptance rises from 0.90–0.96 in generation 1 to above 0.99 from generation 5 on: once the
+model has lost what the verifiers reject, almost nothing more is rejected.
+
+What the fixed verifiers knew about the 1% cluster: the 1,000 real training points contain 5–18 points of it (median
+9, 3-std rule), so each of 3 verifiers saw 0–9 of them (median 3) and each of 5 verifiers 0–7 (median 2). With 3
+verifiers, all 3 covered the 1% cluster in 11 seeds, 2 in 7 seeds and 1 in 2 seeds. A covering verifier still
+describes the cluster badly: its component for the 1% cluster has a median 35% of the true cluster's area [25–75%:
+10–75%], because it is fitted to a few points (2–9, median 3). The 3 verifiers together, with majority, accept a median 1% [0%, 19%] of real test points of the 1%
+cluster.
+
+**Main findings**
+
+- **Verification is selection, and it removes rare data at once (H1 supported).** In the first verification, acceptance
+  falls with cluster weight in every condition (fixed, K 3, majority: 0.99 for the 39% cluster, 0.85 for 7%, 0.61 for
+  3%, 0.00 for 1%). With fixed verifiers and q = 0.05 the 1% cluster goes extinct at a median generation of 1 to 4.5
+  and is extinct 85–100% of the time (no prevention: generation 39, 49%). The 7% cluster's late share falls to
+  0.29–0.58 (no prevention: 1.21).
+- **The loss is front-loaded, not steady (H2 not supported).** The first verification removes what the verifiers
+  reject (the 1% cluster at generation 1, as predicted, and most of the 3% cluster: half-life 1–2 generations with
+  all, majority and K 5). After
+  that the model sits inside the verifiers' approved region and acceptance rises above 0.99, so verification removes
+  almost nothing more. The 3% cluster then dies slowly by ordinary drift (median extinction 29–41 instead of the
+  predicted 6–15), and the 7% cluster survives in 11–12 of 20 seeds (predicted to die within 25–60 generations).
+- **A stricter rule loses rare data faster, but no rule preserves the 1% cluster (H3 supported for the 3% and 1%
+  clusters, not for the 7% cluster).** In generation 1 the all rule rejects 10% of candidates, between the 5% of one
+  verifier and the 14% expected for independent verifiers. 3% cluster acceptance: 0.36 (all), 0.61 (majority), 0.80
+  (any); median extinction 29, 41 and 83. Even with any, the 1% cluster is extinct 85% of the time. For the 7%
+  cluster the order is reversed (late share 0.58, 0.46, 0.29).
+- **What fixed verifiers know does not protect the 1% cluster (H4 not supported as stated; the K = 5 part supported).**
+  Even when all 3 verifiers cover the 1% cluster, majority acceptance of it in generation 1 is a median 0.06, and the
+  cluster dies at generation 1 whatever the coverage. A verifier fitted to a few points of a cluster (median 3)
+  learns only a small patch of it. Under any, seeds with more 1% points in the training data keep the cluster a little longer (rank
+  correlation 0.65 between the number of 1% points and the extinction generation), but it still dies by a median
+  generation of 4.5. Splitting the real data into 5 parts instead of 3 is worse for the 3% cluster (acceptance 0.49 vs
+  0.61, extinction 23.5 vs 41).
+- **Peer verifiers collapse the model like repeated quality filtering (H5 supported).** Every generation they reject
+  6–8% of the model's own samples, always its least likely ones. All three rare clusters die (7% cluster at a median
+  generation of 10 with all, 18.5 with majority), and the model ends almost on a point: total variance 2.1 and 5.6
+  (real data 25.0), coverage 0.003 and 0.005, distance 6.6 and 6.2, close to the quality filter (6.8) and more than
+  twice no prevention (2.9). The all rule collapses faster than majority.
+- **Likelihood goes up while diversity goes down (H6 supported in direction, not in size).** Every verification
+  condition ends with a log-likelihood above real data (−2.4 to −3.1 against −3.53). With fixed verifiers there is no
+  collapse to a point (total variance 21–22), unlike peer verifiers and quality filtering. But the loss of diversity
+  is much larger than predicted: final coverage 0.33–0.41, below no prevention (0.51), and distance 3.1–3.4, slightly
+  above no prevention (2.9). The approved region of the fixed verifiers is narrower than the true clusters, and later
+  generations drift further without being corrected. With q = 0.20 the 3% and 1% clusters are gone at generation 1 as
+  predicted, but the 7% cluster survives longer than predicted (extinct in 12 of 20 seeds, median generation 85.5).
+- **Fresh real data does not undo the selection (H7 supported).** With 10% fresh real data, the 1% cluster settles at
+  0.05 of its true weight and the 3% cluster at 0.33 (equilibrium share), against 0.81 and 0.79 with the same real
+  data and no verification. The verifiers reject almost every 1% sample the model learns from the 100 real points
+  (median acceptance 0.00), so the 1% cluster lives only from the real points themselves. Sample quality stays close to real data
+  (coverage 0.92, distance 1.30), so the damage is mainly to rare data. Experiment 4's quality filter with the same 10%
+  of real data kept the 1% cluster at 0.07 (late share), about the same.
+
+**Answer for SQ2 / SQ3 so far**
+
+- SQ2: verification by a committee of likelihood-based verifiers does not preserve rare data. With fixed verifiers
+  trained on real data it removes the 1% cluster at the first verification whatever the rule, and the 3% cluster
+  faster than no prevention with the all and majority rules. It is milder than quality filtering only because it rejects a fixed region instead
+  of a fixed share, so typical clusters survive. Peer verifiers trained on model output are as harmful as quality
+  filtering. Strategies that let a steady stream of real data through, unfiltered, remain the only ones that keep the
+  1% cluster.
+- SQ3: verification improves likelihood-based quality (log-likelihood and density at or above real data) while
+  coverage and distance get worse than with no prevention. As in Experiment 4, a likelihood or density measure alone
+  would rate the verified models as better than real data.
+
+**Limitations and next steps**
+
+- The verifiers are density models that score likelihood. Verifiers that judge correctness (classifiers, reward
+  models, as in Feng et al. 2025) may behave differently, but any verifier that scores how typical a sample is should
+  penalise rare data in the same way.
+- The fixed verifiers were trained on small parts of the 1,000 real points (0–9 points of the 1% cluster each,
+  median 3).
+  Verifiers trained on all 1,000 points, or on a larger real set, would see more of the rare clusters. A threshold
+  per component, or per cluster, instead of one threshold per verifier would not punish rare clusters for being rare.
+- The rejection is a hard yes/no. A soft version (accept each sample with a probability that grows with its score, as
+  in Drayson et al. 2025) is the natural next test.
+- The baselines were rerun on this computer; they reproduce Experiment 3 exactly but differ from the Experiment 4 runs
+  (made on another computer) in the last digits, which leads to different runs seed by seed. Figure D shows the other
+  Experiment 4 quality filters from the other computer for comparison only.
+- Only the 2D testbed. Next: repeat on MNIST.
+
+**Figures**
+
+- Figure A: survival (share of seeds in which the 1% and 3% clusters have not yet gone extinct) and presence (share of
+  seeds in which the cluster is present in that generation), one line per condition.
+- Figure B: median share / true weight of each rare cluster over generations.
+- Figure C: share of candidates accepted per true cluster, off-distribution and overall, per condition: mean over all
+  generations (top) and generation 1 (bottom).
+- Figure D: final log-likelihood and coverage against the late share of the 1% and 3% clusters, with the Experiment 4
+  quality filters for comparison.
+- Figure E: distance to real data (Wasserstein-2) over generations, with the noise floors of fresh real data and of
+  the 1,000 training points.
+- Figure F: fixed verifiers, one point per seed: late share, extinction generation and generation-1 acceptance of the
+  1% cluster against the number of its points in the training data and the number of verifiers covering it.
+
+**Other changes to the planning doc**
+
+- Strategies table, Strategy 5 (multi-agent verification): settings as run: K = 3 or 5 Gaussian mixture verifiers
+  (same settings as the main model), fixed (trained once on disjoint parts of the original real data) or peer
+  (retrained every generation on model samples), threshold at the q = 0.05 (or 0.20) quantile of each verifier's own
+  training log-likelihoods, rule all, majority or any, candidates drawn until 1,000 are approved, optional 10% fresh
+  real data.
+- Priority list: multi-agent verification: done (2D testbed, 27 Oct 2026).
+
+---
+
 ### Update 22 Oct 2026 — Experiment 4: quality filtering
 
 **Status**
@@ -331,6 +603,84 @@ candidates; "off" = points far from every cluster):
 
 ---
 
+### Update 21 Oct 2026 — Experiment 3: real data injection (how much fresh real data is enough?)
+
+**What was done**
+
+We tested Strategy 1, real data injection, on the 2D testbed (6 clusters, 39/30/20/7/3/1%, rare = 7/3/1%). Every
+generation the next model trains on 1,000 points: a fraction x of **fresh** real data (newly drawn from the true
+mixture, never reused) and the rest samples from the current model. We varied x:
+
+- x = 0: no prevention (lower bound),
+- x = 0.05, 0.10, 0.25: 50, 100 and 250 fresh real points per generation,
+- x = 1: only fresh real data (upper bound).
+
+20 seeds, 100 generations, 1,000 points per generation. Everything else as in Experiment 1 (50 random starts, 3-std
+counting rule, share divided by the true weight). The first model (generation 0) is the same for every x within a
+seed, so differences between x come from the injected data only. This is the "fresh data loop" of Alemohammad et al.
+(2024); Bertrand et al. (2024) study the same mix but reuse the original real data (notes in
+`docs/real_data_injection_notes.md`).
+
+**Results**
+
+Same metrics as Experiment 2. Extinction: median generation (seeds that never went extinct out of 20). "Time
+extinct": share of generations in which the cluster was below 0.1%. "Late share": share / true weight averaged over
+generations 51–100, median over seeds (1.0 = fully preserved). Real data used: real points in training sets over the
+whole run.
+
+| x (fresh real share) | 3% cluster: extinction (never extinct) | 1% cluster: extinction (never extinct) | 1% cluster: time extinct | 3% cluster: late share | 1% cluster: late share | Real data used | Final Wasserstein-2 |
+|---|---|---|---|---|---|---|---|
+| 0 (no prevention) | 64.5 (8 of 20) | 39 (7 of 20) | 49% | 0.14 | 0.00 | 1,000 | 2.87 ± 0.68 |
+| 0.05 | never (19 of 20) | 24.5 (1 of 20) | 30% | 1.06 | 0.35 | 6,000 | 1.45 ± 0.36 |
+| 0.10 | never (20 of 20) | 32.5 (1 of 20) | 18% | 0.88 | 0.56 | 11,000 | 0.98 ± 0.29 |
+| 0.25 | never (20 of 20) | 41 (3 of 20) | 4% | 1.00 | 0.93 | 26,000 | 0.83 ± 0.27 |
+| 1 (fresh real only) | never (20 of 20) | never (14 of 20) | 0% | 0.97 | 1.00 | 101,000 | 0.73 ± 0.22 |
+
+The fresh noise floor is 0.64. The 7% cluster never goes extinct for any x > 0 (late share 0.88–1.02). As in
+Experiment 2, with fresh data a cluster can drop to zero for a generation and come back, so for x > 0 "time extinct"
+and "late share" are the better comparison than the first extinction.
+
+What the numbers say:
+- A small amount of fresh real data is enough for the 7% and 3% clusters: with 5% fresh data (50 points per
+  generation) the 3% cluster stays at its true weight (late share 1.06) instead of dying (0.14), and never goes
+  extinct in 19 of 20 seeds.
+- The 1% cluster needs much more. Its late share rises steadily with x: 0.00, 0.35, 0.56, 0.93, 1.00, and the time it
+  spends extinct falls from 49% to 30%, 18%, 4% and 0%. About 25% fresh data per generation keeps it close to its
+  true weight. The rarer the data, the more fresh real data is needed to protect it.
+- The distance to the real data follows the same pattern: 2.87 without prevention, 1.45 at 5%, then close to the
+  noise floor from 10–25% on (0.98, 0.83; floor 0.64).
+- This fits Experiment 2: plain web mixing (about 50% real) kept the 1% cluster at 0.95 and 95% real at 0.98, between
+  our x = 0.25 (0.93) and x = 1 (1.00). x = 1 matches the fresh-real baseline of Experiment 2 (late share 1.00 vs 0.98,
+  never extinct in 14 vs 15 of 20 seeds).
+- Real-data cost: protecting the 3% cluster costs about 6,000 real points over 100 generations; protecting the 1%
+  cluster costs about 26,000, four times as much.
+
+Notes:
+- The x = 0 runs are a second set of no-prevention runs, not a copy of Experiment 1. On one computer x = 0 reproduces
+  no prevention exactly, but Experiment 1 was run on a different computer, and tiny rounding differences grow over
+  the generations until seeds go different ways. The two runs agree within chance (3% cluster: never extinct in 8 vs
+  6 seeds; 1% cluster late share 0.00 vs 0.01; final Wasserstein-2 2.87 in both). The 7% cluster ends higher here
+  (late share 1.21), partly because a model component that drifted away from its own cluster gets counted as the 7%
+  cluster.
+- Rare shares are summarised by the median, following the figure rule from the Experiment 1 update. The mean was
+  misleading: at x = 0 a few seeds count a stray component as a rare cluster at up to 23 times its weight, which made
+  the mean look like the rare clusters were preserved.
+- Code: `real_data_injection(x)` in `src/strategies.py` replaces the earlier `real_injection(frac)` (same mix, but
+  real and synthetic points are shuffled together). The Experiment 2 baseline "real injection 95%" was run with the
+  old version.
+
+Runtime: 20 seeds × 5 values of x took 43 minutes on 10 parallel processes (about 4.5 minutes per seed with one
+thread each).
+
+**Still to do**
+
+- Fill in the gap between x = 0.25 and x = 1 (e.g. x = 0.5) and below 0.05 (e.g. 0.01, 0.02) to find the smallest x
+  that keeps each rare cluster.
+- Run the same x values with reused instead of fresh real data (`real_reuse_injection`, the Bertrand et al. setting),
+  to see whether fresh data is really needed or reusing the original 1,000 points is enough.
+- Repeat with the rarer setting (rarest cluster 0.5%) and on MNIST.
+
+---
 ### Update 17 Oct 2026 — Experiment 2: provenance filtering
 
 **What was done**
