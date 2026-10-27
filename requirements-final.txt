@@ -1,0 +1,10 @@
+# Exact versions of the final rerun (scripts/run_all.sh), Python 3.11, native arm64 (Apple M1).
+# Create: CONDA_SUBDIR=osx-arm64 conda create -n mlr-final python=3.11 && conda activate mlr-final
+#         pip install -r requirements-final.txt
+numpy==1.26.4
+scipy==1.13.1
+scikit-learn==1.5.2
+POT==0.9.5
+matplotlib==3.9.2
+prdc==0.2
+pytest==8.3.3

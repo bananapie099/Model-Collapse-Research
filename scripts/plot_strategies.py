@@ -91,6 +91,7 @@ CONDITIONS = [
      "biased detector acc 0.95", "#8c564b", "-."),
     ("provenance_trained", "results/exp2_provenance/provenance_trained", "trained detector (MLP)", "#9467bd", "-"),
     ("real_injection0.95", "results/exp2_provenance/real_injection0.95", "real injection 95%", "#17becf", "--"),
+    ("real_data_injection0.95", "results/exp2_provenance/real_data_injection0.95", "real injection 95%", "#17becf", "--"),
     ("fresh_real", "results/exp2_provenance/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 EXP4_RESULTS = ROOT / "results" / "exp4_quality"
@@ -802,16 +803,27 @@ def figure_extinction(conditions, config, out, hl, ex):
     plt.close(fig)
 
 
+# Results root for the default condition folders ("results/..." in the condition lists) and the reference points;
+# set by --root (e.g. results_final for scripts/run_all.sh).
+RESULTS_ROOT = "results"
+
+
+def at_root(folder):
+    """A default condition folder ("results/...") under RESULTS_ROOT, relative to the repository root."""
+    folder = str(folder)
+    return Path(RESULTS_ROOT + folder[len("results"):] if folder.startswith("results/") else folder)
+
+
 def load_reference_points(config):
     """(label, runs, marker) for the Experiment 3 x values and the Experiment 4 conditions that have results."""
     out = []
-    exp3 = ROOT / "results" / "real_data_injection"
+    exp3 = ROOT / at_root("results/real_data_injection")
     for d in sorted(exp3.glob("x*"), key=lambda p: float(p.name[1:])):
         if any(d.glob("seed*")):
             out.append((f"Exp 3: {float(d.name[1:]):g}% fresh real", load_runs(d), "s"))
     for name, folder, *_ in EXP4_CONDITIONS:
-        if name.startswith("quality") and any((ROOT / folder).glob("seed*")):
-            out.append((f"Exp 4: {style(name)[0]}", load_runs(ROOT / folder), "^"))
+        if name.startswith("quality") and any((ROOT / at_root(folder)).glob("seed*")):
+            out.append((f"Exp 4: {style(name)[0]}", load_runs(ROOT / at_root(folder)), "^"))
     return out
 
 
@@ -1078,7 +1090,7 @@ def main_exp5(conditions, folders, config, args, hl, ex, rarest_two):
     tables = figure_acceptance(conditions, config, args.figures / "fig_c_acceptance.png")
     comparison = {}
     if not args.conditions:  # the default set: add the Experiment 4 quality filters to the trade-off figure
-        comparison = load_conditions([(name, Path(folder)) for name, folder, *_ in EXP5_EXP4_COMPARISON])
+        comparison = load_conditions([(name, at_root(folder)) for name, folder, *_ in EXP5_EXP4_COMPARISON])
     figure_tradeoff({**conditions, **comparison}, config, args.figures / "fig_d_quality_vs_rare.png")
     figure_c(conditions, args.figures / "fig_e_wasserstein.png", train_floor=True)
     figure_verifier_coverage(conditions, folders, config, args.figures / "fig_f_verifier_coverage.png", ex)
@@ -1102,16 +1114,22 @@ def main():
     parser.add_argument("--figures", type=Path, default=None, help="default: figures/exp2_provenance or exp4_quality")
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD)
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD)
+    parser.add_argument("--root", default="results",
+                        help="results root that replaces results/ in the default condition folders, the reference "
+                             "points and the default --results (e.g. results_final)")
+    parser.add_argument("--figures-root", default="figures", help="figures root for the default --figures")
     args = parser.parse_args()
+    global RESULTS_ROOT
+    RESULTS_ROOT = args.root
     results, folder, default = {"exp2": (RESULTS, "exp2_provenance", CONDITIONS),
                                 "exp4": (EXP4_RESULTS, "exp4_quality", EXP4_CONDITIONS),
                                 "exp5": (EXP5_RESULTS, "exp5_verification", EXP5_CONDITIONS),
                                 "exp6": (EXP6_RESULTS, "exp6_retrieval", EXP6_CONDITIONS)}[args.experiment]
-    args.results = args.results or results
-    args.figures = args.figures or ROOT / "figures" / folder
+    args.results = args.results or ROOT / at_root(results.relative_to(ROOT))
+    args.figures = args.figures or ROOT / args.figures_root / folder
 
     pairs = ([(c.split("=", 1)[0], Path(c.split("=", 1)[1])) for c in args.conditions] if args.conditions
-             else [(name, Path(folder)) for name, folder, *_ in default])
+             else [(name, at_root(folder)) for name, folder, *_ in default])
     conditions = load_conditions(pairs)
     config = GMMConfig.from_dict(next(iter(conditions.values()))[0]["samples"])
     hl, ex = args.half_life_threshold, args.extinction_threshold

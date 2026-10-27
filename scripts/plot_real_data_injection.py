@@ -23,6 +23,7 @@ generation, half life and total real samples per x and rare cluster -> <results>
 
 import argparse
 import csv
+import json
 import sys
 from pathlib import Path
 
@@ -71,13 +72,26 @@ def summary(values, stat, axis=0):
     return m, m - sd, m + sd
 
 
+def injection_fraction(folder, samples):
+    """x of a run folder: samples.npz's x (run_real_data_injection.py), else condition.json of run_strategies.py
+    (real_data_injection: frac; no_prevention: 0)."""
+    if "x" in samples:
+        return float(samples["x"])
+    condition = json.loads((folder / "condition.json").read_text())
+    if condition["strategy"] == "no_prevention":
+        return 0.0
+    if condition["strategy"] == "real_data_injection":
+        return float(condition["frac"])
+    raise ValueError(f"{folder} is not a real data injection run")
+
+
 def load_experiment(results_dir):
-    """{x: list of runs} for every x*/ folder, sorted by x (x is read from samples.npz)."""
+    """{x: list of runs} for every x*/ folder (folders may be symlinks to shared baselines), sorted by x."""
     groups = {}
     for d in results_dir.glob("x*"):
         if d.is_dir():
             runs = load_runs(d)
-            groups[float(runs[0]["samples"]["x"])] = runs
+            groups[injection_fraction(d, runs[0]["samples"])] = runs
     if not groups:
         raise FileNotFoundError(f"no x*/ folders in {results_dir}")
     return dict(sorted(groups.items()))
