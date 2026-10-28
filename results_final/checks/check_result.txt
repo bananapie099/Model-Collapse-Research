@@ -1,0 +1,7 @@
+quality_self_keep1 seed0: metrics.csv byte-identical to no prevention
+quality_self_keep1 seed1: metrics.csv byte-identical to no prevention
+real_data_injection0 seed0: metrics.csv byte-identical to no prevention
+real_data_injection0 seed1: metrics.csv byte-identical to no prevention
+retrieval_uniform_m500_frac0_s0.5 seed0: metrics.csv byte-identical to no prevention
+retrieval_uniform_m500_frac0_s0.5 seed1: metrics.csv byte-identical to no prevention
+all trivial settings reproduce no prevention exactly

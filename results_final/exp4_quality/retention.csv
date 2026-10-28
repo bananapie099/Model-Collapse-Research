@@ -1,0 +1,8 @@
+condition,cluster 0,cluster 1,cluster 2,cluster 3,cluster 4,cluster 5,off-distribution
+quality_self_keep0.9,0.877,0.869,0.839,0.841,0.709,0.048,0.000
+quality_self_keep0.75,0.724,0.697,0.661,0.543,0.000,0.000,0.000
+quality_self_keep0.5,0.483,0.458,0.391,0.000,0.000,0.000,0.000
+quality_self_keep0.25,0.252,0.204,0.032,0.000,0.000,0.000,0.000
+quality_reference_keep0.75,0.757,0.575,0.430,0.120,0.000,0.000,0.000
+quality_reference_keep0.5,0.505,0.313,0.165,0.000,0.000,0.000,0.000
+quality_self_keep0.5_real0.1,0.309,0.219,0.008,0.000,0.001,0.004,0.000
