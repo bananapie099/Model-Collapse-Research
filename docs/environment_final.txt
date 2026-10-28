@@ -1,0 +1,113 @@
+# Environment of the final rerun (scripts/run_all.sh), written 2026-10-28.
+# conda env 'mlr-final' (CONDA_SUBDIR=osx-arm64, native Apple Silicon), Python 3.11.13 arm64
+# CPU: Apple M1, 8 physical / 8 logical cores, 8 GB RAM
+# OS: macOS 15.7.4 (build 24G517), Darwin 24.6.0
+# Threads: OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1, POT_BACKEND_DISABLE_TENSORFLOW=1
+#
+# pip freeze:
+cloudpickle==3.1.2
+contourpy==1.3.3
+cycler==0.12.1
+fonttools==4.68.0
+iniconfig==2.3.1
+joblib==1.6.0
+kiwisolver==1.5.1
+matplotlib==3.9.2
+numpy==1.26.4
+packaging==26.3
+pillow==13.0.0
+pluggy==1.7.0
+POT==0.9.5
+prdc==0.2
+pyparsing==3.3.3
+pytest==8.3.3
+python-dateutil==3.0.0
+scikit-learn==1.5.2
+scipy==1.13.1
+six==1.17.0
+threadpoolctl==3.7.0
+tzdata==2026.5
+
+# numpy.show_config():
+# /opt/anaconda3/envs/mlr-final/lib/python3.11/site-packages/numpy/__config__.py:155: UserWarning: Install `pyyaml` for better output
+#   warnings.warn("Install `pyyaml` for better output", stacklevel=1)
+# {
+#   "Compilers": {
+#     "c": {
+#       "name": "clang",
+#       "linker": "ld64",
+#       "version": "14.0.0",
+#       "commands": "cc",
+#       "args": "-fno-strict-aliasing, -DBLAS_SYMBOL_SUFFIX=64_, -DHAVE_BLAS_ILP64",
+#       "linker args": "-fno-strict-aliasing, -DBLAS_SYMBOL_SUFFIX=64_, -DHAVE_BLAS_ILP64"
+#     },
+#     "cython": {
+#       "name": "cython",
+#       "linker": "cython",
+#       "version": "3.0.8",
+#       "commands": "cython"
+#     },
+#     "c++": {
+#       "name": "clang",
+#       "linker": "ld64",
+#       "version": "14.0.0",
+#       "commands": "c++",
+#       "args": "-DBLAS_SYMBOL_SUFFIX=64_, -DHAVE_BLAS_ILP64",
+#       "linker args": "-DBLAS_SYMBOL_SUFFIX=64_, -DHAVE_BLAS_ILP64"
+#     }
+#   },
+#   "Machine Information": {
+#     "host": {
+#       "cpu": "aarch64",
+#       "family": "aarch64",
+#       "endian": "little",
+#       "system": "darwin"
+#     },
+#     "build": {
+#       "cpu": "aarch64",
+#       "family": "aarch64",
+#       "endian": "little",
+#       "system": "darwin"
+#     }
+#   },
+#   "Build Dependencies": {
+#     "blas": {
+#       "name": "openblas64",
+#       "found": true,
+#       "version": "0.3.23.dev",
+#       "detection method": "pkgconfig",
+#       "include directory": "/opt/arm64-builds/include",
+#       "lib directory": "/opt/arm64-builds/lib",
+#       "openblas configuration": "USE_64BITINT=1 DYNAMIC_ARCH=1 DYNAMIC_OLDER= NO_CBLAS= NO_LAPACK= NO_LAPACKE= NO_AFFINITY=1 USE_OPENMP= SANDYBRIDGE MAX_THREADS=3",
+#       "pc file directory": "/usr/local/lib/pkgconfig"
+#     },
+#     "lapack": {
+#       "name": "dep4350285776",
+#       "found": true,
+#       "version": "1.26.4",
+#       "detection method": "internal",
+#       "include directory": "unknown",
+#       "lib directory": "unknown",
+#       "openblas configuration": "unknown",
+#       "pc file directory": "unknown"
+#     }
+#   },
+#   "Python Information": {
+#     "path": "/private/var/folders/76/zy5ktkns50v6gt5g8r0sf6sc0000gn/T/cibw-run-iyy0yn4s/cp311-macosx_arm64/build/venv/bin/python",
+#     "version": "3.11"
+#   },
+#   "SIMD Extensions": {
+#     "baseline": [
+#       "NEON",
+#       "NEON_FP16",
+#       "NEON_VFPV4",
+#       "ASIMD"
+#     ],
+#     "found": [
+#       "ASIMDHP"
+#     ],
+#     "not found": [
+#       "ASIMDFHM"
+#     ]
+#   }
+# }

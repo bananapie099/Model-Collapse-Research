@@ -8,3 +8,4 @@ results/exp6_retrieval/**/samples.npz
 results/exp6_retrieval_pilot/
 results/exp5_verification/**/samples.npz
 results/exp5_verification_pilot/
+results_final/**/samples.npz

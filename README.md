@@ -74,10 +74,46 @@ Every run is seeded (one master seed per run, independent streams spawned from i
 reproducible only on the same machine with the same library versions**. On another machine or with other versions
 (numpy, scipy, scikit-learn, POT, BLAS), last-digit differences in an EM fit or a Wasserstein distance are amplified
 by the recursion, and individual seeds drift apart after a few generations. Results then agree in distribution
-across seeds, not seed by seed (see the checks under Experiments 3 and 4). The final runs will therefore all be made
-on one machine. `docs/environment.txt` records the environment of the Experiment 4 runs; its header lists the
+across seeds, not seed by seed (see the checks under Experiments 3 and 4). The final results were therefore all
+rerun on one machine (below). `docs/environment.txt` records the environment of the Experiment 4 runs; its header lists the
 package versions actually imported, which differ from the `pip freeze` lines for numpy and matplotlib in that
 environment.
+
+**Final rerun (`results_final/`, `figures_final/`).** To have every experiment from one machine and one set of
+library versions, all conditions of Experiments 1-6 were rerun with `scripts/run_all.sh` on one computer (Apple M1,
+macOS 15.7, native arm64 Python 3.11 in the conda environment `mlr-final`; exact versions in `requirements-final.txt`,
+full `pip freeze`, CPU, OS and numpy BLAS configuration in `docs/environment_final.txt`):
+
+```bash
+CONDA_SUBDIR=osx-arm64 conda create -n mlr-final python=3.11 && conda activate mlr-final
+pip install -r requirements-final.txt
+mkdir -p logs/results_final && nohup bash scripts/run_all.sh > logs/results_final/run_all.log 2>&1 &
+```
+
+- **Determinism**: every job runs with `OMP_NUM_THREADS=OPENBLAS_NUM_THREADS=MKL_NUM_THREADS=VECLIB_MAXIMUM_THREADS=1`
+  and `POT_BACKEND_DISABLE_TENSORFLOW=1`; parallelism only through 4 separate processes (`xargs -P 4`), and the Mac is
+  kept awake with `caffeinate -i`. Before the run, no prevention for seeds 0 and 1 (G = 20) was run twice: the
+  `metrics.csv` and `run_info.json` files were byte-identical. The script checks that the installed versions match
+  `requirements-final.txt` and stops otherwise.
+- **Settings** as in the experiment sections below (20 seeds, G = 100, n = 1,000). The baselines used by several
+  experiments (no prevention, fresh real data, 10% and 25% fresh real injection) run once in
+  `results_final/baselines`, with Wasserstein-2 every generation and the quality metrics every 5 generations (the union
+  of the experiments' settings; neither measurement draws random numbers, so the shares do not depend on it). The
+  experiment folders link to them (relative symlinks), as do Experiment 3's `x0`, `x10`, `x25` and Experiment 5's
+  `quality_self_keep0.5` (-> Experiment 4). Experiment 3's `x5` and `x100` are run with `run_strategies.py`
+  (`real_data_injection`, the same strategy and random streams as `run_real_data_injection.py`).
+- **Checks**: `results_final/checks` holds runs with trivial settings (quality filtering keep = 1, injection frac = 0,
+  retrieval frac = 0; seeds 0 and 1, G = 100); `scripts/final_checks.py` confirms that their `metrics.csv` is
+  byte-identical to no prevention (`results_final/checks/check_result.txt`).
+- **Figures and tables** are regenerated from `results_final` into `figures_final/<experiment>` and the
+  `summary.csv` files in `results_final/<experiment>` (`plot_strategies.py --root results_final --figures-root
+  figures_final`). `docs/final_vs_previous.md` compares the main numbers of every condition with the previous runs in
+  `results/` (Mann-Whitney test per condition and metric; `scripts/compare_final.py`).
+- **Runtime** on the Apple M1 (8 GB), 4 processes: the 159 jobs (786 seed runs) took 2 h 20 min wall time (8,403 s; about 9.3 h of process time), plus a few minutes for the checks, figures and comparison. `docs/final_vs_previous.md`: 3 of 232 old-vs-new Mann-Whitney tests give p < 0.05, fewer than the about 12 expected by chance, so the final rerun agrees statistically with the previous runs.
+
+The earlier runs in `results/` stay as they were: Experiments 1, 2, 4 and 6 on this computer with the Intel Anaconda
+Python 3.8 under Rosetta (numpy 1.20.1, scikit-learn 1.3.2; `docs/environment.txt`), Experiments 3 and 5 on another
+computer (WSL2; Python 3.12, numpy 2.4.6 and scikit-learn 1.9.0 for Experiment 5). They agree with the final rerun in distribution, not seed by seed.
 
 Each seed folder also has a small `run_info.json` (seed, n per generation, noise floors, mixture config), written by
 `save_results`, or by `scripts/write_run_info.py` for older runs. `plot_strategies.py` falls back to it when

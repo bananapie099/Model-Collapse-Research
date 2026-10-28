@@ -1,0 +1,182 @@
+{
+ "noise_floor_train": 0.42859064092883925,
+ "noise_floor_fresh": 0.4615733029184202,
+ "noise_floor_fresh_true_loglik": -3.523696981282853,
+ "noise_floor_fresh_density": 1.0039,
+ "noise_floor_fresh_coverage": 0.974,
+ "noise_floor_fresh_total_variance": 25.306851747939096,
+ "seed": 10,
+ "n_generations": 100,
+ "n_samples": 1000,
+ "means": [
+  [
+   5.0,
+   0.0
+  ],
+  [
+   -2.499999999999999,
+   4.330127018922194
+  ],
+  [
+   -2.500000000000002,
+   -4.330127018922192
+  ],
+  [
+   2.5000000000000004,
+   4.330127018922193
+  ],
+  [
+   -5.0,
+   6.123233995736766e-16
+  ],
+  [
+   2.5000000000000004,
+   -4.330127018922193
+  ]
+ ],
+ "covs": [
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ],
+  [
+   [
+    0.5,
+    0.0
+   ],
+   [
+    0.0,
+    0.5
+   ]
+  ]
+ ],
+ "weights": [
+  0.39,
+  0.3,
+  0.2,
+  0.07,
+  0.03,
+  0.01
+ ],
+ "rare_idx": [
+  3,
+  4,
+  5
+ ],
+ "condition": "retrieval_uniform_m100_frac0.25_s0.5",
+ "settings": {
+  "strategy": "retrieval",
+  "frac": 0.25,
+  "detector": "symmetric",
+  "acc": 0.95,
+  "r": 0.5,
+  "n_pool": 1500,
+  "scorer": "self",
+  "keep": 0.5,
+  "real_frac": 0.0,
+  "mode": "uniform",
+  "m": 100,
+  "s": 0.5,
+  "alpha": 0.5,
+  "reuse_pool": "all",
+  "verifier": "fixed",
+  "k": 3,
+  "rule": "majority",
+  "q": 0.05,
+  "verifier_n_init": null,
+  "generations": 100,
+  "n_samples": 1000,
+  "w2_every": 5,
+  "quality_every": 5
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ],
+  "detector": [
+   4
+  ],
+  "filter": [
+   5
+  ],
+  "reference": [
+   6
+  ],
+  "bank": [
+   10
+  ],
+  "retrieval": [
+   11
+  ],
+  "verifier": [
+   7
+  ],
+  "candidate": [
+   8
+  ]
+ },
+ "bank_m": 100,
+ "bank_counts": [
+  48,
+  30,
+  11,
+  8,
+  1,
+  2
+ ]
+}

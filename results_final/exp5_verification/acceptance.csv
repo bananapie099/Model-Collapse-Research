@@ -1,0 +1,17 @@
+condition,generations,cluster 0,cluster 1,cluster 2,cluster 3,cluster 4,cluster 5,off-distribution,overall
+verification_fixed_k3_all_q0.05,all generations,0.998,0.998,0.997,0.994,0.980,0.000,0.000,0.997
+verification_fixed_k3_majority_q0.05,all generations,0.999,0.999,0.998,0.996,0.986,0.000,0.000,0.998
+verification_fixed_k3_any_q0.05,all generations,0.999,0.999,0.998,0.997,0.995,0.781,0.008,0.998
+verification_fixed_k5_majority_q0.05,all generations,0.999,0.998,0.998,0.995,0.951,0.000,0.000,0.998
+verification_peer_k3_all_q0.05,all generations,0.885,0.929,0.864,0.635,0.308,0.026,0.000,0.924
+verification_peer_k3_majority_q0.05,all generations,0.945,0.917,0.891,0.836,0.490,0.122,0.000,0.940
+verification_fixed_k3_majority_q0.2,all generations,0.998,0.996,0.996,0.988,0.000,0.000,0.000,0.996
+verification_fixed_k3_majority_q0.05_real0.1,all generations,0.992,0.991,0.983,0.960,0.769,0.000,0.000,0.982
+verification_fixed_k3_all_q0.05,generation 1,0.973,0.956,0.923,0.746,0.355,0.000,0.000,0.900
+verification_fixed_k3_majority_q0.05,generation 1,0.985,0.976,0.953,0.849,0.613,0.000,0.000,0.937
+verification_fixed_k3_any_q0.05,generation 1,0.993,0.988,0.975,0.925,0.798,0.509,0.000,0.962
+verification_fixed_k5_majority_q0.05,generation 1,0.980,0.965,0.940,0.814,0.491,0.000,0.000,0.920
+verification_peer_k3_all_q0.05,generation 1,0.978,0.966,0.937,0.808,0.494,0.036,0.000,0.923
+verification_peer_k3_majority_q0.05,generation 1,0.987,0.979,0.959,0.859,0.639,0.244,0.000,0.941
+verification_fixed_k3_majority_q0.2,generation 1,0.905,0.866,0.800,0.377,0.000,0.000,0.000,0.792
+verification_fixed_k3_majority_q0.05_real0.1,generation 1,0.986,0.974,0.949,0.839,0.653,0.000,0.000,0.934
