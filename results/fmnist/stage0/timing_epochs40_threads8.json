@@ -1,0 +1,15 @@
+{
+ "epochs": 40,
+ "threads": 8,
+ "device": "cpu",
+ "train_s": 121.82683420181274,
+ "evaluate_s": 6.200676679611206,
+ "next_training_set_s": 1.0841948986053467,
+ "noise_floors_s": 7.882013320922852,
+ "per_generation_s": 129.1117057800293,
+ "peak_rss_gb": 1.746848,
+ "estimate_stage1_serial_h": 7.553410651948717,
+ "estimate_7x5x21_serial_h": 26.43693728182051,
+ "fid": 78.9789624230454,
+ "coverage": 0.4473684210526316
+}

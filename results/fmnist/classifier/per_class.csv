@@ -1,0 +1,11 @@
+class,name,type,true_weight,accuracy,reference_share,reference_share_over_weight
+0,T-shirt/top,typical,0.127143,0.8880,0.132211,1.0399
+1,Trouser,rare,0.010000,0.9810,0.010573,1.0573
+2,Pullover,typical,0.127143,0.8620,0.122509,0.9636
+3,Dress,typical,0.127143,0.9280,0.125790,0.9894
+4,Coat,typical,0.127143,0.8880,0.128641,1.0118
+5,Sandal,typical,0.127143,0.9750,0.124713,0.9809
+6,Shirt,typical,0.127143,0.7320,0.114713,0.9022
+7,Sneaker,typical,0.127143,0.9660,0.126324,0.9936
+8,Bag,rare,0.030000,0.9840,0.031447,1.0482
+9,Ankle boot,rare,0.070000,0.9750,0.073081,1.0440

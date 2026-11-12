@@ -1,0 +1,80 @@
+{
+ "condition": "no_prevention",
+ "seed": 2,
+ "n_samples": 10000,
+ "n_generations": 20,
+ "settings": {
+  "strategy": "no_prevention",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+   "latent_dim": 16,
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "batch_size": 128,
+   "epochs": 50,
+   "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+   0,
+   5,
+   10,
+   20
+  ]
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ],
+  "evaluation": [
+   12
+  ]
+ },
+ "device": "cpu",
+ "threads": 4,
+ "torch": "2.15.0+cpu",
+ "numpy": "2.4.6",
+ "threshold": 0.45699313282966614,
+ "runtime_s": 64547.28699231148,
+ "peak_rss_gb": 1.887156,
+ "resumed": false,
+ "noise_floors": {
+  "train_fid": 0.42133754041685734,
+  "train_density": 1.001169590643275,
+  "train_coverage": 0.9663107042969743,
+  "train_mean_confidence": 0.9234309969902038,
+  "fresh_fid": 0.32764887513980057,
+  "fresh_density": 0.9804474955504704,
+  "fresh_coverage": 0.9652936689549961,
+  "fresh_mean_confidence": 0.9210693047702313
+ },
+ "config": {
+  "weights": [
+   0.12714285714285714,
+   0.01,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.03,
+   0.07
+  ],
+  "rare_idx": [
+   1,
+   8,
+   9
+  ]
+ }
+}
