@@ -21,6 +21,8 @@ baselines that the strategies will be compared with later.
   stay high.
 - H3: with fresh real data every generation, every class stays close to the perfect model reference.
 
+H1 and H2 are H1 and H2 of the planning doc; H3 is its H5. The planning doc's H3 and H4 (strategies) are for stage 2.
+
 **New symbols and terms**
 
 - **Fashion-MNIST**: a public dataset of 70,000 grey images (28 × 28 pixels) of clothing in 10 classes, 6,000 training
@@ -168,14 +170,14 @@ over-produces Ankle boot through confusion with sandals. Strategies can only pro
 
 | Section of the doc | Was | Now | Why |
 |---|---|---|---|
-| Testbed 2, real data | Imbalanced MNIST | Fashion-MNIST, 10 clothing classes. 10,000 training images per seed with exact proportions; the other about 50,000 training images are the fresh pool; test set of 7,866 images with the true proportions. | Clothing classes are harder to generate than digits, so collapse shows earlier and more clearly. |
-| Testbed 2, rare vs typical | Rare digit at 5%, extra setting 1% | Trouser 1%, Bag 3%, Ankle boot 7%; the 7 other classes 12.7% each. | The same rare weights as the 2D testbed (7/3/1%), so the two testbeds can be compared. |
-| Testbed 2, model | Not fixed | Unconditional convolutional VAE, latent dimension 16, trained from scratch every generation for 50 epochs (chosen in stage 0). Images are the decoder's mean pixel values. | The VAE never sees labels, so any change in class shares comes from the recursion and not from conditioning. |
-| Testbed 2, counting rare data | Not fixed | A separate classifier (91.8% test accuracy) labels the generated images; images with confidence below 0.457 are off distribution. Shares are compared with the perfect model reference. | Images cannot be assigned to classes exactly, as 2D points can. |
-| Testbed 2, metrics | Not fixed | Share / true weight, share relative to generation 0, FID, density and coverage on the classifier's features, mean confidence, real images used. Same summary metrics as in 2D, with the late share over generations 11 to 20. | Same metric names and rules as the 2D experiments. |
-| Testbed 2, n, G, seeds | Not fixed | n = 10,000, G = 20, 5 seeds | Limited by the CPU runtime (about 5 minutes per generation). |
-| Priority list | | Fashion-MNIST testbed and baselines: done (12 Nov 2026). | |
-
+| Testbeds table, Testbed 2, runtime | To be measured in stage 0 (GPU) | About 1 h 45 min per seed on a laptop CPU (no GPU): a median of about 5 min per generation with 3 runs in parallel, peak memory 1.9 GB per run | Measured in stage 1. The computer has no GPU, so everything runs on the CPU. |
+| Testbeds table, Testbed 2, model | Unconditional convolutional VAE, latent dim 16, retrained every generation; a CNN classifier labels the samples | Unconditional convolutional VAE, latent dim 16, retrained from scratch every generation for 50 epochs; a CNN classifier (91.8% test accuracy) labels the samples | The number of epochs was chosen in stage 0. |
+| Experiment 7, status | Planned on 11 Nov 2026; no results yet. Next step: stage 0 (pipeline check). | Stage 0 and stage 1 (no prevention and fresh real data, 5 seeds, 20 generations, n = 10,000) done on 12 Nov 2026; results in the section above. Next step: stage 2 (the strategies). | The baselines are done. |
+| Experiment 7, stages | Choice of VAE epochs among 10, 20 and 40 on seed 0 | Epochs 10, 20, 40, 50, 60 and 80 checked on seeds 0 to 4; 50 chosen | One seed was not enough to decide: at 40 epochs the Trouser share / true weight ranged from 0.39 to 0.93 across seeds. 50 and 60 were added between 40 and 80, which cost more time for only a small further gain. |
+| Experiment 7, off-distribution rule | Threshold set so that 1% of real test images fall below it | Threshold 0.457 (highest class probability), set so that 1% of real test images, weighted to the true class proportions, fall below it | States the value and that the 1% is measured with the true proportions. |
+| Experiment 7, metrics | Share / true weight per class, half-life, extinction, never extinct, time extinct, late share, real samples used, FID, density, coverage, mean confidence | Added: share relative to generation 0 (share divided by the same seed's generation 0 share) and the confidence of real images as a reference level | The generation 0 VAE already distorts the classes (Ankle boot about 1.8 and Sandal about 0.2 of their true weight), so changes caused by the recursion are shown separately. |
+| Experiment 7, fresh real data limit | Fresh draws continue with replacement once a class runs out; the number of repeated draws is logged | The typical classes run out at generation 4; 153,900 of the 200,000 fresh draws per seed are repeats | Measured. |
+| Experiment 7, planned figures | fig_a to fig_f | Added fig_g_shares_rel_gen0.png (share relative to generation 0) and fig_h_confidence.png (mean confidence with the real-data level) | For the two added metrics. |
 ---
 
 ### Update 22 Oct 2026 — Experiment 6: retrieval anchoring (RAG-style memory bank)
