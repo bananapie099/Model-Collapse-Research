@@ -1,0 +1,7 @@
+condition,class,name,true_weight,seeds,half_life,extinction,never_extinct,time_extinct,late_share_gen11_20,late_share_rel_gen0_gen11_20,half_life_rel_gen0,final_fid,final_coverage,final_density,real_samples_used,new_real_used,reused_real_used,fresh_with_replacement
+no_prevention,1,Trouser,0.01,5,1 (1.8; 0/5),4 (3.8; 0/5),0/5,0.86,0.00,0.00,1 (2.0; 0/5),280.15,0.005,1.211,10000,0,0,0
+no_prevention,8,Bag,0.03,5,> 20 (13.0; 4/5),> 20 (-; 5/5),5/5,0.00,1.63,1.01,> 20 (10.0; 4/5),280.15,0.005,1.211,10000,0,0,0
+no_prevention,9,Ankle boot,0.07,5,14 (13.2; 1/5),> 20 (15.0; 4/5),4/5,0.06,0.35,0.23,12 (12.2; 0/5),280.15,0.005,1.211,10000,0,0,0
+fresh_real,1,Trouser,0.01,5,5 (5.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.73,0.84,> 20 (7.5; 3/5),66.39,0.512,1.324,210000,200000,0,153900
+fresh_real,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.01,> 20 (-; 5/5),66.39,0.512,1.324,210000,200000,0,153900
+fresh_real,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.89,1.03,> 20 (-; 5/5),66.39,0.512,1.324,210000,200000,0,153900

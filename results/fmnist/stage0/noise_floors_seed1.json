@@ -1,0 +1,10 @@
+{
+ "train_fid": 0.3382784658466562,
+ "train_density": 1.0047546402237477,
+ "train_coverage": 0.9691075514874142,
+ "train_mean_confidence": 0.9219162961810827,
+ "fresh_fid": 0.41666461330146376,
+ "fresh_density": 0.9981693363844393,
+ "fresh_coverage": 0.9703788456648869,
+ "fresh_mean_confidence": 0.9231582646995783
+}

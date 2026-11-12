@@ -9,3 +9,6 @@ results/exp6_retrieval_pilot/
 results/exp5_verification/**/samples.npz
 results/exp5_verification_pilot/
 results_final/**/samples.npz
+data/fashion_mnist/
+results/fmnist/**/samples.npz
+results/fmnist/**/checkpoint.pkl*
