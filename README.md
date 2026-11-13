@@ -733,3 +733,28 @@ class at generations 0, 10, 20), `fig_g_shares_rel_gen0.png` (share / generation
 processes with 4 threads each. Median 5 min per generation (about 300-320 s; 220 s when one process ran alone),
 about 1 h 45 min per seed (21 VAE fits), peak memory 1.9 GB per process. The 10 seed runs took about 7.8 h of wall
 time; the logged total (83,771 s) includes a 15.5 h overnight pause. Classifier training: 6 min with 8 threads.
+
+### Strategy: provenance filtering with a trained detector (Experiment 7)
+
+Condition `provenance_trained_r0.5` (`ProvenanceTrained` in `src/image_strategies.py`; notes in
+`docs/fmnist_provenance_notes.md`). Each generation: a web pool of 10,000 fresh real images and the loop's 10,000 VAE
+images; a new 2-output `FashionCNN` detector (5 epochs, fixed) is trained on 5,000 real images (reserved once per seed
+with spawn key 4, removed from the fresh pool, reused every generation) and 5,000 new VAE images; the next training set
+is 10,000 images drawn (spawn key 5) from those with P(real) > 0.5, topped up with the highest-P(real) images if fewer
+survive. The strategy never draws from the loop stream, so generation 0 is identical to no prevention. Extra metrics:
+`train_real_share`, `topped_up`, `topped_up_synthetic`, `det_acc`, `det_acc_real`, `det_acc_synthetic`,
+`retain_real_k` (true labels), `removed_synthetic_k` (evaluation classifier labels, reporting only), `fresh_drawn`.
+
+```bash
+python scripts/run_fmnist.py --strategy provenance --r 0.5 --seeds 0 1 2 3 4 --epochs 50 --threads 4
+# detached, 2 processes x 4 threads (macOS has no setsid: use nohup caffeinate -i instead)
+CONDITIONS=provenance_trained_r0.5 TAG=provenance PARALLEL=2 THREADS=4 \
+  nohup setsid bash scripts/run_fmnist_stage1.sh > logs/fmnist/provenance.log 2>&1 &
+python scripts/plot_fmnist_provenance.py   # -> figures/fmnist/provenance/, detector_summary.csv, summary.csv rows
+python -m pytest tests/test_image_strategies.py
+```
+
+**Runtime** (Apple M1, 8 cores, 8 GB RAM, macOS, CPU only; torch 2.15.0): 2 processes with 4 threads each. Median
+6 min per generation (VAE 358 s, detector training 16 s, rest of the filter 4 s, evaluation 5 s), about 2 h 15 min
+per seed (1 h 26 min when one process ran alone), peak memory 1.1-1.4 GB per process; 5.9 h of wall time for 5
+seeds. This is a different computer from the stage 1 baselines, so results match them across seeds, not bit for bit.

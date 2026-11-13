@@ -178,6 +178,147 @@ over-produces Ankle boot through confusion with sandals. Strategies can only pro
 | Experiment 7, metrics | Share / true weight per class, half-life, extinction, never extinct, time extinct, late share, real samples used, FID, density, coverage, mean confidence | Added: share relative to generation 0 (share divided by the same seed's generation 0 share) and the confidence of real images as a reference level | The generation 0 VAE already distorts the classes (Ankle boot about 1.8 and Sandal about 0.2 of their true weight), so changes caused by the recursion are shown separately. |
 | Experiment 7, fresh real data limit | Fresh draws continue with replacement once a class runs out; the number of repeated draws is logged | The typical classes run out at generation 4; 153,900 of the 200,000 fresh draws per seed are repeats | Measured. |
 | Experiment 7, planned figures | fig_a to fig_f | Added fig_g_shares_rel_gen0.png (share relative to generation 0) and fig_h_confidence.png (mean confidence with the real-data level) | For the two added metrics. |
+
+#### Update 13 Nov 2026, Experiment 7: provenance filtering with a trained detector
+
+**What was done**
+
+The first strategy on the Fashion-MNIST testbed is the image version of Experiment 2's trained detector (condition
+`provenance_trained_r0.5`). Each generation the model sees a "web" of 20,000 images: 10,000 fresh real images (true
+class proportions) and the 10,000 images the current VAE made (the same images no prevention trains on). A detector
+labels every image real or AI-made, and the next VAE trains on 10,000 images drawn from those judged real.
+
+- **Detector**: a new image classifier with the same design as the evaluation classifier, but with 2 outputs (real,
+  AI-made). It is trained from scratch every generation, always with the same settings (5 epochs, chosen in a pilot
+  run), on 5,000 real images and 5,000 new VAE images. An image counts as real if the detector gives it a chance above
+  50%. It is never used for evaluation.
+- **Detector real images**: 5,000 real images (true proportions) are set aside once per seed, removed from the fresh
+  pool and reused in every generation. They never enter the web or a training set.
+- **Too few images judged real**: if fewer than 10,000 images are judged real, all of them are kept and the set is
+  filled up with the images the detector rated most likely real. The number of such images and how many of them are
+  AI-made are logged.
+- **Random streams**: the detector and the filter have their own random streams, so every VAE seed is the same as
+  with no prevention and generation 0 is identical to no prevention on the same computer (checked for seeds 0 and 1).
+
+5 seeds, 20 generations, 10,000 images per generation, everything else as in the baselines above.
+
+This run was made on a different computer (Apple M1, macOS) than the baselines (AMD Ryzen, WSL2). CPU training is only
+reproducible bit for bit on the same computer, so generation 0 differs slightly from the stored baselines (median FID
+71.7 here against 71.6, Trouser in seed 0 at 0.53 against 0.67). The comparison with the baselines is therefore across
+seeds (medians and ranges), not seed by seed.
+
+**Hypothesis**
+
+- H6: in 2D the trained detector made clusters swing between gone and doubled, and the same may happen for whole
+  classes here. Alternative: VAE images are blurry and easy to detect, so the detector removes almost all of them, the
+  training sets are almost all real, and the condition behaves like fresh real data.
+
+**Results**
+
+Medians over 5 seeds, same definitions as above. "Log deviation": the median over generations 11 to 20 of how far
+the share is from the true weight on a log scale (0 = exactly the true weight), median over seeds.
+
+| Condition | Class | Half life | Extinction | Time extinct | Late share | Late share relative to generation 0 | Log deviation |
+|---|---|---|---|---|---|---|---|
+| No prevention | Trouser (1%) | 1 | 4 (never: 0 of 5) | 0.86 | 0.00 | 0.00 | 6.91 |
+| No prevention | Bag (3%) | > 20 (4 of 5) | > 20 (5 of 5) | 0.00 | 1.63 | 1.01 | 0.76 |
+| No prevention | Ankle boot (7%) | 14 | > 20 (4 of 5) | 0.06 | 0.35 | 0.23 | 1.33 |
+| Fresh real data | Trouser (1%) | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.28 |
+| Fresh real data | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.59 | 1.01 | 0.44 |
+| Fresh real data | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.89 | 1.03 | 0.67 |
+| Trained detector | Trouser (1%) | 10 | > 20 (5 of 5) | 0.00 | 0.78 | 1.28 | 0.24 |
+| Trained detector | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.61 | 1.10 | 0.43 |
+| Trained detector | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.90 | 1.01 | 0.64 |
+
+Generation 20 (medians over seeds):
+
+| Condition | Trouser | Bag | Ankle boot | Typical combined | Off distribution | FID | Coverage | Density | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 0.00 | 1.17 | 0.06 | 0.37 | 0.557 | 280.1 | 0.005 | 1.21 | 0.44 |
+| Fresh real data | 0.84 | 1.64 | 1.96 | 0.72 | 0.095 | 66.4 | 0.512 | 1.32 | 0.75 |
+| Trained detector | 0.71 | 1.47 | 1.76 | 0.69 | 0.104 | 69.2 | 0.486 | 1.26 | 0.75 |
+
+Real images per seed (medians): the trained detector drew 200,000 fresh images for the web (the same as fresh real
+data), of which 158,850 were repeats of pool images (fresh real data: 153,900; the 5,000 detector images make the pool
+smaller). 196,974 real images went into training sets, none reused from generation 0. The detector used another 5,000
+real images, the same ones in every generation.
+
+**Does the detector remove rare real data? (key hypothesis)**
+
+Over generations 1 to 20 and all seeds (100 detectors), median and lowest value:
+
+| | Median | Lowest |
+|---|---|---|
+| Real images judged real | 0.990 | 0.893 |
+| AI-made images judged AI-made | 0.994 | 0.852 |
+| Real share of the next training set | 0.991 | 0.873 |
+| Real Trouser images kept | 0.990 | 0.890 |
+| Real Bag images kept | 0.960 | 0.837 |
+| Real Ankle boot images kept | 0.991 | 0.907 |
+| Real typical images kept (per class) | 0.978 to 0.999 | 0.824 |
+
+- The detector keeps nearly all real images of every class. Bag is the class kept least often (0.960), but it is
+  still above 0.95 in the median and close to the typical classes (Pullover 0.978).
+- The fill-up rule was needed in 55 of 100 generations, for 13,960 images in total (median 42 per generation, at most
+  1,070). Only 2,761 of these were AI-made, so it hardly changed the real share.
+- The detector removes AI-made images of every class at about the same rate (median 0.980 for images labelled Trouser
+  to 0.999 for Shirt and off distribution images). There is no class it lets through.
+- There are no swings. The generation-to-generation change of the rare shares is the same size as with fresh real
+  data (Trouser: median absolute change on a log scale 0.19 against 0.26), and no rare class went extinct in any
+  seed. Trouser drops to 0.5 or less in 1 to 2 generations per seed (fresh real data: 2 to 4), with lowest values of
+  0.31 to 0.49 (fresh real data: 0.28 to 0.45).
+
+**Main findings**
+
+- **H6: the alternative is supported, not the 2D swings.** VAE images are easy to tell apart from real images: the
+  detector is right on 99% of both, so 99% of every training set is real and the condition behaves like fresh real
+  data. Late shares (Trouser 0.78, Bag 1.61, Ankle boot 1.90) and the generation 20 FID (69.2) and coverage (0.486)
+  are within the seed range of fresh real data (FID 63.4 to 75.7, coverage 0.478 to 0.526).
+- **Unlike in 2D, the trained detector does not hurt.** In 2D a model point and a real point in the same place cannot
+  be told apart, so the detector could only compare densities and removed whole regions. Here the model's images look
+  different from real images (blurry), so the detector judges each image by how it looks, not by where it is.
+- **The value of provenance filtering here is the real data it lets through**, as in Experiment 2 for the accurate
+  simulated detectors. It needs 5,000 extra real images per seed and about 20 seconds per generation for the detector.
+
+**Answer to SQ1 for this strategy**
+
+A trained detector protects rare classes on Fashion-MNIST as well as fresh real data does, because the VAE images are
+easy to detect. It would not protect them better: like fresh real data, it keeps the classes where the first VAE put
+them (Trouser about 0.7 to 0.8 of its true weight), not at the true weights.
+
+**Runtime**
+
+Apple M1 (8 cores, 8 GB RAM, macOS, CPU only), 2 runs in parallel with 4 threads each: a median of 6 minutes per
+generation (VAE 358 s, detector 16 s, rest of the filter 4 s, evaluation 5 s), about 2 h 15 min per seed (1 h 26 min
+for the seed that ran alone), peak memory 1.1 to 1.4 GB per run. The 5 seeds took 5.9 hours of wall time.
+
+**Limitations and next steps**
+
+- Different computer from the baselines (see above), so seed by seed comparisons are not possible.
+- Half of the web is real and the VAE images are blurry, which makes detection easy. The 2D swings may come back with
+  a less real web (lower r) or a sharper generative model whose images are harder to detect.
+- The detector's 5,000 real images are reused every generation; a detector that sees new real images might differ.
+- The planned papers (Kirchenbauer et al. 2023, Drayson et al. 2025, Wang et al. 2020) could not be checked against
+  the text and are marked "to check" in `docs/fmnist_provenance_notes.md`.
+
+**Figures** (`figures/fmnist/provenance/`)
+
+- Figure A: share / true weight of each rare class and of the typical classes, trained detector against no prevention
+  and fresh real data, with the perfect model reference.
+- Figure B: survival, the share of seeds in which each rare class is not yet extinct.
+- Figure C: detector accuracy and the share of real images kept per class.
+- Figure D: real share of the next training set and the number of fill-up images.
+- Figure E: FID and coverage over generations, with the noise floors.
+- Figure F: 64 evaluation images at generations 0, 10 and 20 for every seed.
+- Figure G: evaluation images labelled as each rare class at generations 0, 10 and 20 (seed 0).
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Stage 0 and stage 1 done on 12 Nov 2026. Next step: stage 2 (the strategies). | Provenance filtering with a trained detector done on 13 Nov 2026 (5 seeds, 20 generations); results in this section | First strategy run. |
+| Experiment 7, hypotheses | H1 to H5 | Added H6 (trained detector: 2D-like swings, or behaves like fresh real data); the second is supported | New strategy. |
+| Experiment 7, random streams | Keys 0, 1, 2, 3, 12 | Added key 4 (detector: its real images, seeds and VAE images) and key 5 (filter) | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
 ---
 
 ### Update 22 Oct 2026 — Experiment 6: retrieval anchoring (RAG-style memory bank)

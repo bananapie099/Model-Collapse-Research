@@ -96,7 +96,7 @@ def figure_detector(runs, config, out):
         ax.fill_between(g, v.min(0), v.max(0), color=CLASS_COLORS[k], alpha=0.15, lw=0)
         ax.plot(g, np.median(v, 0), color=CLASS_COLORS[k], lw=2, label=class_title(config, k))
     ax.set_ylabel("share of real pool images labelled real")
-    ax.set_title("Real images kept, per true class (median; band: range across seeds for rare classes)", fontsize=9)
+    ax.set_title("Real images kept per true class (median; bands: seed range, rare classes)", fontsize=9)
     ax.set_ylim(0, 1.02)
     for ax in axes:
         ax.set_xlabel("generation whose training set is built")
@@ -132,7 +132,7 @@ def figure_train_real_share(runs, out):
         if col == "topped_up":
             ax.set_ylim(bottom=0)
         ax.grid(alpha=0.25)
-        ax.legend(fontsize=7, frameon=False, loc="lower left")
+        ax.legend(fontsize=7, frameon=False, loc="lower left" if col == "train_real_share" else "upper center")
     fig.suptitle(f"Provenance filter with a trained detector ({setting({CONDITION: runs})})", fontsize=10)
     fig.tight_layout()
     fig.savefig(out, dpi=300)
@@ -142,7 +142,7 @@ def figure_train_real_share(runs, out):
 def figure_fid_coverage(conditions, out):
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
     for ax, col, ylabel in ((axes[0], "fid", "FID on classifier features (lower = closer to real)"),
-                            (axes[1], "coverage", "coverage (share of real images with a sample nearby)")):
+                            (axes[1], "coverage", "coverage (real images with a sample nearby)")):
         for name, runs in conditions.items():
             label, color, ls = style(name)
             band(ax, runs, col, color, ls, label)
@@ -210,6 +210,7 @@ def detector_summary(runs, config, out):
 
 
 def main():
+    global CONDITION
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument("--figures", type=Path, default=FIGURES)
@@ -217,7 +218,6 @@ def main():
     parser.add_argument("--classifier", type=Path, default=RESULTS / "classifier")
     parser.add_argument("--no-summary", action="store_true", help="do not rewrite results/fmnist/summary.csv")
     args = parser.parse_args()
-    global CONDITION
     CONDITION = args.condition
     runs = load_runs(args.results / CONDITION)
     if not runs:
