@@ -209,7 +209,7 @@ seeds (medians and ranges), not seed by seed.
 
 **Hypothesis**
 
-- H6: in 2D the trained detector made clusters swing between gone and doubled, and the same may happen for whole
+- H4: in 2D the trained detector made clusters swing between gone and doubled, and the same may happen for whole
   classes here. Alternative: VAE images are blurry and easy to detect, so the detector removes almost all of them, the
   training sets are almost all real, and the condition behaves like fresh real data.
 
@@ -270,7 +270,7 @@ Over generations 1 to 20 and all seeds (100 detectors), median and lowest value:
 
 **Main findings**
 
-- **H6: the alternative is supported, not the 2D swings.** VAE images are easy to tell apart from real images: the
+- **H4: the alternative is supported, not the 2D swings.** VAE images are easy to tell apart from real images: the
   detector is right on 99% of both, so 99% of every training set is real and the condition behaves like fresh real
   data. Late shares (Trouser 0.78, Bag 1.61, Ankle boot 1.90) and the generation 20 FID (69.2) and coverage (0.486)
   are within the seed range of fresh real data (FID 63.4 to 75.7, coverage 0.478 to 0.526).
@@ -280,7 +280,7 @@ Over generations 1 to 20 and all seeds (100 detectors), median and lowest value:
 - **The value of provenance filtering here is the real data it lets through**, as in Experiment 2 for the accurate
   simulated detectors. It needs 5,000 extra real images per seed and about 20 seconds per generation for the detector.
 
-**Answer to SQ1 for this strategy**
+**Answer for SQ2 so far**
 
 A trained detector protects rare classes on Fashion-MNIST as well as fresh real data does, because the VAE images are
 easy to detect. It would not protect them better: like fresh real data, it keeps the classes where the first VAE put
@@ -317,7 +317,7 @@ for the seed that ran alone), peak memory 1.1 to 1.4 GB per run. The 5 seeds too
 | Section of the doc | Was | Now | Why |
 |---|---|---|---|
 | Experiment 7, status | Stage 0 and stage 1 done on 12 Nov 2026. Next step: stage 2 (the strategies). | Provenance filtering with a trained detector done on 13 Nov 2026 (5 seeds, 20 generations); results in this section | First strategy run. |
-| Experiment 7, hypotheses | H1 to H5 | Added H6 (trained detector: 2D-like swings, or behaves like fresh real data); the second is supported | New strategy. |
+| Experiment 7, hypotheses | H4 (trained detector: 2D-like swings, or behaves like fresh real data) not yet tested | H4 tested: the second outcome is supported | First strategy run. |
 | Experiment 7, random streams | Keys 0, 1, 2, 3, 12 | Added key 4 (detector: its real images, seeds and VAE images) and key 5 (filter) | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
 ---
 
