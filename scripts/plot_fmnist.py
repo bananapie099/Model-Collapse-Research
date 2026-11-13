@@ -63,9 +63,10 @@ CONDITIONS = [
     ("no_prevention", "no prevention", "#eb6834", "-"),
     ("fresh_real", "fresh real data", "#2a78d6", "-"),
 ]
-# Strategy conditions: in the summary table, not in the baseline figures. Colour: categorical slot 3.
+# Strategy conditions: in the summary table, not in the baseline figures. Colours: categorical slots 3 and 4.
 STRATEGY_CONDITIONS = [
     ("provenance_trained_r0.5", "provenance filter (trained detector)", "#1baf7a", "-"),
+    ("quality_conf_keep0.5", "quality filter (confidence, keep 50%)", "#eda100", "-"),
 ]
 LOG_DEV_FLOOR = 1e-3  # as scripts/plot_strategies.py: an absent class counts as 1/1000 of its true weight
 GRID_GENERATIONS = (0, 5, 10, 20)

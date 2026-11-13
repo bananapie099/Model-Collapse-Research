@@ -7,10 +7,13 @@
 # their last finished generation (seed{N}/checkpoint.pkl), with identical results. Keep THREADS the same.
 # Environment variables (optional): PYTHON (default python3), PARALLEL (default 3), THREADS (default 4),
 # SEEDS (default "0 1 2 3 4"), CONDITIONS (default "no_prevention fresh_real"; any --strategy of run_fmnist.py or a
-# condition name such as provenance_trained_r0.5), TAG (log file prefix, default stage1).
+# condition name such as provenance_trained_r0.5 or quality_conf_keep0.5), TAG (log file prefix, default stage1).
 # Provenance filtering (stage 2):
 #   CONDITIONS=provenance_trained_r0.5 TAG=provenance nohup setsid bash scripts/run_fmnist_stage1.sh \
 #     > logs/fmnist/provenance.log 2>&1 &
+# Quality filtering (stage 2; on macOS, which has no setsid, use "nohup caffeinate -i bash ..."):
+#   CONDITIONS=quality_conf_keep0.5 TAG=quality PARALLEL=2 nohup setsid bash scripts/run_fmnist_stage1.sh \
+#     > logs/fmnist/quality.log 2>&1 &
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
