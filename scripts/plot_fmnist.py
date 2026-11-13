@@ -16,13 +16,19 @@ info (results/fmnist/classifier/classifier.json, for the perfect model reference
   fig_g_shares_rel_gen0.png    as fig_b, but each share divided by the same class's share at generation 0 of the same
                                run (separates the loss caused by recursion from the VAE's distortion at generation 0),
   fig_h_confidence.png         mean classifier confidence, median and range, with the value of real images.
-Summary table (printed and saved to results/fmnist/summary.csv), per condition and rare class: half life (first
-generation with share / true weight <= 0.5), extinction (first generation with share < 0.001, fewer than 10 of 10,000
-images), seeds never extinct, time extinct (share of generations 1..G below 0.001), late share (per seed the mean
-share / true weight over generations 11-20, i.e. G // 2 + 1 .. G, then the median over seeds), final FID, coverage and
-density (median over seeds), real samples used (new, reused, fresh draws with replacement; mean over seeds), and
+Summary table (printed and saved to results/fmnist/summary.csv), per condition and rare class, for the baselines AND
+every strategy condition in STRATEGY_CONDITIONS that has results (the figures above show the baselines only; each
+strategy has its own figure script, e.g. scripts/plot_fmnist_provenance.py): half life (first generation with share /
+true weight <= 0.5), extinction (first generation with share < 0.001, fewer than 10 of 10,000 images), seeds never
+extinct, time extinct (share of generations 1..G below 0.001), late share (per seed the mean share / true weight over
+generations 11-20, i.e. G // 2 + 1 .. G, then the median over seeds), log deviation (per seed the median over the same
+generations of |log(share / true weight)|, share / true weight floored at 0.001, then the median over seeds; 0 =
+exact), final FID, coverage and density (median over seeds), real images (median over seeds): in training sets
+(real_samples_used, new_real_used, reused_real_used), all fresh pool draws (fresh_drawn: equals new_real_used for the
+baselines; for provenance filtering every web pool image, including those removed), draws with replacement
+(fresh_with_replacement, i.e. repeated pool images) and real images reserved for a detector (detector_real), and
 half life and late share relative to generation 0 (share / share at generation 0 of the same run).
-Medians over seeds for rare shares, never means.
+Medians over seeds, never means.
 """
 
 import argparse
@@ -57,6 +63,11 @@ CONDITIONS = [
     ("no_prevention", "no prevention", "#eb6834", "-"),
     ("fresh_real", "fresh real data", "#2a78d6", "-"),
 ]
+# Strategy conditions: in the summary table, not in the baseline figures. Colour: categorical slot 3.
+STRATEGY_CONDITIONS = [
+    ("provenance_trained_r0.5", "provenance filter (trained detector)", "#1baf7a", "-"),
+]
+LOG_DEV_FLOOR = 1e-3  # as scripts/plot_strategies.py: an absent class counts as 1/1000 of its true weight
 GRID_GENERATIONS = (0, 5, 10, 20)
 RARE_GRID_GENERATIONS = (0, 10, 20)
 REF_COLOR = "#555555"
@@ -167,7 +178,7 @@ def figure_samples(conditions, out, seed=0):
 
 
 def style(name):
-    for c, label, color, ls in CONDITIONS:
+    for c, label, color, ls in CONDITIONS + STRATEGY_CONDITIONS:
         if c == name:
             return label, color, ls
     return name, "#1baf7a", "-"
@@ -338,8 +349,14 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
         G = int(runs[0]["metrics"]["generation"][-1])
         late_from = G // 2 + 1
         final = {c: np.median(stack(runs, c)[:, -1]) for c in ("fid", "coverage", "density")}
-        real = {c: np.mean(stack(runs, c)[:, -1]) for c in ("real_samples_used", "new_real_used", "reused_real_used",
-                                                              "fresh_with_replacement")}
+        real = {c: np.median(stack(runs, c)[:, -1]) for c in ("real_samples_used", "new_real_used",
+                                                                "reused_real_used", "fresh_with_replacement")}
+        # Fresh pool draws: the strategy logs them (fresh_drawn, row g = after building generation g's set); the
+        # baselines put every fresh draw into a training set, so for them it equals new_real_used.
+        real["fresh_drawn"] = (np.median(stack(runs, "fresh_drawn")[:, -1]) if "fresh_drawn" in runs[0]["metrics"]
+                               else real["new_real_used"])
+        real["detector_real"] = (np.median(stack(runs, "detector_real_used")[:, -1])
+                                 if "detector_real_used" in runs[0]["metrics"] else 0)
         for k in rare_order(config):
             w = config.weights[k]
             share = stack(runs, f"share_{k}")
@@ -347,6 +364,7 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
             exs = summarise([extinction(r["metrics"][f"share_{k}"], ex) for r in runs], G)
             never = sum(extinction(r["metrics"][f"share_{k}"], ex) is None for r in runs)
             late = share[:, late_from:].mean(axis=1) / w
+            log_dev = np.median(np.abs(np.log(np.maximum(share[:, late_from:] / w, LOG_DEV_FLOOR))), axis=1)
             with np.errstate(divide="ignore", invalid="ignore"):
                 rel = share / share[:, :1]
             hls_rel = summarise([half_life(r, hl) for r in rel], G)
@@ -357,6 +375,7 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
                 "never_extinct": f"{never}/{len(runs)}",
                 "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
                 f"late_share_gen{late_from}_{G}": f"{np.median(late):.2f}",
+                f"log_deviation_gen{late_from}_{G}": f"{np.median(log_dev):.2f}",
                 f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
                 "half_life_rel_gen0": f"{hls_rel['median']} ({hls_rel['mean (non-censored)']}; "
                                       f"{hls_rel['censored seeds']})",
@@ -365,6 +384,7 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
                 "real_samples_used": f"{real['real_samples_used']:.0f}", "new_real_used": f"{real['new_real_used']:.0f}",
                 "reused_real_used": f"{real['reused_real_used']:.0f}",
                 "fresh_with_replacement": f"{real['fresh_with_replacement']:.0f}",
+                "fresh_drawn": f"{real['fresh_drawn']:.0f}", "detector_real": f"{real['detector_real']:.0f}",
             })
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
@@ -373,7 +393,7 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
     print(f"Summary: half life and extinction as median (mean of non-censored; censored seeds); half life: share / true "
           f"weight <= {hl:g}; extinction: share < {ex:g}; late share: mean share / true weight over generations "
           f"{late_from}-{G} per seed, median over seeds; final FID, coverage, density: median over seeds at generation "
-          f"{G}; real samples: mean over seeds")
+          f"{G}; real samples: median over seeds")
     widths = {k: max(len(k), *(len(str(r[k])) for r in rows)) for k in rows[0]}
     print("  ".join(k.ljust(widths[k]) for k in widths))
     for r in rows:
@@ -386,11 +406,13 @@ def main():
     parser.add_argument("--figures", type=Path, default=FIGURES)
     parser.add_argument("--classifier", type=Path, default=RESULTS / "classifier")
     args = parser.parse_args()
-    conditions = {}
-    for name, *_ in CONDITIONS:
+    conditions, everything = {}, {}
+    for name, *_ in CONDITIONS + STRATEGY_CONDITIONS:
         runs = load_runs(args.results / name)
         if runs:
-            conditions[name] = runs
+            everything[name] = runs
+            if name in dict((c[0], c) for c in CONDITIONS):
+                conditions[name] = runs
     if not conditions:
         raise SystemExit(f"no runs in {args.results}")
     first = next(iter(conditions.values()))[0]
@@ -407,7 +429,7 @@ def main():
     figure_rare_grids(conditions, config, args.figures / "fig_f_rare_grids.png")
     figure_shares(conditions, config, reference, args.figures / "fig_g_shares_rel_gen0.png", rel_gen0=True)
     figure_confidence(conditions, args.figures / "fig_h_confidence.png")
-    summary_table(conditions, config, args.results / "summary.csv")
+    summary_table(everything, config, args.results / "summary.csv")
     print(f"Saved figures to {args.figures}")
 
 

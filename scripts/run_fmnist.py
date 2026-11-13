@@ -3,9 +3,12 @@
 Usage (from the repository root):
     python3 scripts/run_fmnist.py --strategy no_prevention --seeds 0 1 2 3 4
     python3 scripts/run_fmnist.py --strategy fresh_real --seeds 0 --threads 4
+    python3 scripts/run_fmnist.py --strategy provenance --r 0.5 --seeds 0 --threads 4   # = provenance_trained_r0.5
     # seeds in parallel: one process per seed (see the README for the command used)
 
-Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged). Writes
+Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged), and provenance (provenance
+filtering with a trained detector, src/image_strategies.py; condition provenance_trained_r{r}; --strategy also accepts
+the condition name, e.g. provenance_trained_r0.5, so the launcher can pass condition names). Writes
 results/fmnist/<condition>/condition.json and per seed seed{seed}/metrics.csv, run_info.json (settings, spawn keys,
 device, threads, versions, noise floors, config), samples.npz (compressed; x_gen{g}: training set of generation g,
 eval_gen{g}: the 10,000 evaluation images, both uint8, eval_labels_gen{g}: their classifier labels, -1 = off
@@ -38,16 +41,38 @@ from src.classifier import load_classifier  # noqa: E402
 from src.fmnist_data import CLASS_NAMES, EVAL_SPAWN_KEY, LOOP_SPAWN_KEY, SPAWN_KEYS, stream  # noqa: E402
 from src.image_loop import SAVE_GENERATIONS, run_image_loop  # noqa: E402
 from src.image_metrics import Reference  # noqa: E402
+from src.image_strategies import DETECTOR_SETTINGS, N_DETECTOR, provenance_trained  # noqa: E402
 from src.strategies import fresh_real, no_prevention  # noqa: E402
 from src.vae import VAE_SETTINGS, device, setup_torch  # noqa: E402
 
-STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real}
+STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None}
+PROVENANCE_PREFIX = "provenance_trained_r"
 RESULTS = ROOT / "results" / "fmnist"
 
 
+def parse_strategy(name, r):
+    """(strategy, r) from --strategy: a strategy name, or a condition name provenance_trained_r{r}."""
+    if name.startswith(PROVENANCE_PREFIX):
+        return "provenance", float(name[len(PROVENANCE_PREFIX):])
+    if name not in STRATEGIES:
+        raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)} or {PROVENANCE_PREFIX}<r>")
+    return name, r
+
+
+def condition_name(strategy, r):
+    return f"{PROVENANCE_PREFIX}{r:g}" if strategy == "provenance" else strategy
+
+
+def make_strategy(strategy, seed, clf, threshold, r, detector_epochs, dev):
+    """The strategy of one seed (provenance filtering holds per-seed streams and state, so a new one per seed)."""
+    if strategy == "provenance":
+        return provenance_trained(seed, clf, threshold, r, settings={"epochs": detector_epochs}, dev=dev)
+    return STRATEGIES[strategy]
+
+
 def peak_rss_gb():
-    """Peak resident memory of this process in GB (Linux: ru_maxrss in KB)."""
-    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6
+    """Peak resident memory of this process in GB (ru_maxrss is in KB on Linux, in bytes on macOS)."""
+    return resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / (1e9 if sys.platform == "darwin" else 1e6)
 
 
 def setup_seed(seed, n, dev):
@@ -77,7 +102,11 @@ def save_seed(out_dir, metrics, saved, floors, info, config):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--strategy", choices=tuple(STRATEGIES), required=True)
+    parser.add_argument("--strategy", required=True,
+                        help=f"{', '.join(STRATEGIES)}, or a condition name {PROVENANCE_PREFIX}<r>")
+    parser.add_argument("--r", type=float, default=0.5, help="provenance: real share of the web pool (default 0.5)")
+    parser.add_argument("--detector-epochs", type=int, default=DETECTOR_SETTINGS["epochs"],
+                        help="provenance: detector epochs (default: DETECTOR_SETTINGS)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--generations", "-G", type=int, default=20)
     parser.add_argument("--n-samples", "-n", type=int, default=10_000, help="training-set size per generation")
@@ -89,13 +118,19 @@ def main():
 
     threads = setup_torch(args.threads)
     dev = device()
-    condition = args.strategy
+    strategy, r = parse_strategy(args.strategy, args.r)
+    condition = condition_name(strategy, r)
     out_root = args.out or RESULTS / condition
     out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
     out_root.mkdir(parents=True, exist_ok=True)
-    settings = {"strategy": args.strategy, "generations": args.generations, "n_samples": args.n_samples,
+    settings = {"strategy": strategy, "generations": args.generations, "n_samples": args.n_samples,
                 "vae": {**VAE_SETTINGS, "epochs": args.epochs}, "n_eval": 10_000,
                 "save_generations": list(SAVE_GENERATIONS)}
+    if strategy == "provenance":
+        settings.update({"r": r, "web_pool": 2 * args.n_samples, "n_detector": N_DETECTOR,
+                         "detector": {**DETECTOR_SETTINGS, "epochs": args.detector_epochs,
+                                      "architecture": "FashionCNN (src/classifier.py) with 2 outputs"},
+                         "decision": "real if P(real) > 0.5"})
     (out_root / "condition.json").write_text(json.dumps({"condition": condition, **settings}, indent=2) + "\n")
     print(f"device: {dev}, torch {torch.__version__}, threads {threads}", flush=True)
 
@@ -120,14 +155,21 @@ def main():
 
         def progress(row):
             shares = " ".join(f"{row[f'norm_share_{k}']:.2f}" for k in rare)
+            det = ""
+            if "det_acc" in row:  # provenance: row g describes how generation g's training set was built
+                det = (f"  det real {row['det_acc_real']:.3f} syn {row['det_acc_synthetic']:.3f}  "
+                       f"real share {row['train_real_share']:.3f}  top-up {row['topped_up']:.0f}  "
+                       f"det {row['det_train_time_s']:.0f}s/{row['strategy_time_s']:.0f}s")
             print(f"  gen {row['generation']:3d}  share/w [{shares}]  off {row['off_distribution_share']:.3f}  "
                   f"FID {row['fid']:.2f}  cov {row['coverage']:.3f}  dens {row['density']:.3f}  "
-                  f"conf {row['mean_confidence']:.3f}  repl {row['fresh_with_replacement']:.0f}  "
+                  f"conf {row['mean_confidence']:.3f}  repl {row['fresh_with_replacement']:.0f}{det}  "
                   f"({row['train_time_s']:.0f}s + {row['eval_time_s']:.0f}s, {time.time() - t_seed:.0f}s)", flush=True)
 
         metrics, saved, floors = run_image_loop(
             d["x_train"], ref, config, args.generations, args.n_samples, stream(seed, LOOP_SPAWN_KEY),
-            stream(seed, EVAL_SPAWN_KEY), d["real"], STRATEGIES[args.strategy], clf, clf_info["threshold"],
+            stream(seed, EVAL_SPAWN_KEY), d["real"],
+            make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev), clf,
+            clf_info["threshold"],
             args.epochs, dev, progress=progress, checkpoint=checkpoint)
         info = {"condition": condition, "seed": seed, "n_samples": args.n_samples, "n_generations": args.generations,
                 "settings": settings, "spawn_keys": SPAWN_KEYS, "device": str(dev), "threads": threads,

@@ -12,3 +12,5 @@ results_final/**/samples.npz
 data/fashion_mnist/
 results/fmnist/**/samples.npz
 results/fmnist/**/checkpoint.pkl*
+.venv/
+results/fmnist/provenance_trained_r0.5_pilot/

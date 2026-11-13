@@ -36,16 +36,20 @@ def make_weights(rare_weights=None):
 CLASS_WEIGHTS = make_weights()
 N_TRAIN = 10_000
 
-# Spawn keys of SeedSequence(seed). Same layout as the 2D code: 0 generation-0 set, 1 test set, 2 loop, 3 fresh real.
-# 12 is new: evaluation (latents of the evaluation images and the fresh-real noise floor), separate from the loop so
-# that evaluating never changes the training sets.
+# Spawn keys of SeedSequence(seed). Same layout as the 2D code: 0 generation-0 set, 1 test set, 2 loop, 3 fresh real,
+# 4 detector of provenance filtering (its reserved real images, torch seeds and VAE samples), 5 the provenance filter
+# (subsampling the images judged real). 12 is new: evaluation (latents of the evaluation images and the fresh-real
+# noise floor), separate from the loop so that evaluating never changes the training sets.
 TRAIN_SPAWN_KEY = (0,)
 TEST_SPAWN_KEY = (1,)
 LOOP_SPAWN_KEY = (2,)
 REAL_SPAWN_KEY = (3,)
+DETECTOR_SPAWN_KEY = (4,)
+FILTER_SPAWN_KEY = (5,)
 EVAL_SPAWN_KEY = (12,)
 SPAWN_KEYS = {"train": list(TRAIN_SPAWN_KEY), "test": list(TEST_SPAWN_KEY), "loop": list(LOOP_SPAWN_KEY),
-              "fresh_real": list(REAL_SPAWN_KEY), "evaluation": list(EVAL_SPAWN_KEY)}
+              "fresh_real": list(REAL_SPAWN_KEY), "detector": list(DETECTOR_SPAWN_KEY),
+              "filter": list(FILTER_SPAWN_KEY), "evaluation": list(EVAL_SPAWN_KEY)}
 
 
 def stream(seed, key):
@@ -153,6 +157,9 @@ class FMNISTRealData:
               without replacement in a random order; once a class runs out, its remaining draws are uniform with
               replacement from the whole class pool. The draw is shuffled with rng. n_with_replacement is the
               running total of draws made with replacement.
+    fresh_labelled(m): the same images and their true classes (fresh calls it, so both use the same random numbers).
+    exclude(indices): remove pool images for the rest of the run (e.g. a detector's reserved real images), before
+              the first fresh draw. Uses no random numbers.
     rng: the fresh-data stream SeedSequence(seed, spawn_key=(3,)), so drawing fresh data never changes the loop stream.
     """
 
@@ -166,6 +173,7 @@ class FMNISTRealData:
         self.used = [0] * len(self.pool)
         self.n_with_replacement = 0
         self.n_drawn = 0
+        self.excluded = np.zeros(0, dtype=np.int64)
 
     @classmethod
     def from_seed(cls, original, pool_images, pool, seed, weights=CLASS_WEIGHTS):
@@ -190,19 +198,37 @@ class FMNISTRealData:
         self.n_drawn += m
         return idx[perm], lab[perm]
 
+    def exclude(self, indices):
+        """Remove these pool images (indices into pool_images) from the per-class pools and queues. The queues keep
+        their order, so the draws are those of the same queue without the excluded images. Only before the first
+        draw, so that the counts in used stay valid."""
+        if self.n_drawn:
+            raise RuntimeError("exclude() must be called before the first fresh draw")
+        drop = np.asarray(indices, dtype=np.int64)
+        self.excluded = np.union1d(self.excluded, drop)
+        self.pool = [p[~np.isin(p, drop)] for p in self.pool]
+        self.queue = [q[~np.isin(q, drop)] for q in self.queue]
+
     def get_state(self):
-        """Everything that changes when fresh data is drawn (the per-class queues are fixed by the seed)."""
+        """Everything that changes when fresh data is drawn (the per-class queues are fixed by the seed), and the
+        excluded images."""
         return {"rng": self.rng.bit_generator.state, "used": list(self.used),
-                "n_with_replacement": self.n_with_replacement, "n_drawn": self.n_drawn}
+                "n_with_replacement": self.n_with_replacement, "n_drawn": self.n_drawn,
+                "excluded": self.excluded.copy()}
 
     def set_state(self, state):
         """Restore get_state() output into an FMNISTRealData built with the same seed."""
+        excluded = state.get("excluded")
+        if excluded is not None and len(excluded):
+            self.n_drawn = 0
+            self.exclude(excluded)
         self.rng.bit_generator.state = state["rng"]
         self.used = list(state["used"])
         self.n_with_replacement = state["n_with_replacement"]
         self.n_drawn = state["n_drawn"]
 
     def fresh_labelled(self, m):
+        """(m images as float, their true classes); the same draw as fresh(m)."""
         idx, lab = self.fresh_indices(m)
         return to_float(self.pool_images[idx]), lab
 

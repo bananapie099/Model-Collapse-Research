@@ -24,15 +24,16 @@ N_FEATURES = 128
 
 
 class FashionCNN(nn.Module):
-    """conv 1->32 (3x3) + max pool, conv 32->64 (3x3) + max pool, fc 1600->128 (features), dropout, fc 128->10."""
+    """conv 1->32 (3x3) + max pool, conv 32->64 (3x3) + max pool, fc 1600->128 (features), dropout, fc 128->n_outputs
+    (10 classes for the evaluation classifier, 2 for the provenance detector of src/image_strategies.py)."""
 
-    def __init__(self, dropout=CLASSIFIER_SETTINGS["dropout"]):
+    def __init__(self, dropout=CLASSIFIER_SETTINGS["dropout"], n_outputs=10):
         super().__init__()
         self.conv1 = nn.Conv2d(1, 32, 3)
         self.conv2 = nn.Conv2d(32, 64, 3)
         self.fc1 = nn.Linear(64 * 5 * 5, N_FEATURES)
         self.drop = nn.Dropout(dropout)
-        self.fc2 = nn.Linear(N_FEATURES, 10)
+        self.fc2 = nn.Linear(N_FEATURES, n_outputs)
 
     def features(self, x):
         x = F.max_pool2d(F.relu(self.conv1(x)), 2)  # 28 -> 26 -> 13
@@ -44,11 +45,12 @@ class FashionCNN(nn.Module):
 
 
 def train_classifier(x, y, dev, seed=CLASSIFIER_SEED, settings=None, log=print):
-    """Train FashionCNN on x (float32 (n, 1, 28, 28)) and labels y with a fixed seed."""
+    """Train FashionCNN on x (float32 (n, 1, 28, 28)) and labels y with a fixed seed. settings may set "n_outputs"
+    (default 10). The mean loss of the last epoch is stored as model.final_loss."""
     s = {**CLASSIFIER_SETTINGS, **(settings or {})}
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    model = FashionCNN(s["dropout"]).to(dev)
+    model = FashionCNN(s["dropout"], s.get("n_outputs", 10)).to(dev)
     opt = torch.optim.Adam(model.parameters(), lr=s["lr"])
     data, labels = torch.as_tensor(x, device=dev), torch.as_tensor(np.asarray(y), device=dev).long()
     n, bs = len(data), s["batch_size"]
@@ -66,12 +68,13 @@ def train_classifier(x, y, dev, seed=CLASSIFIER_SEED, settings=None, log=print):
             total += loss.item() * len(idx)
         log(f"  epoch {epoch:2d}  loss {total / n:.4f}  ({time.time() - t0:.0f}s)")
     model.eval()
+    model.final_loss = total / n
     return model
 
 
 @torch.no_grad()
 def predict(model, x, batch=2_000):
-    """(class probabilities (n, 10), penultimate features (n, 128)) as float64 numpy arrays."""
+    """(class probabilities (n, n_outputs), penultimate features (n, 128)) as float64 numpy arrays."""
     dev = next(model.parameters()).device
     probs, feats = [], []
     for i in range(0, len(x), batch):
