@@ -5,13 +5,19 @@ Usage (from the repository root):
     python3 scripts/run_fmnist.py --strategy fresh_real --seeds 0 --threads 4
     python3 scripts/run_fmnist.py --strategy provenance --r 0.5 --seeds 0 --threads 4   # = provenance_trained_r0.5
     python3 scripts/run_fmnist.py --strategy quality --keep 0.5 --seeds 0 --threads 4   # = quality_conf_keep0.5
+    python3 scripts/run_fmnist.py --strategy retrieval --frac 0.25 --s 0.5 --seeds 0 --threads 4
+                                  # = retrieval_uniform_m10000_frac0.25_s0.5
+    python3 scripts/run_fmnist.py --strategy real_reuse --frac 0.25 --seeds 0 --threads 4   # = real_reuse_injection0.25
     # seeds in parallel: one process per seed (see the README for the command used)
 
 Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged), provenance (provenance
 filtering with a trained detector, src/image_strategies.py; condition provenance_trained_r{r}) and quality (quality
 filtering with a classifier confidence score; condition quality_conf_keep{keep}; the scorer is saved as
-seed{seed}/scorer.pt and loaded on resume). --strategy also accepts the condition name, e.g. provenance_trained_r0.5
-or quality_conf_keep0.5, so the launcher can pass condition names. run_info.json records the computer (CPU, OS). Writes
+seed{seed}/scorer.pt and loaded on resume), retrieval (retrieval anchoring with the whole generation-0 set as the
+bank; condition retrieval_uniform_m{n}_frac{frac}_s{s}; anchored images next to their bank images are saved as
+seed{seed}/anchor_pairs.npz) and real_reuse (direct reuse of generation-0 images; condition
+real_reuse_injection{frac}). --strategy also accepts the condition name, e.g. provenance_trained_r0.5,
+quality_conf_keep0.5 or retrieval_uniform_m10000_frac0.25_s0.5, so the launcher can pass condition names. run_info.json records the computer (CPU, OS). Writes
 results/fmnist/<condition>/condition.json and per seed seed{seed}/metrics.csv, run_info.json (settings, spawn keys,
 device, threads, versions, noise floors, config), samples.npz (compressed; x_gen{g}: training set of generation g,
 eval_gen{g}: the 10,000 evaluation images, both uint8, eval_labels_gen{g}: their classifier labels, -1 = off
@@ -48,40 +54,64 @@ from src.fmnist_data import CLASS_NAMES, EVAL_SPAWN_KEY, LOOP_SPAWN_KEY, SPAWN_K
 from src.image_loop import SAVE_GENERATIONS, run_image_loop  # noqa: E402
 from src.image_metrics import Reference  # noqa: E402
 from src.classifier import CLASSIFIER_SETTINGS  # noqa: E402
-from src.image_strategies import DETECTOR_SETTINGS, N_DETECTOR, provenance_trained, quality_confidence  # noqa: E402
+from src.image_strategies import (DETECTOR_SETTINGS, N_DETECTOR, provenance_trained, quality_confidence,  # noqa: E402
+                                  real_reuse, retrieval_anchor)
 from src.strategies import fresh_real, no_prevention  # noqa: E402
 from src.vae import VAE_SETTINGS, device, setup_torch  # noqa: E402
 
-STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None, "quality": None}
+STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None, "quality": None,
+              "retrieval": None, "real_reuse": None}
 PROVENANCE_PREFIX = "provenance_trained_r"
 QUALITY_PREFIX = "quality_conf_keep"
+RETRIEVAL_PREFIX = "retrieval_uniform_m"
+REUSE_PREFIX = "real_reuse_injection"
 RESULTS = ROOT / "results" / "fmnist"
 
 
-def parse_strategy(name, r, keep=0.5):
-    """(strategy, parameter) from --strategy: a strategy name, or a condition name provenance_trained_r{r} or
-    quality_conf_keep{keep}. The parameter is r for provenance, keep for quality (else r, unused)."""
+def parse_strategy(name, r, keep=0.5, frac=0.25, s=0.5):
+    """(strategy, parameter) from --strategy: a strategy name, or a condition name provenance_trained_r{r},
+    quality_conf_keep{keep}, retrieval_uniform_m{m}_frac{frac}_s{s} or real_reuse_injection{frac}. The parameter is r
+    for provenance, keep for quality, (frac, s) for retrieval, frac for real_reuse (else r, unused). The bank size m
+    of a retrieval condition name is not a parameter: the bank is always the whole generation-0 set (-n)."""
     if name.startswith(PROVENANCE_PREFIX):
         return "provenance", float(name[len(PROVENANCE_PREFIX):])
     if name.startswith(QUALITY_PREFIX):
         return "quality", float(name[len(QUALITY_PREFIX):])
+    if name.startswith(RETRIEVAL_PREFIX):
+        try:
+            _, f, sv = name[len(RETRIEVAL_PREFIX):].split("_")
+            return "retrieval", (float(f.removeprefix("frac")), float(sv.removeprefix("s")))
+        except ValueError:
+            raise SystemExit(f"bad retrieval condition {name!r}: expected {RETRIEVAL_PREFIX}<m>_frac<frac>_s<s>")
+    if name.startswith(REUSE_PREFIX):
+        return "real_reuse", float(name[len(REUSE_PREFIX):])
     if name not in STRATEGIES:
-        raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)}, {PROVENANCE_PREFIX}<r> or "
-                         f"{QUALITY_PREFIX}<keep>")
-    return name, keep if name == "quality" else r
+        raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)}, {PROVENANCE_PREFIX}<r>, "
+                         f"{QUALITY_PREFIX}<keep>, {RETRIEVAL_PREFIX}<m>_frac<frac>_s<s> or {REUSE_PREFIX}<frac>")
+    return name, {"quality": keep, "retrieval": (frac, s), "real_reuse": frac}.get(name, r)
 
 
-def condition_name(strategy, param):
+def condition_name(strategy, param, n=10_000):
     if strategy == "provenance":
         return f"{PROVENANCE_PREFIX}{param:g}"
     if strategy == "quality":
         return f"{QUALITY_PREFIX}{param:g}"
+    if strategy == "retrieval":
+        return f"{RETRIEVAL_PREFIX}{n}_frac{param[0]:g}_s{param[1]:g}"
+    if strategy == "real_reuse":
+        return f"{REUSE_PREFIX}{param:g}"
     return strategy
 
 
-def make_strategy(strategy, seed, clf, threshold, param, detector_epochs, dev, seed_dir=None):
-    """The strategy of one seed (provenance and quality filtering hold per-seed streams and state, so a new one per
-    seed). param: r for provenance, keep for quality."""
+def make_strategy(strategy, seed, clf, threshold, param, detector_epochs, dev, seed_dir=None, bank_labels=None,
+                  rare_idx=(1, 8, 9)):
+    """The strategy of one seed (provenance, quality, retrieval and reuse hold per-seed streams and state, so a new one
+    per seed). param: r for provenance, keep for quality, (frac, s) for retrieval, frac for real_reuse; bank_labels:
+    true labels of the generation-0 set (retrieval, real_reuse)."""
+    if strategy == "retrieval":
+        return retrieval_anchor(seed, bank_labels, clf, threshold, param[0], param[1], rare_idx=rare_idx)
+    if strategy == "real_reuse":
+        return real_reuse(seed, bank_labels, clf, threshold, param)
     if strategy == "provenance":
         return provenance_trained(seed, clf, threshold, param, settings={"epochs": detector_epochs}, dev=dev)
     if strategy == "quality":
@@ -151,6 +181,9 @@ def main():
     parser.add_argument("--detector-epochs", type=int, default=DETECTOR_SETTINGS["epochs"],
                         help="provenance: detector epochs (default: DETECTOR_SETTINGS)")
     parser.add_argument("--keep", type=float, default=0.5, help="quality: share of the candidates kept (default 0.5)")
+    parser.add_argument("--frac", type=float, default=0.25,
+                        help="retrieval, real_reuse: share of each training set from the bank (default 0.25)")
+    parser.add_argument("--s", type=float, default=0.5, help="retrieval: latent noise scale (default 0.5)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--generations", "-G", type=int, default=20)
     parser.add_argument("--n-samples", "-n", type=int, default=10_000, help="training-set size per generation")
@@ -162,8 +195,8 @@ def main():
 
     threads = setup_torch(args.threads)
     dev = device()
-    strategy, r = parse_strategy(args.strategy, args.r, args.keep)
-    condition = condition_name(strategy, r)
+    strategy, r = parse_strategy(args.strategy, args.r, args.keep, args.frac, args.s)
+    condition = condition_name(strategy, r, args.n_samples)
     out_root = args.out or RESULTS / condition
     out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
     out_root.mkdir(parents=True, exist_ok=True)
@@ -182,6 +215,16 @@ def main():
                                     "train_data": "full balanced official train split (60,000 images)",
                                     "seed": "SeedSequence(seed, spawn_key=(6,))"},
                          "selection": "the n highest-scoring candidates, in candidate order"})
+    if strategy in ("retrieval", "real_reuse"):
+        frac = r[0] if strategy == "retrieval" else r
+        settings.update({"frac": frac, "n_from_bank": int(np.floor(frac * args.n_samples + 0.5)),
+                         "bank": "the whole generation-0 training set (fixed)",
+                         "stream": "SeedSequence(seed, spawn_key=(11,))"})
+        if strategy == "retrieval":
+            settings.update({"s": r[1], "mode": "uniform, with replacement",
+                             "anchoring": "encode with the current VAE, z = mu + s * sigma * eps, decode (mean pixels)"})
+        else:
+            settings["draw"] = "without replacement within a generation, a new subset each generation"
     (out_root / "condition.json").write_text(json.dumps({"condition": condition, **settings}, indent=2) + "\n")
     print(f"device: {dev}, torch {torch.__version__}, threads {threads}", flush=True)
 
@@ -217,6 +260,13 @@ def main():
                        f"{row['score_mean_kept']:.3f}/{row['score_mean_dropped']:.3f}  corr "
                        f"{row.get('scorer_eval_corr', np.nan):.2f}  sample {row['sample_time_s']:.0f}s  score "
                        f"{row['score_time_s']:.0f}s  scorer {row['scorer_train_time_s']:.0f}s")
+            if "n_distinct_bank" in row and np.isfinite(row["n_distinct_bank"]):  # retrieval, real_reuse
+                ret = " ".join(f"{row.get(f'retrieved_{k}', np.nan):.3f}" for k in rare)
+                det = f"  retrieved rare [{ret}]  distinct {row['n_distinct_bank']:.0f}"
+                if "anchor_time_s" in row:
+                    fid_ = " ".join(f"{row.get(f'anchor_fidelity_{k}', np.nan):.2f}" for k in rare)
+                    anc = " ".join(f"{row.get(f'anchored_{k}', np.nan):.3f}" for k in rare)
+                    det += f"  anchored rare [{anc}]  fidelity [{fid_}]  anchor {row['anchor_time_s']:.1f}s"
             print(f"  gen {row['generation']:3d}  share/w [{shares}]  off {row['off_distribution_share']:.3f}  "
                   f"FID {row['fid']:.2f}  cov {row['coverage']:.3f}  dens {row['density']:.3f}  "
                   f"conf {row['mean_confidence']:.3f}  repl {row['fresh_with_replacement']:.0f}{det}  "
@@ -225,7 +275,8 @@ def main():
         metrics, saved, floors = run_image_loop(
             d["x_train"], ref, config, args.generations, args.n_samples, stream(seed, LOOP_SPAWN_KEY),
             stream(seed, EVAL_SPAWN_KEY), d["real"],
-            build := make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev, seed_dir),
+            build := make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev, seed_dir,
+                                   d["y_train"], tuple(config.rare_idx)),
             clf,
             clf_info["threshold"],
             args.epochs, dev, progress=progress, checkpoint=checkpoint)
@@ -237,6 +288,9 @@ def main():
         if getattr(build, "scorer_info", None) is not None:
             info["scorer"] = build.scorer_info
         save_seed(seed_dir, metrics, saved, floors, info, config)
+        if getattr(build, "pairs", None):  # retrieval: anchored images next to the bank images they came from
+            np.savez_compressed(seed_dir / "anchor_pairs.npz", generations=np.array(sorted(build.pairs)), **{
+                f"{key}_gen{g}": v for g, p in build.pairs.items() for key, v in p.items()})
         checkpoint.unlink(missing_ok=True)
         print(f"  noise floors: " + ", ".join(f"{k} {v:.3f}" for k, v in floors.items()), flush=True)
         print(f"  saved {out_root / f'seed{seed}'} ({time.time() - t_seed:.0f}s, peak memory {peak_rss_gb():.2f} GB)",
