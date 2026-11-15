@@ -1,0 +1,144 @@
+{
+ "condition": "quality_conf_keep0.5",
+ "seed": 1,
+ "n_samples": 10000,
+ "n_generations": 20,
+ "settings": {
+  "strategy": "quality",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+   "latent_dim": 16,
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "batch_size": 128,
+   "epochs": 50,
+   "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+   0,
+   5,
+   10,
+   20
+  ],
+  "keep": 0.5,
+  "n_candidates": 20000,
+  "score": "highest class probability of the scorer",
+  "scorer": {
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "batch_size": 128,
+   "epochs": 15,
+   "dropout": 0.3,
+   "architecture": "FashionCNN (src/classifier.py), 10 outputs",
+   "train_data": "full balanced official train split (60,000 images)",
+   "seed": "SeedSequence(seed, spawn_key=(6,))"
+  },
+  "selection": "the n highest-scoring candidates, in candidate order"
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ],
+  "detector": [
+   4
+  ],
+  "filter": [
+   5
+  ],
+  "scorer": [
+   6
+  ],
+  "candidates": [
+   8
+  ],
+  "evaluation": [
+   12
+  ]
+ },
+ "device": "cpu",
+ "threads": 4,
+ "torch": "2.15.0",
+ "numpy": "2.5.4",
+ "threshold": 0.45699313282966614,
+ "runtime_s": 182161.033659935,
+ "peak_rss_gb": 1.422737408,
+ "computer": {
+  "cpu": "Apple M1",
+  "cores": 8,
+  "memory_gb": 8.6,
+  "os": "macOS-15.7.4-arm64-arm-64bit-Mach-O",
+  "machine": "arm64",
+  "python": "3.13.0"
+ },
+ "resumed": false,
+ "scorer": {
+  "seed": 502175163,
+  "spawn_key": [
+   6
+  ],
+  "settings": {
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "batch_size": 128,
+   "epochs": 15,
+   "dropout": 0.3
+  },
+  "n_train": 60000,
+  "test_accuracy": 0.9152,
+  "per_class_accuracy": [
+   0.887,
+   0.982,
+   0.903,
+   0.926,
+   0.837,
+   0.972,
+   0.719,
+   0.983,
+   0.988,
+   0.955
+  ],
+  "train_time_s": 286.77849292755127,
+  "final_loss": 0.1847470008333524,
+  "loaded": false
+ },
+ "noise_floors": {
+  "train_fid": 0.33827852228534994,
+  "train_density": 1.0047546402237477,
+  "train_coverage": 0.9691075514874142,
+  "train_mean_confidence": 0.9219163023263216,
+  "fresh_fid": 0.41666454555365817,
+  "fresh_density": 0.99814391050089,
+  "fresh_coverage": 0.9703788456648869,
+  "fresh_mean_confidence": 0.9231582780987024
+ },
+ "config": {
+  "weights": [
+   0.12714285714285714,
+   0.01,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.03,
+   0.07
+  ],
+  "rare_idx": [
+   1,
+   8,
+   9
+  ]
+ }
+}

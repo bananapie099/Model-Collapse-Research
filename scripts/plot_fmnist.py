@@ -318,7 +318,8 @@ def figure_confidence(conditions, out):
     plt.close(fig)
 
 
-def figure_rare_grids(conditions, config, out, seed=0, m=16):
+def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
+    """label: short column title instead of the condition's legend label (for long labels)."""
     rare = rare_order(config)
     names = [c for c in conditions if any(r["seed"] == seed for r in conditions[c])]
     cols = [(name, g) for name in names for g in RARE_GRID_GENERATIONS]
@@ -332,7 +333,7 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16):
                 continue
             imgs = class_images(s[f"eval_gen{g}"], s[f"eval_labels_gen{g}"], k, m)
             n_k = int(np.sum(s[f"eval_labels_gen{g}"] == k))
-            draw_tile(axes[i, j], imgs, 4, title=f"{style(name)[0]}, gen {g}\n{n_k} of 10,000" if i == 0
+            draw_tile(axes[i, j], imgs, 4, title=f"{label or style(name)[0]}, gen {g}\n{n_k} of 10,000" if i == 0
                       else f"{n_k} of 10,000", empty="none")
         for i, k in enumerate(rare):
             axes[i, 0].set_ylabel(class_title(config, k), fontsize=9)

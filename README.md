@@ -758,3 +758,30 @@ python -m pytest tests/test_image_strategies.py
 6 min per generation (VAE 358 s, detector training 16 s, rest of the filter 4 s, evaluation 5 s), about 2 h 15 min
 per seed (1 h 26 min when one process ran alone), peak memory 1.1-1.4 GB per process; 5.9 h of wall time for 5
 seeds. This is a different computer from the stage 1 baselines, so results match them across seeds, not bit for bit.
+
+### Strategy: quality filtering with a classifier confidence score (Experiment 7)
+
+Condition `quality_conf_keep0.5` (`QualityConfidence` in `src/image_strategies.py`; notes in
+`docs/fmnist_quality_notes.md`). Each generation: 20,000 VAE candidates (the loop's 10,000 plus 10,000 extra drawn with
+spawn key 8); each gets the highest class probability of a scorer `FashionCNN` (same settings and training data as the
+evaluation classifier, own seed from spawn key 6, trained once per seed and saved as `seed{seed}/scorer.pt`, loaded on
+resume); the next training set is the 10,000 highest-scoring candidates. No real data is added. The strategy never
+draws from the loop stream, so generation 0 is identical to no prevention. Extra metrics: `kept_k` and `kept_off`
+(classes by the evaluation classifier, reporting only), `cand_share_k`, `train_share_k`, `score_mean_k`,
+`score_threshold`, `score_mean_kept`, `score_mean_dropped`, `scorer_eval_corr`, `scorer_eval_spearman`,
+`scorer_eval_label_agreement`, `train_size`.
+
+```bash
+python scripts/run_fmnist.py --strategy quality --keep 0.5 --seeds 0 1 2 3 4 --epochs 50 --threads 4
+# detached on macOS, 2 processes x 4 threads (keep the lid open: caffeinate -i does not stop clamshell sleep)
+CONDITIONS=quality_conf_keep0.5 TAG=quality PARALLEL=2 THREADS=4 \
+  nohup caffeinate -i bash scripts/run_fmnist_stage1.sh > logs/fmnist/quality.log 2>&1 &
+python scripts/plot_fmnist_quality.py   # -> figures/fmnist/quality/, quality_summary.csv, summary.csv rows
+python -m pytest tests/test_image_strategies.py
+```
+
+**Runtime** (Apple M1, 8 cores, 8 GB RAM, macOS, CPU only; torch 2.15.0): 2 processes with 4 threads each. Median
+6 min per generation (VAE 358 s, extra candidates under 1 s, scoring 2 s, evaluation 5 s) plus about 5 min once per
+seed for the scorer, about 2 h 10 min per seed (1 h 27 min when one process ran alone), peak memory 1.3-1.4 GB per
+process. The 5 seeds took 55 h of wall time only because the Mac slept with the lid closed for about 2 days; awake,
+the run needs about 6 h.

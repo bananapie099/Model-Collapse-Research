@@ -199,7 +199,8 @@ def main():
     figure_samples(runs, args.figures / "fig_f_samples.png",
                    title="Quality filter (confidence, keep 50%): evaluation images (first 64 of 10,000)")
     if load_samples(runs[0]) is not None:
-        figure_rare_grids({CONDITION: runs}, config, args.figures / "fig_g_rare_grids.png", seed=runs[0]["seed"])
+        figure_rare_grids({CONDITION: runs}, config, args.figures / "fig_g_rare_grids.png", seed=runs[0]["seed"],
+                           label="quality filter")
     quality_summary(runs, config, args.results / CONDITION / "quality_summary.csv")
     if not args.no_summary:
         everything = {name: r for name, *_ in CONDITIONS + STRATEGY_CONDITIONS
