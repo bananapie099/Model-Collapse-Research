@@ -116,7 +116,7 @@ def figure_retrieved_anchored(runs, reuse, config, out):
             v = stack(rs, col)[:, 1:]
             ax.fill_between(g, np.nanmin(v, 0), np.nanmax(v, 0), color=color, alpha=0.12, lw=0)
             ax.plot(g, np.nanmedian(v, 0), color=color, ls=ls, lw=1.8, label=label)
-        ax.axhline(config.weights[k], color="black", lw=0.8, ls="-.", label=f"true weight ({config.weights[k]:g})")
+        ax.axhline(config.weights[k], color="black", lw=0.8, ls="-.", label="true weight of the class")
         ax.set_title(class_title(config, k), fontsize=10)
         ax.set_xlabel("generation whose training set is built")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -245,7 +245,8 @@ def main():
     figure_survival(conditions, config, args.figures / "fig_b_survival.png")
     figure_fidelity(runs, config, args.figures / "fig_c_fidelity.png")
     figure_retrieved_anchored(runs, reuse, config, args.figures / "fig_d_retrieved_anchored.png")
-    figure_fid_coverage(conditions, args.figures / "fig_e_fid_coverage.png")
+    figure_fid_coverage(conditions, args.figures / "fig_e_fid_coverage.png",
+                        coverage_legend={"loc": "upper right", "bbox_to_anchor": (1, 0.93)})
     figure_samples(runs, args.figures / "fig_f_samples.png",
                    title="Retrieval anchoring (uniform, 25%, s 0.5): evaluation images (first 64 of 10,000)")
     if reuse:
