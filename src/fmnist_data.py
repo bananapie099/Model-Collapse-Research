@@ -164,7 +164,7 @@ class FMNISTRealData:
     fresh(m): m real images with class_counts(m), from the fresh pool (never in generation 0). Each class is consumed
               without replacement in a random order; once a class runs out, its remaining draws are uniform with
               replacement from the whole class pool. The draw is shuffled with rng. n_with_replacement is the
-              running total of draws made with replacement.
+              running total of draws made with replacement, drawn_per_class the running total of draws per class.
     fresh_labelled(m): the same images and their true classes (fresh calls it, so both use the same random numbers).
     exclude(indices): remove pool images for the rest of the run (e.g. a detector's reserved real images), before
               the first fresh draw. Uses no random numbers.
@@ -182,6 +182,7 @@ class FMNISTRealData:
         self.n_with_replacement = 0
         self.n_drawn = 0
         self.excluded = np.zeros(0, dtype=np.int64)
+        self.drawn_per_class = np.zeros(len(self.pool), dtype=np.int64)
 
     @classmethod
     def from_seed(cls, original, pool_images, pool, seed, weights=CLASS_WEIGHTS):
@@ -201,6 +202,7 @@ class FMNISTRealData:
                 idx.append(self.pool[k][self.rng.integers(len(self.pool[k]), size=extra)])
                 self.n_with_replacement += extra
             lab.append(np.full(c, k))
+            self.drawn_per_class[k] += c
         idx, lab = np.concatenate(idx), np.concatenate(lab)
         perm = self.rng.permutation(m)
         self.n_drawn += m
@@ -222,7 +224,7 @@ class FMNISTRealData:
         excluded images."""
         return {"rng": self.rng.bit_generator.state, "used": list(self.used),
                 "n_with_replacement": self.n_with_replacement, "n_drawn": self.n_drawn,
-                "excluded": self.excluded.copy()}
+                "excluded": self.excluded.copy(), "drawn_per_class": self.drawn_per_class.tolist()}
 
     def set_state(self, state):
         """Restore get_state() output into an FMNISTRealData built with the same seed."""
@@ -234,6 +236,8 @@ class FMNISTRealData:
         self.used = list(state["used"])
         self.n_with_replacement = state["n_with_replacement"]
         self.n_drawn = state["n_drawn"]
+        # checkpoints written before drawn_per_class existed: unknown, so start from 0
+        self.drawn_per_class = np.asarray(state.get("drawn_per_class", np.zeros(len(self.pool))), dtype=np.int64)
 
     def fresh_labelled(self, m):
         """(m images as float, their true classes); the same draw as fresh(m)."""

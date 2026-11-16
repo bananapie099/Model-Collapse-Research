@@ -1,0 +1,23 @@
+{
+  "condition": "x50",
+  "strategy": "real_data_injection",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+    "latent_dim": 16,
+    "optimizer": "Adam",
+    "lr": 0.001,
+    "batch_size": 128,
+    "epochs": 50,
+    "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "frac": 0.5,
+  "real_per_generation": 5000
+}

@@ -8,9 +8,11 @@ Usage (from the repository root):
     python3 scripts/run_fmnist.py --strategy retrieval --frac 0.25 --s 0.5 --seeds 0 --threads 4
                                   # = retrieval_uniform_m10000_frac0.25_s0.5
     python3 scripts/run_fmnist.py --strategy real_reuse --frac 0.25 --seeds 0 --threads 4   # = real_reuse_injection0.25
+    python3 scripts/run_fmnist.py --strategy real_data_injection --frac 0.10 --seeds 0 1 2 3 4 --threads 4   # = x10
     # seeds in parallel: one process per seed (see the README for the command used)
 
-Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged), provenance (provenance
+Strategies: no_prevention, fresh_real and real_data_injection (--frac x: (1 - x)·n VAE images + x·n fresh real images
+per generation; condition x{100x} in results/fmnist/real_data_injection/) (the functions of src/strategies.py, unchanged), provenance (provenance
 filtering with a trained detector, src/image_strategies.py; condition provenance_trained_r{r}) and quality (quality
 filtering with a classifier confidence score; condition quality_conf_keep{keep}; the scorer is saved as
 seed{seed}/scorer.pt and loaded on resume), retrieval (retrieval anchoring with the whole generation-0 set as the
@@ -56,22 +58,31 @@ from src.image_metrics import Reference  # noqa: E402
 from src.classifier import CLASSIFIER_SETTINGS  # noqa: E402
 from src.image_strategies import (DETECTOR_SETTINGS, N_DETECTOR, provenance_trained, quality_confidence,  # noqa: E402
                                   real_reuse, retrieval_anchor)
-from src.strategies import fresh_real, no_prevention  # noqa: E402
+from src.strategies import _split, fresh_real, no_prevention, real_data_injection  # noqa: E402
 from src.vae import VAE_SETTINGS, device, setup_torch  # noqa: E402
 
 STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None, "quality": None,
-              "retrieval": None, "real_reuse": None}
+              "retrieval": None, "real_reuse": None,
+              "real_data_injection": None}
 PROVENANCE_PREFIX = "provenance_trained_r"
 QUALITY_PREFIX = "quality_conf_keep"
 RETRIEVAL_PREFIX = "retrieval_uniform_m"
 REUSE_PREFIX = "real_reuse_injection"
+
+
+def x_dirname(x):
+    """Folder name with x as a percentage, e.g. 0.05 -> 'x5', 1.0 -> 'x100' (as in scripts/run_real_data_injection.py)."""
+    return f"x{round(100 * x, 6):g}"
+
+
 RESULTS = ROOT / "results" / "fmnist"
 
 
-def parse_strategy(name, r, keep=0.5, frac=0.25, s=0.5):
+def parse_strategy(name, r, keep=0.5, frac=None, s=0.5):
     """(strategy, parameter) from --strategy: a strategy name, or a condition name provenance_trained_r{r},
     quality_conf_keep{keep}, retrieval_uniform_m{m}_frac{frac}_s{s} or real_reuse_injection{frac}. The parameter is r
-    for provenance, keep for quality, (frac, s) for retrieval, frac for real_reuse (else r, unused). The bank size m
+    for provenance, keep for quality, (frac, s) for retrieval, frac for real_reuse (default 0.25) and
+    real_data_injection (required) (else r, unused). The bank size m
     of a retrieval condition name is not a parameter: the bank is always the whole generation-0 set (-n)."""
     if name.startswith(PROVENANCE_PREFIX):
         return "provenance", float(name[len(PROVENANCE_PREFIX):])
@@ -88,6 +99,11 @@ def parse_strategy(name, r, keep=0.5, frac=0.25, s=0.5):
     if name not in STRATEGIES:
         raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)}, {PROVENANCE_PREFIX}<r>, "
                          f"{QUALITY_PREFIX}<keep>, {RETRIEVAL_PREFIX}<m>_frac<frac>_s<s> or {REUSE_PREFIX}<frac>")
+    if name == "real_data_injection":
+        if frac is None:
+            raise SystemExit("--frac is required for real_data_injection")
+        return name, frac
+    frac = 0.25 if frac is None else frac
     return name, {"quality": keep, "retrieval": (frac, s), "real_reuse": frac}.get(name, r)
 
 
@@ -100,6 +116,8 @@ def condition_name(strategy, param, n=10_000):
         return f"{RETRIEVAL_PREFIX}{n}_frac{param[0]:g}_s{param[1]:g}"
     if strategy == "real_reuse":
         return f"{REUSE_PREFIX}{param:g}"
+    if strategy == "real_data_injection":
+        return x_dirname(param)
     return strategy
 
 
@@ -114,6 +132,8 @@ def make_strategy(strategy, seed, clf, threshold, param, detector_epochs, dev, s
         return real_reuse(seed, bank_labels, clf, threshold, param)
     if strategy == "provenance":
         return provenance_trained(seed, clf, threshold, param, settings={"epochs": detector_epochs}, dev=dev)
+    if strategy == "real_data_injection":
+        return real_data_injection(param)
     if strategy == "quality":
         return quality_confidence(seed, clf, threshold, param, dev=dev,
                                   scorer_path=None if seed_dir is None else seed_dir / "scorer.pt")
@@ -181,8 +201,9 @@ def main():
     parser.add_argument("--detector-epochs", type=int, default=DETECTOR_SETTINGS["epochs"],
                         help="provenance: detector epochs (default: DETECTOR_SETTINGS)")
     parser.add_argument("--keep", type=float, default=0.5, help="quality: share of the candidates kept (default 0.5)")
-    parser.add_argument("--frac", type=float, default=0.25,
-                        help="retrieval, real_reuse: share of each training set from the bank (default 0.25)")
+    parser.add_argument("--frac", type=float, default=None,
+                        help="retrieval, real_reuse: share of each training set from the bank (default 0.25); "
+                             "real_data_injection: share x of fresh real images per generation (required)")
     parser.add_argument("--s", type=float, default=0.5, help="retrieval: latent noise scale (default 0.5)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--generations", "-G", type=int, default=20)
@@ -197,7 +218,8 @@ def main():
     dev = device()
     strategy, r = parse_strategy(args.strategy, args.r, args.keep, args.frac, args.s)
     condition = condition_name(strategy, r, args.n_samples)
-    out_root = args.out or RESULTS / condition
+    default_out = RESULTS / "real_data_injection" / condition if strategy == "real_data_injection" else RESULTS / condition
+    out_root = args.out or default_out
     out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
     out_root.mkdir(parents=True, exist_ok=True)
     settings = {"strategy": strategy, "generations": args.generations, "n_samples": args.n_samples,
@@ -225,6 +247,8 @@ def main():
                              "anchoring": "encode with the current VAE, z = mu + s * sigma * eps, decode (mean pixels)"})
         else:
             settings["draw"] = "without replacement within a generation, a new subset each generation"
+    if strategy == "real_data_injection":
+        settings.update({"frac": r, "real_per_generation": _split(args.n_samples, r)[1]})
     (out_root / "condition.json").write_text(json.dumps({"condition": condition, **settings}, indent=2) + "\n")
     print(f"device: {dev}, torch {torch.__version__}, threads {threads}", flush=True)
 

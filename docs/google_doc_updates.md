@@ -1,3 +1,210 @@
+### Update 16 Nov 2026, Experiment 7, strategy 1: real data injection on Fashion-MNIST (SQ2, SQ3)
+
+**Status**
+
+Done on 16 Nov 2026: real data injection with x = 0.05, 0.10, 0.25 and 0.50, 5 seeds each, 20 generations, 10,000
+training images per generation. x = 0 (no prevention) and x = 1 (fresh real data) are the stage 1 runs. Everything
+ran on the same computer as stage 1, so the comparison with the baselines is seed by seed. Notes on the literature and
+the hypotheses are in `docs/fmnist_real_data_injection_notes.md`.
+
+**Goal**
+
+Experiment 3 showed on the 2D testbed that a small share of fresh real data in every training set protects rare data,
+and that the rarer the data, the more real data it needs. This experiment repeats the x sweep on images, to see how
+much fresh real data keeps each rare class of Fashion-MNIST, and whether the 2D answer carries over.
+
+**Hypotheses**
+
+- H1: injection protects the rare classes, and the protection grows with x. Expected: the late share of each rare
+  class rises with x and approaches the perfect model reference at x = 0.25.
+- H2: the rarer the class, the more real data it needs. Expected: at x = 0.05 Ankle boot (7%) stays near the reference
+  while Trouser (1%) falls clearly below it, as the 1% cluster did in 2D.
+- H3: overall quality improves with x. Expected: FID falls and coverage rises with x, between no prevention and fresh
+  real data.
+- H4: the image results rank the same way as the 2D results for x = 0.05, 0.10 and 0.25.
+
+The first VAE does not reproduce the true proportions (stage 1), so "approaches the reference" is also checked against
+generation 0 and against fresh real data. These hypotheses refine the planning doc's Experiment 7 H3 for this strategy
+("real-data injection keeps the rare classes").
+
+**New symbols and terms**
+
+- **x**: the share of fresh real images in every training set. x = 0.10 means 1,000 real and 9,000 VAE images.
+- **Fresh real images**: real training images that have not been used before, drawn from the fresh pool (the about
+  50,000 official training images that are not in the generation 0 set) with the true class proportions.
+- **Repeats**: when a class of the fresh pool has no unused images left, its images are drawn again. Such draws are
+  counted as repeats.
+- **Equilibrium share**: for each seed, the mean share / true weight over the last 5 generations (16 to 20); reported
+  as the median over seeds, with the 25% and 75% values in brackets. On the 2D testbed it used the last 10 of 100
+  generations.
+- **Log deviation**: for each seed, the median over generations 11 to 20 of |log(share / true weight)|, then the median
+  over seeds. 0 means exactly the true weight; a class that is gone scores 6.91.
+
+All other terms (share / true weight, perfect model reference, half life, extinction, FID, coverage, off distribution)
+are as in the Experiment 7 update of 12 Nov 2026.
+
+**How the experiment was run**
+
+- **Each generation**: the next training set has 10,000 images, x·10,000 fresh real images and the rest new images
+  from the current VAE, shuffled together. Everything else (VAE, 50 epochs, evaluation on 10,000 images, classifier,
+  metrics) is as in stage 1.
+- **Real images per generation**, exact class counts: at x = 0.05, 5 trousers, 15 bags, 35 ankle boots and 63 or 64
+  images of each typical class; at x = 0.10, 10, 30, 70 and 127 or 128; at x = 0.25, 25, 75, 175 and 317 or 318; at
+  x = 0.50, 50, 150, 350 and 635 or 636.
+- **Fresh pool**: it has 4,728 or 4,729 images per typical class. At x = 0.25 the typical classes run out at
+  generation 15, at x = 0.50 at generation 8, and later draws are repeats (11,400 and 57,600 per seed). At x = 0.05 and
+  0.10 nothing is repeated. The rare classes never run out.
+- **Random streams**: the real images come from their own stream, so the loop is untouched. Generation 0 is identical
+  for every x in all 5 seeds, and a rerun of no prevention through the new code reproduced the stored stage 1 run of
+  seed 0 exactly (every column except the timings, generations 0 to 5). The stage 1 runs are therefore used as x = 0
+  and x = 1.
+- **Runtime**: laptop CPU, 3 runs in parallel, median 4.5 to 5 minutes per generation; an uninterrupted seed took
+  1 hour 25 minutes to 1 hour 50 minutes. The runs were stopped twice when the computer was switched off and resumed
+  from their checkpoints with identical results.
+
+**Results**
+
+Rare shares are medians over 5 seeds. "Extinction": first generation with a share below 0.001 (median over seeds);
+in brackets, the number of seeds in which it never happened. "Time extinct": share of generations below 0.001.
+
+Trouser (1%):
+
+| x | Half life | Extinction (never extinct) | Time extinct | Late share | Late share relative to generation 0 | Equilibrium share | Log deviation |
+|---|---|---|---|---|---|---|---|
+| 0 (no prevention) | 1 | 4 (0 of 5) | 0.86 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| 0.05 | 2 | 4 (0 of 5) | 0.83 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| 0.10 | 1 | 10 (0 of 5) | 0.52 | 0.07 | 0.08 | 0.05 [0.04, 0.08] | 2.74 |
+| 0.25 | 2 | > 20 (3 of 5) | 0.03 | 0.34 | 0.42 | 0.38 [0.35, 0.43] | 1.13 |
+| 0.50 | 1 | > 20 (5 of 5) | 0.00 | 0.81 | 1.13 | 0.82 [0.73, 0.83] | 0.25 |
+| 1 (fresh real data) | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.74 [0.69, 0.82] | 0.28 |
+
+Bag (3%) and Ankle boot (7%), equilibrium share (late share relative to generation 0 in brackets):
+
+| x | Bag | Ankle boot | Typical classes combined |
+|---|---|---|---|
+| 0 (no prevention) | 1.47 (1.01) | 0.11 (0.23) | 0.40 |
+| 0.05 | 1.96 (1.36) | 1.41 (0.79) | 0.58 |
+| 0.10 | 2.05 (1.42) | 1.50 (0.81) | 0.63 |
+| 0.25 | 1.55 (1.03) | 2.03 (1.05) | 0.71 |
+| 0.50 | 1.54 (1.02) | 2.14 (1.11) | 0.75 |
+| 1 (fresh real data) | 1.66 (1.01) | 1.90 (1.03) | 0.80 |
+
+Generation 0, the same for every x: Trouser 0.82, Bag 1.57, Ankle boot 1.83 of their true weight. Ankle boot never
+goes extinct for any x > 0 (5 of 5 seeds; no prevention 4 of 5) and its half life is above 20 generations for every
+x > 0 (no prevention: 14). Bag never goes extinct for any x.
+
+Generation 20 (medians over seeds):
+
+| x | FID | Coverage | Density | Off distribution | Confidence | Real images used | Repeats |
+|---|---|---|---|---|---|---|---|
+| 0 (no prevention) | 280.1 | 0.005 | 1.21 | 0.557 | 0.44 | 10,000 | 0 |
+| 0.05 | 194.5 | 0.073 | 1.17 | 0.349 | 0.56 | 20,000 | 0 |
+| 0.10 | 157.0 | 0.139 | 1.12 | 0.269 | 0.62 | 30,000 | 0 |
+| 0.25 | 113.4 | 0.264 | 1.10 | 0.172 | 0.69 | 60,000 | 11,400 |
+| 0.50 | 90.5 | 0.359 | 1.16 | 0.133 | 0.71 | 110,000 | 57,600 |
+| 1 (fresh real data) | 66.4 | 0.512 | 1.32 | 0.095 | 0.75 | 210,000 | 153,900 |
+
+Real images used include the 10,000 images of generation 0.
+
+- Trouser: at x = 0.05 it dies as fast as without prevention (extinct by generation 4 in every seed). At x = 0.10 it
+  is extinct in about half of the generations; it comes back now and then because 10 real trousers enter every
+  training set, but it stays at about 5% of its true weight. At x = 0.25 it survives in 3 of 5 seeds at about 0.38. Only
+  at x = 0.50 does it reach the fresh real data level (0.82 against 0.74).
+- Ankle boot: already x = 0.05 stops the decline seen without prevention (1.41 against 0.11). From x = 0.25 on it sits
+  at or above its fresh real data level (2.03 against 1.90). Like fresh real data, it stays at about twice its true
+  weight, where the first VAE put it (blurry sandals are labelled ankle boots).
+- Bag: its share is above its true weight for every x, but at x = 0, 0.05 and 0.10 this is not preservation. At
+  generation 20 the images labelled Bag are mostly dark blobs (seed 0, checked by eye), as in no prevention. At
+  x = 0.25 and 0.50 they look like bags and the share matches fresh real data (1.55 and 1.54 against 1.66).
+- Quality over time: at x = 0.05 and 0.10, FID keeps rising until generation 20 (x = 0.05: 71.6 at generation 0,
+  103.6 at 1, 149.6 at 5, 171.8 at 10, 194.5 at 20; x = 0.10: 103.2, 136.1, 144.9, 157.0). At x = 0.25 and 0.50 it
+  levels off after about generation 5 to 10 (x = 0.25: 95.8, 111.1, 114.1, 113.4; x = 0.50: 89.6, 90.7, 96.2, 90.5).
+  The image grids show the same: at x = 0.05 and 0.10 many images are still grey blobs at generation 20, at x = 0.25
+  and 0.50 most are recognisable clothes.
+
+Comparison with the 2D testbed (Experiment 3, final rerun in `results_final/real_data_injection/summary.csv`: 20
+seeds, 100 generations, equilibrium share over the last 10 generations, medians):
+
+| x | 2D: 1% cluster | Images: Trouser (1%) | 2D: 3% cluster | Images: Bag (3%) | 2D: 7% cluster | Images: Ankle boot (7%) |
+|---|---|---|---|---|---|---|
+| 0 | 0.00 | 0.00 | 0.04 | 1.47 | 0.73 | 0.11 |
+| 0.05 | 0.18 | 0.00 | 0.91 | 1.96 | 0.83 | 1.41 |
+| 0.10 | 0.99 | 0.05 | 1.22 | 2.05 | 0.87 | 1.50 |
+| 0.25 | 0.86 | 0.38 | 1.08 | 1.55 | 0.99 | 2.03 |
+| 0.50 | (not run) | 0.82 | (not run) | 1.54 | (not run) | 2.14 |
+| 1 | 1.00 | 0.74 | 0.99 | 1.66 | 0.98 | 1.90 |
+
+In 2D the fresh real data level is about 1 for every cluster; on images it is where the first VAE puts each class
+(0.74, 1.66 and 1.90), so the images are best compared with their own x = 1 row.
+
+**Main findings**
+
+- **Injection protects the rare classes, and more real data protects them more, but x = 0.25 is not enough for the
+  1% class (H1 partly supported).** The equilibrium share of Trouser rises with x (0.00, 0.00, 0.05, 0.38, 0.82) and so
+  does that of Ankle boot (0.11, 1.41, 1.50, 2.03, 2.14) and of the typical classes (0.40 to 0.75). At x = 0.25
+  Ankle boot is at its fresh real data level, but Trouser reaches only about half of it (0.38 against 0.74). Bag
+  cannot be judged by its share at low x, because the classifier gives the Bag label to blobs.
+- **The rarer the class, the more real data it needs (H2 supported).** At x = 0.05 Ankle boot keeps 0.79 of its
+  generation 0 share, while Trouser is extinct by generation 4 in every seed, exactly as without prevention. Ankle
+  boot reaches its fresh real data level at x = 0.25, Trouser only at x = 0.50.
+- **Quality improves steadily with x (H3 supported).** FID at generation 20 falls from 280 to 194, 157, 113 and 90,
+  and coverage rises from 0.005 to 0.073, 0.139, 0.264 and 0.359, always between no prevention and fresh real data
+  (66, 0.512). At x = 0.05 and 0.10 the quality is still getting worse at generation 20; only from x = 0.25 on does it
+  settle.
+- **The order is the same as in 2D, but images need much more real data (H4 partly supported).** In both testbeds the
+  rarest class needs the most real data and the protection grows with x. But in 2D x = 0.10 brought the 1% cluster to
+  its fresh real data level (0.99), while on images Trouser needs x = 0.50. Quality behaves the same way: in 2D the
+  distance to the real data was close to the noise floor from x = 0.10 on (Experiment 3), on images FID at x = 0.10 is
+  still more than twice the fresh real data level.
+- **A possible reason (not tested): the VAE has to learn a class from its training images.** At x = 0.10 the 10 real
+  trousers per generation are 0.1% of the training set, but the VAE then draws only about 0.05% trousers, so the
+  synthetic part adds almost nothing. The VAE under-produces Trouser even on fully real data (0.74). Only when real
+  trousers are a large enough part of the training set (x = 0.50: 50 per generation) does the VAE draw them at the
+  fresh real data level. In 2D a GMM component could follow a handful of points, so less real data was enough.
+
+**Answer for SQ2 / SQ3 so far (real data injection on images)**
+
+Real data injection protects rare data on Fashion-MNIST, and the protection and the quality grow steadily with the
+amount of real data. Like provenance filtering, it works through the real images it lets in; quality filtering, which
+adds none, lost every rare class but one. The cost is higher
+than on the 2D testbed. 5% real data (10,000 extra real images over 20 generations) is enough for the 7% class but
+does nothing for the 1% class. Keeping the 1% class at the level of fresh real data needs 50% real data (100,000
+extra real images), about half of what fresh real data uses, and at that point the fresh pool already repeats images.
+The planned single setting for Experiment 7 (x = 10%) protects Ankle boot but not Trouser.
+
+**Limitations and next steps**
+
+- 5 seeds and 20 generations. At x = 0.05 and 0.10 the quality has not settled by generation 20, so the equilibrium
+  shares there may still be falling.
+- The shares of Bag and, to a lesser degree, Ankle boot depend on how the classifier labels blurry images; the grids
+  are needed to read them. A per-class check of the grids at every x (Figure F shows seed 0 only) is not done.
+- At x = 0.25 and 0.50 part of the real data are repeats from the fresh pool (11,400 and 57,600 per seed), so these
+  conditions are partly "real data reuse".
+- The reason suggested above for the larger need of the 1% class is not tested. A run that injects only real trousers
+  (or that reuses the 100 generation 0 trousers) would test it.
+- Next: compare with the other strategies at an equal real data budget (planning doc Figure 8), once verification
+  and retrieval anchoring are done.
+
+**Figures**
+
+- Figure A: share / true weight over generations for each rare class and the typical classes, one line per x (median,
+  25% to 75% band), no prevention and fresh real data dashed, the perfect model reference dotted.
+- Figure B: share of seeds in which each rare class is not yet extinct, one line per x.
+- Figure C: equilibrium share / true weight against x, one line per rare class, with bars from 25% to 75%.
+- Figure D: the same against the total number of real images used.
+- Figure E: FID and coverage over generations, one line per x, with the noise floors.
+- Figure F: 48 evaluation images at generation 20 (seed 0), one row per x from no prevention to fresh real data.
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Stage 2: provenance filtering with a trained detector done on 13 Nov 2026 and quality filtering with a confidence score (keep 50%) on 15 Nov 2026 (results below); the other strategies follow. | Add: real data injection (x = 0.05, 0.10, 0.25, 0.50) done on 16 Nov 2026 (results below); multi-agent verification running. | Strategy 1 is done. |
+| Experiment 7, conditions | real-data injection at x = 10% | real-data injection at x = 5, 10, 25 and 50% | One setting could not show how much real data each rare class needs. 50% was added before the run to cover the gap between 25% and fresh real data (100%). |
+| Strategies table, row 1, settings | x = 5, 10, 25% | x = 5, 10, 25% (2D); 5, 10, 25, 50% (Fashion-MNIST) | As above. |
+| Experiment 7, late window | Late share is averaged over generations 11 to 20 instead of 51 to 100. | Add: the equilibrium share uses the last 5 generations (16 to 20) instead of the last 10 of 100. | 20 generations instead of 100. |
+| Experiment 7, fresh real data limit | In stage 1 the typical classes ran out at generation 4, and 153,900 of the 200,000 fresh draws per seed were repeats. | Add: with injection, repeats occur only at x = 25% (11,400 per seed, from generation 15) and 50% (57,600, from generation 8). | Measured. |
+---
 ### Update 12 Nov 2026, Experiment 7: Fashion-MNIST testbed and baselines (SQ1)
 
 **Status**

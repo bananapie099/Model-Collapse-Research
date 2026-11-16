@@ -815,3 +815,71 @@ python -m pytest tests/test_image_strategies.py
 per generation: VAE 370 s (reuse 356 s), encoding and decoding the 2,500 anchored images 1 s, evaluation 6 s. About
 2 h 18 min to 2 h 24 min per seed for anchoring and 2 h 9 min to 2 h 18 min for reuse (1 h 23 min for the fifth seed,
 which ran alone), peak memory 1.2 to 1.5 GB per process. Both conditions together took 11 h 55 min of wall time.
+
+### Strategy: real data injection (Experiment 7)
+
+Strategy 1 on images, the image version of Experiment 3. Every generation the next VAE trains on n = 10,000 images:
+(1 − x)·n images from the current VAE plus x·n **fresh** real images, for x = 0.05, 0.10, 0.25 and 0.50. x = 0 is
+no prevention and x = 1 is fresh real data (the stage 1 runs). The strategy is the 2D `real_data_injection(x)` from
+`src/strategies.py`, unchanged: m = x·n real images come from `real.fresh(m)` with exact class counts (largest
+remainder), are shuffled with the synthetic images by the fresh data stream (spawn key 3) and never touch the loop
+stream. Generation 0 is therefore identical for every x within a seed (checked for all 5 seeds), and the x = 0 runs
+reproduce no prevention exactly: a rerun of seed 0 for 5 generations matched `results/fmnist/no_prevention/seed0` in
+every column except the timing columns, so the stage 1 runs are used as x = 0 and x = 1. Notes on the literature
+(Alemohammad et al. 2024, Bertrand et al. 2024, Shumailov et al. 2024) and the hypotheses are in
+`docs/fmnist_real_data_injection_notes.md`.
+
+**Real images per generation** (seed 0): x = 0.05 gives 5 trousers, 15 bags, 35 ankle boots and 63 or 64 images of
+each typical class; x = 0.10 gives 10, 30, 70 and 127 or 128; x = 0.25 gives 25, 75, 175 and 317 or 318; x = 0.50
+gives 50, 150, 350 and 635 or 636. The fresh pool has 4,728 or 4,729 images per typical class, so the typical
+classes run out at generation 15 for x = 0.25 and at generation 8 for x = 0.50; later draws repeat pool images (11,400
+and 57,600 repeats per seed). x = 0.05 and 0.10 never repeat.
+
+**Extra columns** in `metrics.csv` (all strategies; they do not change the existing columns): `fresh_real_k`
+(k = 0..9, fresh real images of class k added to the training set built after the previous generation; 0 in row 0)
+and `fresh_repeats` (draws made with replacement in that generation). `fresh_with_replacement` stays cumulative.
+`FMNISTRealData.drawn_per_class` counts the fresh draws per class and is saved in the checkpoint.
+
+**Equilibrium share**: per seed, the mean share / true weight over the last 5 generations (16 to 20), reported as the
+median [25%, 75%] over seeds. With 20 generations this replaces the last 10 of 100 generations used in 2D.
+
+```bash
+# x = 0.05 0.10 0.25 0.50, seeds 0-4, G = 20, n = 10,000; detached, 3 processes x 4 threads; rerun to resume
+mkdir -p logs/fmnist && nohup setsid bash scripts/run_fmnist_injection.sh > logs/fmnist/injection.log 2>&1 &
+# one x and some seeds by hand -> results/fmnist/real_data_injection/x{100x}/seed{seed}/
+python scripts/run_fmnist.py --strategy real_data_injection --frac 0.10 --seeds 0 1 --epochs 50 --threads 4
+
+python scripts/plot_fmnist_injection.py   # -> figures/fmnist/real_data_injection/, results/fmnist/real_data_injection/summary.csv
+python -m pytest tests/test_fmnist_injection.py
+```
+
+**Summary** (`results/fmnist/real_data_injection/summary.csv`): per x and rare class (and the typical classes
+combined) the half life, extinction, seeds never extinct, time extinct, late share (generations 11 to 20), late share
+relative to generation 0, log deviation, equilibrium share with its 25% and 75% values, real images used, repeated
+draws and the final FID, coverage and density. Main numbers (equilibrium share / true weight, medians over 5 seeds;
+FID and coverage at generation 20):
+
+| x | Trouser (1%) | Bag (3%) | Ankle boot (7%) | Typical combined | FID | Coverage | Real images used |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 (no prevention) | 0.00 | 1.47 | 0.11 | 0.40 | 280.15 | 0.005 | 10,000 |
+| 0.05 | 0.00 | 1.96 | 1.41 | 0.58 | 194.49 | 0.073 | 20,000 |
+| 0.10 | 0.05 | 2.05 | 1.50 | 0.63 | 156.96 | 0.139 | 30,000 |
+| 0.25 | 0.38 | 1.55 | 2.03 | 0.71 | 113.43 | 0.264 | 60,000 |
+| 0.50 | 0.82 | 1.54 | 2.14 | 0.75 | 90.46 | 0.359 | 110,000 |
+| 1 (fresh real data) | 0.74 | 1.66 | 1.90 | 0.80 | 66.39 | 0.512 | 210,000 |
+
+Trouser is extinct (share < 0.001) at some point in every seed for x = 0.05 and 0.10, in 2 of 5 seeds for x = 0.25
+and in none for x = 0.50. The Bag shares above 1 at x = 0, 0.05 and 0.10 are not preserved bags: at generation 20 the
+images labelled Bag are mostly dark blobs (seed 0), while at x = 0.25 and 0.50 they look like bags.
+
+**Figures** (`figures/fmnist/real_data_injection/`, 300 dpi): `fig_a_shares.png` (share / true weight over
+generations per rare class and for the typical classes, one line per x, median with the 25% to 75% band, x = 0 and
+x = 1 dashed, the perfect model reference dotted), `fig_b_survival.png` (share of seeds in which each rare class is not
+yet extinct), `fig_c_equilibrium_vs_x.png` (equilibrium share against x, bars 25% to 75%),
+`fig_d_equilibrium_vs_real.png` (the same against the total real images used), `fig_e_fid_coverage.png` (FID and
+coverage over generations with both noise floors) and `fig_f_samples.png` (48 evaluation images at generation 20,
+seed 0, one row per x). The x values share one green hue from light (0.05) to dark (0.50).
+
+**Runtime**: same computer and settings as stage 1 (3 processes × 4 threads). Median 4.5 to 5 min per generation
+(272 to 301 s including evaluation); an uninterrupted seed took 1 h 25 min to 1 h 50 min. The 20 seed runs were
+interrupted twice (the computer was switched off) and resumed from their checkpoints; they finished on 16 Nov 2026.
