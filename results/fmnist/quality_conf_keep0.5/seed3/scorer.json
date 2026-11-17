@@ -1,0 +1,29 @@
+{
+ "seed": 1531380117,
+ "spawn_key": [
+  6
+ ],
+ "settings": {
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "batch_size": 128,
+  "epochs": 15,
+  "dropout": 0.3
+ },
+ "n_train": 60000,
+ "test_accuracy": 0.9139,
+ "per_class_accuracy": [
+  0.912,
+  0.977,
+  0.901,
+  0.914,
+  0.846,
+  0.989,
+  0.706,
+  0.96,
+  0.968,
+  0.966
+ ],
+ "train_time_s": 281.93874406814575,
+ "final_loss": 0.1611204220533371
+}

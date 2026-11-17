@@ -9,12 +9,15 @@ the loop stream. The strategies here never draw from rng: they have their own st
 so the loop stream, and therefore every VAE seed and generation 0, is the same as with no prevention.
 """
 
+import json
 import time
+from pathlib import Path
 
 import numpy as np
 
-from src.classifier import CLASSIFIER_SETTINGS, predict, train_classifier
-from src.fmnist_data import DETECTOR_SPAWN_KEY, FILTER_SPAWN_KEY, class_counts, stream, to_float
+from src.classifier import CLASSIFIER_SETTINGS, FashionCNN, predict, train_classifier
+from src.fmnist_data import (CANDIDATE_SPAWN_KEY, DETECTOR_SPAWN_KEY, FILTER_SPAWN_KEY, SCORER_SPAWN_KEY, class_counts,
+                             stream, to_float)
 from src.image_metrics import OFF_DISTRIBUTION, label_images
 from src.vae import sample_vae
 
@@ -177,3 +180,168 @@ class ProvenanceTrained:
 def provenance_trained(seed, clf=None, threshold=None, r=0.5, **kwargs):
     """A new ProvenanceTrained strategy for one seed (build one per seed: it holds the seed's streams and state)."""
     return ProvenanceTrained(seed, clf, threshold, r, **kwargs)
+
+
+# ------------------------------------------------------------------------------------------------ quality filtering
+
+def top_scores(scores, n):
+    """Boolean mask of the n highest scores (ties: lower index first), and the score threshold (the n-th highest)."""
+    order = np.argsort(-scores, kind="stable")
+    kept = np.zeros(len(scores), bool)
+    kept[order[:n]] = True
+    return kept, float(scores[order[n - 1]])
+
+
+def _corr(a, b):
+    from scipy.stats import spearmanr
+    return float(np.corrcoef(a, b)[0, 1]), float(spearmanr(a, b).statistic)
+
+
+class QualityConfidence:
+    """Strategy: quality filtering with a classifier confidence score (image version of Experiment 4's
+    quality_filter; condition quality_conf_keep{keep}).
+
+    Each generation, with n = len(synthetic):
+      1. candidates: the loop's n VAE images plus ceil(n / keep) - n extra VAE images drawn with the candidate stream,
+      2. score: the scorer's highest class probability (confidence) of every candidate,
+      3. the next training set is the n highest-scoring candidates, in candidate order. No real data is added.
+
+    Scorer: a FashionCNN with the evaluation classifier's settings (CLASSIFIER_SETTINGS), trained on the same full,
+    balanced official training split, with its own torch seed from SeedSequence(seed, spawn_key=(6,)). It is never the
+    evaluation classifier. It is trained once per seed, on the first call (after generation 0, before generation 1's
+    training set is built), and saved to scorer_path (scorer.pt and scorer.json with its seed and test accuracy); if
+    that file exists for the same seed, it is loaded instead (resumed runs).
+
+    Random streams: SeedSequence(seed, spawn_key=(6,)) gives the scorer's torch seed (one draw), (8,) the latents of
+    the extra candidates. The loop stream is never used. get_state() / set_state() save and restore the candidate
+    stream (used by the loop's checkpoints).
+
+    clf, threshold: the evaluation classifier and its off distribution threshold, used ONLY to report the classes of
+    the candidates (kept_k, score_mean_k, ...) and the correlation of the two confidences; never for the decision.
+    data: (x_train uint8, y_train, x_test uint8, y_test) of the official splits, default load_fashion_mnist().
+    """
+
+    def __init__(self, seed, clf=None, threshold=None, keep=0.5, scorer_path=None, data=None, settings=None,
+                 dev=None):
+        if not 0 < keep <= 1:
+            raise ValueError(f"keep must be in (0, 1], got {keep}")
+        self.seed, self.keep = seed, keep
+        self.clf, self.threshold = clf, threshold
+        self.scorer_path = None if scorer_path is None else Path(scorer_path)
+        self._data = data
+        self.settings = {**CLASSIFIER_SETTINGS, **(settings or {})}
+        self.dev = dev
+        self.scorer_seed = _new_seed(stream(seed, SCORER_SPAWN_KEY))
+        self.cand_rng = stream(seed, CANDIDATE_SPAWN_KEY)
+        self.scorer, self.scorer_info = None, None
+        self.__name__ = f"quality_conf_keep{keep:g}"
+
+    # -------------------------------------------------------------------------------- state (checkpoints)
+
+    def get_state(self):
+        return {"cand_rng": self.cand_rng.bit_generator.state, "scorer_seed": self.scorer_seed}
+
+    def set_state(self, state):
+        if state["scorer_seed"] != self.scorer_seed:
+            raise ValueError("checkpoint scorer seed does not match this seed")
+        self.cand_rng.bit_generator.state = state["cand_rng"]
+
+    # -------------------------------------------------------------------------------- scorer
+
+    def data(self):
+        if self._data is None:
+            from src.fmnist_data import load_fashion_mnist
+            self._data = load_fashion_mnist()
+        return self._data
+
+    def _json_path(self):
+        return self.scorer_path.with_suffix(".json")
+
+    def load_scorer(self, dev):
+        """The saved scorer of this seed, or None (no file, or a file of another seed)."""
+        import torch
+        if self.scorer_path is None or not self.scorer_path.exists() or not self._json_path().exists():
+            return None
+        info = json.loads(self._json_path().read_text())
+        if info.get("seed") != self.scorer_seed:
+            return None
+        model = FashionCNN(self.settings["dropout"])
+        model.load_state_dict(torch.load(self.scorer_path, map_location=dev))
+        self.scorer, self.scorer_info = model.to(dev).eval(), {**info, "loaded": True}
+        return self.scorer
+
+    def train_scorer(self, dev):
+        """Train the scorer on the official train split, test it on the official test split, save it."""
+        import torch
+        xtr, ytr, xte, yte = self.data()
+        t0 = time.time()
+        model = train_classifier(to_float(xtr), ytr, dev, seed=self.scorer_seed, settings=self.settings, log=_quiet)
+        train_time = time.time() - t0
+        pred = predict(model, to_float(xte))[0].argmax(1)
+        yte = np.asarray(yte)
+        per_class = [float(np.mean(pred[yte == k] == k)) for k in range(10)]
+        info = {"seed": self.scorer_seed, "spawn_key": list(SCORER_SPAWN_KEY), "settings": self.settings,
+                "n_train": int(len(xtr)), "test_accuracy": float(np.mean(pred == yte)),
+                "per_class_accuracy": per_class, "train_time_s": train_time, "final_loss": float(model.final_loss)}
+        if self.scorer_path is not None:
+            self.scorer_path.parent.mkdir(parents=True, exist_ok=True)
+            torch.save(model.state_dict(), self.scorer_path)
+            self._json_path().write_text(json.dumps(info, indent=1) + "\n")
+        self.scorer, self.scorer_info = model, {**info, "loaded": False}
+        return model
+
+    def get_scorer(self, dev):
+        return self.scorer or self.load_scorer(dev) or self.train_scorer(dev)
+
+    # -------------------------------------------------------------------------------- strategy
+
+    def __call__(self, model, synthetic, real=None, rng=None):
+        t0 = time.time()
+        dev = self.dev or next(model.parameters()).device
+        trained_now = self.scorer is None and self.load_scorer(dev) is None
+        scorer = self.get_scorer(dev)
+        t_scorer = time.time() - t0 if trained_now else 0.0
+
+        n = len(synthetic)
+        n_extra = int(np.ceil(round(n / self.keep, 9))) - n  # round first, as the 2D quality_filter
+        t1 = time.time()
+        extra = sample_vae(model, n_extra, self.cand_rng) if n_extra else synthetic[:0]
+        t_sample = time.time() - t1
+        candidates = np.concatenate([synthetic, extra]).astype(np.float32, copy=False)
+
+        t2 = time.time()
+        probs = predict(scorer, candidates)[0]
+        scores = probs.max(1)
+        t_score = time.time() - t2
+        kept, score_threshold = top_scores(scores, n)
+
+        log = {"keep": self.keep, "n_candidates": len(candidates), "train_size": int(kept.sum()),
+               "score_threshold": score_threshold, "score_mean_kept": float(scores[kept].mean()),
+               "score_mean_dropped": float(scores[~kept].mean()) if (~kept).any() else np.nan,
+               "score_mean_all": float(scores.mean()),
+               "scorer_test_accuracy": self.scorer_info["test_accuracy"], "scorer_seed": self.scorer_seed}
+        if self.clf is not None:  # reporting only: classes by the evaluation classifier
+            eval_probs = predict(self.clf, candidates)[0]
+            eval_conf = eval_probs.max(1)
+            labels = label_images(eval_probs, self.threshold)
+            for k in [*range(10), OFF_DISTRIBUTION]:
+                in_k = labels == k
+                name = "off" if k == OFF_DISTRIBUTION else k
+                log[f"cand_share_{name}"] = float(in_k.mean())
+                log[f"kept_{name}"] = float(kept[in_k].mean()) if in_k.any() else np.nan
+                log[f"score_mean_{name}"] = float(scores[in_k].mean()) if in_k.any() else np.nan
+                log[f"train_share_{name}"] = float(np.mean(labels[kept] == k))
+            # How independent is the judge: the two confidences on the loop's n images (generation g's VAE images).
+            pearson, spearman = _corr(scores[:n], eval_conf[:n])
+            log.update({"scorer_eval_corr": pearson, "scorer_eval_spearman": spearman,
+                        "scorer_eval_label_agreement": float(np.mean(probs[:n].argmax(1) == eval_probs[:n].argmax(1))),
+                        "eval_conf_mean_kept": float(eval_conf[kept].mean()),
+                        "eval_conf_mean_dropped": float(eval_conf[~kept].mean()) if (~kept).any() else np.nan})
+        log.update({"scorer_train_time_s": t_scorer, "sample_time_s": t_sample, "score_time_s": t_score,
+                    "strategy_time_s": time.time() - t0})
+        return candidates[kept], 0, log
+
+
+def quality_confidence(seed, clf=None, threshold=None, keep=0.5, **kwargs):
+    """A new QualityConfidence strategy for one seed (build one per seed: it holds the seed's streams and scorer)."""
+    return QualityConfidence(seed, clf, threshold, keep, **kwargs)

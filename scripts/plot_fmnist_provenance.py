@@ -165,7 +165,8 @@ def figure_fid_coverage(conditions, out):
     plt.close(fig)
 
 
-def figure_samples(runs, out, generations=SAMPLE_GENERATIONS):
+def figure_samples(runs, out, generations=SAMPLE_GENERATIONS,
+                   title="Provenance filter (trained detector): evaluation images (first 64 of 10,000)"):
     runs = [r for r in runs if load_samples(r) is not None]
     if not runs:
         return
@@ -177,7 +178,7 @@ def figure_samples(runs, out, generations=SAMPLE_GENERATIONS):
             imgs = s[f"eval_gen{g}"][:64] if f"eval_gen{g}" in s else []
             draw_tile(axes[i, j], imgs, title=f"generation {g}" if i == 0 else None, empty="not saved")
         axes[i, 0].set_ylabel(f"seed {run['seed']}", fontsize=10)
-    fig.suptitle("Provenance filter (trained detector): evaluation images (first 64 of 10,000)", fontsize=11)
+    fig.suptitle(title, fontsize=11)
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)

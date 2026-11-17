@@ -63,9 +63,10 @@ CONDITIONS = [
     ("no_prevention", "no prevention", "#eb6834", "-"),
     ("fresh_real", "fresh real data", "#2a78d6", "-"),
 ]
-# Strategy conditions: in the summary table, not in the baseline figures. Colour: categorical slot 3.
+# Strategy conditions: in the summary table, not in the baseline figures. Colours: categorical slots 3 and 4.
 STRATEGY_CONDITIONS = [
     ("provenance_trained_r0.5", "provenance filter (trained detector)", "#1baf7a", "-"),
+    ("quality_conf_keep0.5", "quality filter (confidence, keep 50%)", "#eda100", "-"),
 ]
 LOG_DEV_FLOOR = 1e-3  # as scripts/plot_strategies.py: an absent class counts as 1/1000 of its true weight
 GRID_GENERATIONS = (0, 5, 10, 20)
@@ -317,7 +318,8 @@ def figure_confidence(conditions, out):
     plt.close(fig)
 
 
-def figure_rare_grids(conditions, config, out, seed=0, m=16):
+def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
+    """label: short column title instead of the condition's legend label (for long labels)."""
     rare = rare_order(config)
     names = [c for c in conditions if any(r["seed"] == seed for r in conditions[c])]
     cols = [(name, g) for name in names for g in RARE_GRID_GENERATIONS]
@@ -331,7 +333,7 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16):
                 continue
             imgs = class_images(s[f"eval_gen{g}"], s[f"eval_labels_gen{g}"], k, m)
             n_k = int(np.sum(s[f"eval_labels_gen{g}"] == k))
-            draw_tile(axes[i, j], imgs, 4, title=f"{style(name)[0]}, gen {g}\n{n_k} of 10,000" if i == 0
+            draw_tile(axes[i, j], imgs, 4, title=f"{label or style(name)[0]}, gen {g}\n{n_k} of 10,000" if i == 0
                       else f"{n_k} of 10,000", empty="none")
         for i, k in enumerate(rare):
             axes[i, 0].set_ylabel(class_title(config, k), fontsize=9)

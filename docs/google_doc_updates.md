@@ -319,6 +319,179 @@ for the seed that ran alone), peak memory 1.1 to 1.4 GB per run. The 5 seeds too
 | Experiment 7, status | Stage 0 and stage 1 done on 12 Nov 2026. Next step: stage 2 (the strategies). | Provenance filtering with a trained detector done on 13 Nov 2026 (5 seeds, 20 generations); results in this section | First strategy run. |
 | Experiment 7, hypotheses | H4 (trained detector: 2D-like swings, or behaves like fresh real data) not yet tested | H4 tested: the second outcome is supported | First strategy run. |
 | Experiment 7, random streams | Keys 0, 1, 2, 3, 12 | Added key 4 (detector: its real images, seeds and VAE images) and key 5 (filter) | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
+
+#### Update 15 Nov 2026, Experiment 7: quality filtering with a classifier confidence score
+
+**What was done**
+
+The second strategy on the Fashion-MNIST testbed is the image version of Experiment 4's quality filter (condition
+`quality_conf_keep0.5`). Each generation the current VAE makes 20,000 candidate images: the 10,000 that no prevention
+would train on and 10,000 more. A scorer gives each candidate a quality score, and the next VAE trains on the 10,000
+candidates with the highest scores (keep 50%). No real data is added: the only real images are the 10,000 of
+generation 0.
+
+- **Score**: the highest class probability of a scorer classifier, that is, how sure it is that the image belongs to
+  one class. Unlike the 2D likelihood score, this score does not depend on how common a class is, only on how clearly
+  an image looks like one class.
+- **Scorer**: a classifier with the same design and settings as the evaluation classifier, trained on the same 60,000
+  balanced real training images, but with its own random seed. It is never the evaluation classifier. It is trained
+  once per seed before generation 1 and then stays fixed. Test accuracy 0.912 to 0.915 (evaluation classifier: 0.918);
+  per class from 0.71 to 0.74 (Shirt) up to 0.97 to 0.99 (Trouser, Sandal, Bag).
+- **Random streams**: the scorer and the extra candidates have their own random streams (keys 6 and 8), so every VAE
+  seed is the same as with no prevention. Generation 0 is identical to the provenance run on the same computer in all 5
+  seeds (for example FID 71.7 in seed 0).
+
+5 seeds, 20 generations, 10,000 images per generation, everything else as in the baselines above. Same computer as the
+provenance run (Apple M1), so the comparison with the baselines is again across seeds, not seed by seed.
+
+**Hypothesis**
+
+- H3 of the planning doc (quality filtering part): quality filtering removes the rare classes first, as in 2D, now with
+  a classifier score. Alternative: a confidence score does not punish a class for being rare but for being drawn
+  badly, so Trouser (a very distinct shape) survives and the look-alike classes Shirt, Pullover and Coat are removed
+  first.
+
+**How independent is the scorer from the evaluation?** On the 10,000 generation 0 VAE images of each seed, the
+scorer's confidence and the evaluation classifier's confidence correlate at 0.74 to 0.78 (rank correlation 0.79 to
+0.82), and the two agree on the class of 80% to 82% of the images. The candidates the scorer kept had a mean
+evaluation classifier confidence of 0.88 to 0.90, the dropped ones 0.59 to 0.62. So the two are close relatives, as
+expected from the shared design and data.
+
+**Which classes does the filter keep? (generation 1)**
+
+Share of each class's candidates that the filter kept when building generation 1's training set (classes by the
+evaluation classifier, median over seeds; 0.5 = no preference):
+
+| Class | Kept | Mean score |
+|---|---|---|
+| Sneaker | 0.86 | 0.93 |
+| Sandal | 0.85 | 0.91 |
+| Trouser (rare, 1%) | 0.75 | 0.88 |
+| Dress | 0.69 | 0.84 |
+| Ankle boot (rare, 7%) | 0.67 | 0.85 |
+| T-shirt/top | 0.58 | 0.80 |
+| Bag (rare, 3%) | 0.55 | 0.78 |
+| Pullover | 0.41 | 0.73 |
+| Coat | 0.34 | 0.70 |
+| Shirt | 0.18 | 0.64 |
+| Off distribution | 0.05 | 0.52 |
+
+- Trouser is among the three most kept classes in 4 of 5 seeds; Shirt is the least kept class in every seed, and
+  Coat is second least in 4 of 5. This is the pattern of the alternative hypothesis, not of H3.
+- The filter does not remove any class at generation 1, unlike in 2D, where the same keep rate removed all three rare
+  clusters at generation 1 (kept 0.000).
+
+**Results**
+
+Medians over 5 seeds, same definitions as above.
+
+| Condition | Class | Half life | Extinction | Time extinct | Late share | Late share relative to generation 0 | Log deviation |
+|---|---|---|---|---|---|---|---|
+| No prevention | Trouser (1%) | 1 | 4 (never: 0 of 5) | 0.86 | 0.00 | 0.00 | 6.91 |
+| No prevention | Bag (3%) | > 20 (4 of 5) | > 20 (5 of 5) | 0.00 | 1.63 | 1.01 | 0.76 |
+| No prevention | Ankle boot (7%) | 14 | > 20 (4 of 5) | 0.06 | 0.35 | 0.23 | 1.33 |
+| Fresh real data | Trouser (1%) | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.28 |
+| Fresh real data | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.59 | 1.01 | 0.44 |
+| Fresh real data | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.89 | 1.03 | 0.67 |
+| Quality filter | Trouser (1%) | 1 | 3 (never: 0 of 5) | 0.88 | 0.00 | 0.00 | 6.91 |
+| Quality filter | Bag (3%) | 6 | 7 (never: 0 of 5) | 0.71 | 0.00 | 0.00 | 6.91 |
+| Quality filter | Ankle boot (7%) | > 20 (4 of 5) | > 20 (4 of 5) | 0.14 | 14.29 | 7.90 | 2.66 |
+
+Generation 20 (medians over seeds):
+
+| Condition | Trouser | Bag | Ankle boot | Typical combined | Off distribution | FID | Coverage | Density | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 0.00 | 1.17 | 0.06 | 0.37 | 0.557 | 280.1 | 0.005 | 1.21 | 0.44 |
+| Fresh real data | 0.84 | 1.64 | 1.96 | 0.72 | 0.095 | 66.4 | 0.512 | 1.32 | 0.75 |
+| Quality filter | 0.00 | 0.00 | 14.29 | 0.00 | 0.000 | 521.4 | 0.001 | 0.46 | 1.00 |
+
+An Ankle boot share of 14.29 times its true weight means that every image is an Ankle boot.
+
+- **Every seed collapses to a single class.** In seeds 0 to 3 the VAE draws only Ankle boots from generation 10 to 12
+  on; in seed 4 it draws only Sneakers from generation 7 on (there, Ankle boot went extinct at generation 7). By
+  generation 10, 9 of the 10 classes are extinct in 4 of 5 seeds. The sample grids show the same boot (or sneaker)
+  repeated, with almost no variation.
+- **The rare classes die as fast or faster than with no prevention.** Trouser is extinct at generation 3 (median; no
+  prevention: 4). Bag is extinct in every seed by generation 8 (median 7), while it never went extinct with no
+  prevention. Ankle boot "survives" in 4 of 5 seeds only because it becomes the whole distribution.
+- **Why Trouser dies although the filter favours it**: the VAE makes few Trouser images (0.6% of the generation 0
+  candidates), and keeping 75% of them only lifts its training share to 0.8%. That is too small to stop the loss in
+  the VAE that also kills Trouser with no prevention. Meanwhile the shoe classes, which get the highest scores, grow
+  every generation (Ankle boot share 0.13, 0.18, 0.22, 0.25, 0.30 in generations 0 to 4) and crowd everything else out.
+- **The filter runs out of choice.** The score threshold (the 10,000th highest score) rises from 0.79 to 0.84 at
+  generation 1 to 0.999 by generation 6 to 9. From then on nearly every candidate gets a score close to 1, kept and
+  dropped candidates look the same, and the model stays locked on its one class.
+- **Real images used**: 10,000 per seed (generation 0 only), no new real images. The scorer also used the 60,000
+  official training images, the same data as the evaluation classifier.
+
+**Limitation: the evaluation also uses classifier confidence and features**
+
+The off distribution share and the mean confidence come from the evaluation classifier's confidence, and FID,
+coverage and density from its features. Selecting images a very similar classifier is confident about pushes these
+metrics up directly. Here this is plain to see: at generation 20 the mean confidence is 1.00 and the off distribution
+share 0.000, both "perfect", while the model draws a single image. Over the first 5 generations confidence rose from
+0.75 to 0.90 and the off distribution share fell from 0.106 to 0.031, while FID rose from 71.7 to 165.4, about the same
+as with no prevention. FID and coverage still catch the collapse because they compare with the real test set, but the
+confidence-based metrics should not be read on their own for this strategy. The image grids (Figures F and G) and the
+class shares are the main evidence.
+
+**Main findings**
+
+- **H3 (quality filtering part): not supported in the way it was stated, but the outcome for the rare classes is the
+  same or worse.** The confidence filter does not target rare classes: at generation 1 it favours Trouser (kept 0.75)
+  and punishes the look-alike classes Shirt (0.18), Coat (0.34) and Pullover (0.41), as in the alternative. But
+  repeated selection still removes Trouser and Bag, faster than no prevention, and then every class but one.
+- **The 2D damage came partly from the score and partly from selection itself.** With a likelihood score (2D) the rare
+  clusters were removed at once, at generation 1. With a confidence score they are not targeted at first, but keeping
+  only the most confident half every generation still narrows the model until one class is left, in 7 to 12
+  generations.
+- **Quality filtering on its own is the worst condition so far on this testbed**: generation 20 FID 521.4 (no
+  prevention 280.1) and coverage 0.001 (no prevention 0.005).
+
+**Answer for SQ2 so far**
+
+Quality filtering with a confidence score, without real data, does not protect rare classes on Fashion-MNIST. It does
+not remove them on purpose, but it lets the most confidently drawn class take over, so rare classes are lost as fast
+as or faster than with no prevention, and the whole distribution collapses to one class. Provenance filtering (which
+lets real data in) protects them; quality filtering alone does not.
+
+**Runtime**
+
+Apple M1 (8 cores, 8 GB RAM, macOS, CPU only), 2 runs in parallel with 4 threads each: a median of 6 minutes per
+generation (VAE 358 s, extra candidates under 1 s, scoring 2 s, evaluation 5 s) plus 5 minutes once per seed for the
+scorer, about 2 h 10 min per seed from the medians (1 h 27 min for the seed that ran alone). Peak memory 1.3 to 1.4 GB
+per run. Seeds 2 and 3 took 2 h 58 min; seeds 0 and 1 were paused for about 2 days while the Mac was asleep with the
+lid closed, so the total wall time (55 hours) does not reflect the cost.
+
+**Limitations and next steps**
+
+- Different computer from the baselines (see the provenance section), so seed by seed comparisons are not possible.
+- The evaluation's confidence-based metrics favour this strategy by construction (see above).
+- Only keep 50% was run. A milder filter (keep 90%), a filter that keeps the top images within each predicted class,
+  or quality filtering combined with fresh real data (as in Experiment 4) are the obvious next conditions.
+- Why Ankle boot wins in 4 seeds and Sneaker in 1, although Sneaker and Sandal got higher scores at generation 1, is
+  not explained by these metrics.
+- The planned papers (Alemohammad et al. 2024, Ferbach et al. 2024, Qiao et al. 2026) could not be checked against the
+  text and are marked "to check" in `docs/fmnist_quality_notes.md`.
+
+**Figures** (`figures/fmnist/quality/`)
+
+- Figure A: share / true weight of each rare class and of the typical classes, quality filter against no prevention and
+  fresh real data, with the perfect model reference.
+- Figure B: survival, the share of seeds in which each rare class is not yet extinct.
+- Figure C: share of each class's candidates kept, at generation 1 and over generations.
+- Figure D: mean score of the kept and the dropped candidates and the score threshold.
+- Figure E: FID and coverage over generations, with the noise floors.
+- Figure F: 64 evaluation images at generations 0, 10 and 20 for every seed.
+- Figure G: evaluation images labelled as each rare class at generations 0, 10 and 20 (seed 0).
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Provenance filtering done on 13 Nov 2026 | Quality filtering with a confidence score (keep 50%) also done on 15 Nov 2026 (5 seeds, 20 generations); results in this section | Second strategy run. |
+| Experiment 7, hypotheses | H3 (quality filtering part) not yet tested on images | H3 tested: rare classes are not targeted first, but they are still lost and the model collapses to one class | Second strategy run. |
+| Experiment 7, random streams | Keys 0 to 5 and 12 | Added key 6 (scorer seed) and key 8 (extra candidates), as in the 2D layout | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
 ---
 
 ### Update 22 Oct 2026 — Experiment 6: retrieval anchoring (RAG-style memory bank)

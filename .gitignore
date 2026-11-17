@@ -14,3 +14,4 @@ results/fmnist/**/samples.npz
 results/fmnist/**/checkpoint.pkl*
 .venv/
 results/fmnist/provenance_trained_r0.5_pilot/
+results/fmnist/quality_conf_keep0.5_pilot/

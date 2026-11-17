@@ -4,11 +4,14 @@ Usage (from the repository root):
     python3 scripts/run_fmnist.py --strategy no_prevention --seeds 0 1 2 3 4
     python3 scripts/run_fmnist.py --strategy fresh_real --seeds 0 --threads 4
     python3 scripts/run_fmnist.py --strategy provenance --r 0.5 --seeds 0 --threads 4   # = provenance_trained_r0.5
+    python3 scripts/run_fmnist.py --strategy quality --keep 0.5 --seeds 0 --threads 4   # = quality_conf_keep0.5
     # seeds in parallel: one process per seed (see the README for the command used)
 
-Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged), and provenance (provenance
-filtering with a trained detector, src/image_strategies.py; condition provenance_trained_r{r}; --strategy also accepts
-the condition name, e.g. provenance_trained_r0.5, so the launcher can pass condition names). Writes
+Strategies: no_prevention, fresh_real (the functions of src/strategies.py, unchanged), provenance (provenance
+filtering with a trained detector, src/image_strategies.py; condition provenance_trained_r{r}) and quality (quality
+filtering with a classifier confidence score; condition quality_conf_keep{keep}; the scorer is saved as
+seed{seed}/scorer.pt and loaded on resume). --strategy also accepts the condition name, e.g. provenance_trained_r0.5
+or quality_conf_keep0.5, so the launcher can pass condition names. run_info.json records the computer (CPU, OS). Writes
 results/fmnist/<condition>/condition.json and per seed seed{seed}/metrics.csv, run_info.json (settings, spawn keys,
 device, threads, versions, noise floors, config), samples.npz (compressed; x_gen{g}: training set of generation g,
 eval_gen{g}: the 10,000 evaluation images, both uint8, eval_labels_gen{g}: their classifier labels, -1 = off
@@ -24,7 +27,10 @@ number of threads (--threads) is the same. The checkpoint is deleted once the se
 import argparse
 import csv
 import json
+import os
+import platform
 import resource
+import subprocess
 import sys
 import time
 from pathlib import Path
@@ -41,33 +47,70 @@ from src.classifier import load_classifier  # noqa: E402
 from src.fmnist_data import CLASS_NAMES, EVAL_SPAWN_KEY, LOOP_SPAWN_KEY, SPAWN_KEYS, stream  # noqa: E402
 from src.image_loop import SAVE_GENERATIONS, run_image_loop  # noqa: E402
 from src.image_metrics import Reference  # noqa: E402
-from src.image_strategies import DETECTOR_SETTINGS, N_DETECTOR, provenance_trained  # noqa: E402
+from src.classifier import CLASSIFIER_SETTINGS  # noqa: E402
+from src.image_strategies import DETECTOR_SETTINGS, N_DETECTOR, provenance_trained, quality_confidence  # noqa: E402
 from src.strategies import fresh_real, no_prevention  # noqa: E402
 from src.vae import VAE_SETTINGS, device, setup_torch  # noqa: E402
 
-STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None}
+STRATEGIES = {"no_prevention": no_prevention, "fresh_real": fresh_real, "provenance": None, "quality": None}
 PROVENANCE_PREFIX = "provenance_trained_r"
+QUALITY_PREFIX = "quality_conf_keep"
 RESULTS = ROOT / "results" / "fmnist"
 
 
-def parse_strategy(name, r):
-    """(strategy, r) from --strategy: a strategy name, or a condition name provenance_trained_r{r}."""
+def parse_strategy(name, r, keep=0.5):
+    """(strategy, parameter) from --strategy: a strategy name, or a condition name provenance_trained_r{r} or
+    quality_conf_keep{keep}. The parameter is r for provenance, keep for quality (else r, unused)."""
     if name.startswith(PROVENANCE_PREFIX):
         return "provenance", float(name[len(PROVENANCE_PREFIX):])
+    if name.startswith(QUALITY_PREFIX):
+        return "quality", float(name[len(QUALITY_PREFIX):])
     if name not in STRATEGIES:
-        raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)} or {PROVENANCE_PREFIX}<r>")
-    return name, r
+        raise SystemExit(f"unknown strategy {name!r}: choose from {', '.join(STRATEGIES)}, {PROVENANCE_PREFIX}<r> or "
+                         f"{QUALITY_PREFIX}<keep>")
+    return name, keep if name == "quality" else r
 
 
-def condition_name(strategy, r):
-    return f"{PROVENANCE_PREFIX}{r:g}" if strategy == "provenance" else strategy
-
-
-def make_strategy(strategy, seed, clf, threshold, r, detector_epochs, dev):
-    """The strategy of one seed (provenance filtering holds per-seed streams and state, so a new one per seed)."""
+def condition_name(strategy, param):
     if strategy == "provenance":
-        return provenance_trained(seed, clf, threshold, r, settings={"epochs": detector_epochs}, dev=dev)
+        return f"{PROVENANCE_PREFIX}{param:g}"
+    if strategy == "quality":
+        return f"{QUALITY_PREFIX}{param:g}"
+    return strategy
+
+
+def make_strategy(strategy, seed, clf, threshold, param, detector_epochs, dev, seed_dir=None):
+    """The strategy of one seed (provenance and quality filtering hold per-seed streams and state, so a new one per
+    seed). param: r for provenance, keep for quality."""
+    if strategy == "provenance":
+        return provenance_trained(seed, clf, threshold, param, settings={"epochs": detector_epochs}, dev=dev)
+    if strategy == "quality":
+        return quality_confidence(seed, clf, threshold, param, dev=dev,
+                                  scorer_path=None if seed_dir is None else seed_dir / "scorer.pt")
     return STRATEGIES[strategy]
+
+
+def computer():
+    """CPU model, core count, memory and OS of this computer, for run_info.json."""
+    cpu = platform.processor() or platform.machine()
+    try:
+        if sys.platform == "darwin":
+            cpu = subprocess.run(["sysctl", "-n", "machdep.cpu.brand_string"], capture_output=True, text=True,
+                                 check=True).stdout.strip()
+            mem = int(subprocess.run(["sysctl", "-n", "hw.memsize"], capture_output=True, text=True,
+                                     check=True).stdout) / 1e9
+        else:
+            lines = Path("/proc/cpuinfo").read_text().splitlines()
+            cpu = next((ln.split(":", 1)[1].strip() for ln in lines if ln.startswith("model name")), cpu)
+            mem = int(next(ln.split()[1] for ln in Path("/proc/meminfo").read_text().splitlines()
+                           if ln.startswith("MemTotal"))) / 1e6
+    except (OSError, ValueError, StopIteration, subprocess.CalledProcessError):
+        mem = float("nan")
+    os_name = platform.platform()
+    if "microsoft" in platform.release().lower():
+        os_name += " (WSL2)"
+    return {"cpu": cpu, "cores": os.cpu_count(), "memory_gb": round(mem, 1), "os": os_name,
+            "machine": platform.machine(), "python": platform.python_version()}
 
 
 def peak_rss_gb():
@@ -107,6 +150,7 @@ def main():
     parser.add_argument("--r", type=float, default=0.5, help="provenance: real share of the web pool (default 0.5)")
     parser.add_argument("--detector-epochs", type=int, default=DETECTOR_SETTINGS["epochs"],
                         help="provenance: detector epochs (default: DETECTOR_SETTINGS)")
+    parser.add_argument("--keep", type=float, default=0.5, help="quality: share of the candidates kept (default 0.5)")
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(5)))
     parser.add_argument("--generations", "-G", type=int, default=20)
     parser.add_argument("--n-samples", "-n", type=int, default=10_000, help="training-set size per generation")
@@ -118,7 +162,7 @@ def main():
 
     threads = setup_torch(args.threads)
     dev = device()
-    strategy, r = parse_strategy(args.strategy, args.r)
+    strategy, r = parse_strategy(args.strategy, args.r, args.keep)
     condition = condition_name(strategy, r)
     out_root = args.out or RESULTS / condition
     out_root = out_root if out_root.is_absolute() else Path.cwd() / out_root
@@ -131,6 +175,13 @@ def main():
                          "detector": {**DETECTOR_SETTINGS, "epochs": args.detector_epochs,
                                       "architecture": "FashionCNN (src/classifier.py) with 2 outputs"},
                          "decision": "real if P(real) > 0.5"})
+    if strategy == "quality":
+        settings.update({"keep": r, "n_candidates": int(np.ceil(round(args.n_samples / r, 9))),
+                         "score": "highest class probability of the scorer",
+                         "scorer": {**CLASSIFIER_SETTINGS, "architecture": "FashionCNN (src/classifier.py), 10 outputs",
+                                    "train_data": "full balanced official train split (60,000 images)",
+                                    "seed": "SeedSequence(seed, spawn_key=(6,))"},
+                         "selection": "the n highest-scoring candidates, in candidate order"})
     (out_root / "condition.json").write_text(json.dumps({"condition": condition, **settings}, indent=2) + "\n")
     print(f"device: {dev}, torch {torch.__version__}, threads {threads}", flush=True)
 
@@ -160,6 +211,12 @@ def main():
                 det = (f"  det real {row['det_acc_real']:.3f} syn {row['det_acc_synthetic']:.3f}  "
                        f"real share {row['train_real_share']:.3f}  top-up {row['topped_up']:.0f}  "
                        f"det {row['det_train_time_s']:.0f}s/{row['strategy_time_s']:.0f}s")
+            if "score_threshold" in row:  # quality: row g describes how generation g's training set was built
+                kept = " ".join(f"{row.get(f'kept_{k}', np.nan):.2f}" for k in rare)
+                det = (f"  kept rare [{kept}]  score thr {row['score_threshold']:.3f}  kept/dropped "
+                       f"{row['score_mean_kept']:.3f}/{row['score_mean_dropped']:.3f}  corr "
+                       f"{row.get('scorer_eval_corr', np.nan):.2f}  sample {row['sample_time_s']:.0f}s  score "
+                       f"{row['score_time_s']:.0f}s  scorer {row['scorer_train_time_s']:.0f}s")
             print(f"  gen {row['generation']:3d}  share/w [{shares}]  off {row['off_distribution_share']:.3f}  "
                   f"FID {row['fid']:.2f}  cov {row['coverage']:.3f}  dens {row['density']:.3f}  "
                   f"conf {row['mean_confidence']:.3f}  repl {row['fresh_with_replacement']:.0f}{det}  "
@@ -168,14 +225,17 @@ def main():
         metrics, saved, floors = run_image_loop(
             d["x_train"], ref, config, args.generations, args.n_samples, stream(seed, LOOP_SPAWN_KEY),
             stream(seed, EVAL_SPAWN_KEY), d["real"],
-            make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev), clf,
+            build := make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev, seed_dir),
+            clf,
             clf_info["threshold"],
             args.epochs, dev, progress=progress, checkpoint=checkpoint)
         info = {"condition": condition, "seed": seed, "n_samples": args.n_samples, "n_generations": args.generations,
                 "settings": settings, "spawn_keys": SPAWN_KEYS, "device": str(dev), "threads": threads,
                 "torch": torch.__version__, "numpy": np.__version__, "threshold": clf_info["threshold"],
-                "runtime_s": time.time() - t_seed, "peak_rss_gb": peak_rss_gb()}
+                "runtime_s": time.time() - t_seed, "peak_rss_gb": peak_rss_gb(), "computer": computer()}
         info["resumed"] = resumed
+        if getattr(build, "scorer_info", None) is not None:
+            info["scorer"] = build.scorer_info
         save_seed(seed_dir, metrics, saved, floors, info, config)
         checkpoint.unlink(missing_ok=True)
         print(f"  noise floors: " + ", ".join(f"{k} {v:.3f}" for k, v in floors.items()), flush=True)

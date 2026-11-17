@@ -1,5 +1,5 @@
-"""Tests for src/image_strategies.py (provenance filtering with a trained detector) and the pool exclusion of
-src/fmnist_data.py. Small fake images, so no download is needed; the VAE and the detector train for 1 epoch.
+"""Tests for src/image_strategies.py (provenance filtering with a trained detector, quality filtering with a classifier
+confidence score) and the pool exclusion of src/fmnist_data.py. Small fake images, so no download is needed; the VAE and the detector train for 1 epoch.
 
 Run with `python3 -m pytest tests/test_image_strategies.py` or `python3 tests/test_image_strategies.py`.
 """
@@ -22,11 +22,12 @@ from src.fmnist_data import (  # noqa: E402
     stream,
     to_float,
 )
-from src.image_strategies import ProvenanceTrained, select  # noqa: E402
+from src.image_strategies import ProvenanceTrained, QualityConfidence, select, top_scores  # noqa: E402
 from src.strategies import no_prevention  # noqa: E402
 
 N, N_DET, PER_CLASS = 200, 50, 80
-SKIP = {"train_time_s", "eval_time_s", "det_train_time_s", "strategy_time_s"}
+SKIP = {"train_time_s", "eval_time_s", "det_train_time_s", "strategy_time_s", "scorer_train_time_s", "sample_time_s",
+        "score_time_s"}
 
 
 def fake_setup(seed=0):
@@ -239,6 +240,113 @@ def test_resume_gives_identical_results():
     assert all(np.array_equal(full_saved[k], res_saved[k]) for k in full_saved)
     assert full_floors == res_floors
 
+
+# ------------------------------------------------------------------------------------------------ quality filtering
+
+def quality(setup, seed=0, scorer_path=None, cls=QualityConfidence):
+    images, labels, split, clf, ref = setup
+    return cls(seed, clf, 0.0, 0.5, scorer_path=scorer_path, settings={"epochs": 1},
+               data=(images, labels, images[split["test"]], labels[split["test"]]))
+
+
+def test_top_scores_keeps_the_highest():
+    scores = np.array([0.3, 0.9, 0.5, 0.9, 0.1, 0.7])
+    kept, thr = top_scores(scores, 3)
+    assert kept.tolist() == [False, True, False, True, False, True] and thr == 0.7
+    kept, thr = top_scores(np.array([0.5, 0.5, 0.5]), 2)  # ties: lower index first
+    assert kept.tolist() == [True, True, False] and thr == 0.5
+
+
+def test_quality_generation0_identical_to_no_prevention():
+    setup = fake_setup()
+    (m_a, s_a, f_a), _, _ = run(setup, "no_prevention")
+    (m_b, s_b, f_b), _, strategy = run(setup, "quality", strategy=quality(setup))
+    same_row(m_a[0], m_b[0], keys=list(m_a[0]))
+    assert np.array_equal(s_a["x_gen0"], s_b["x_gen0"]) and np.array_equal(s_a["eval_gen0"], s_b["eval_gen0"])
+    assert f_a == f_b
+    assert [r["vae_seed"] for r in m_a] == [r["vae_seed"] for r in m_b]  # the loop stream is never used
+    assert m_b[-1]["real_samples_used"] == N and m_b[-1]["new_real_used"] == 0
+
+
+def test_quality_keeps_the_n_highest_scores():
+    from src.vae import sample_vae
+
+    setup = fake_setup()
+    calls = []
+
+    class Spy(QualityConfidence):
+        def __call__(self, model, synthetic, real=None, rng=None):
+            before = np.random.Generator(np.random.PCG64())
+            before.bit_generator.state = self.cand_rng.bit_generator.state
+            x, n_real, log = super().__call__(model, synthetic, real, rng)
+            candidates = np.concatenate([synthetic, sample_vae(model, len(synthetic), before)])
+            calls.append((x, n_real, log, candidates, predict(self.scorer, candidates)[0].max(1)))
+            return x, n_real, log
+
+    from src.classifier import predict
+    (metrics, _, _), _, strategy = run(setup, "quality", G=3, strategy=quality(setup, cls=Spy))
+    assert len(calls) == 3
+    for x, n_real, log, candidates, scores in calls:
+        assert len(x) == N and n_real == 0 and log["train_size"] == N and log["n_candidates"] == 2 * N
+        kept = np.zeros(len(scores), bool)
+        kept[np.argsort(-scores, kind="stable")[:N]] = True
+        assert np.array_equal(x, candidates[kept])                  # the N highest scores, in candidate order
+        assert scores[kept].min() >= scores[~kept].max()
+        assert log["score_threshold"] == scores[kept].min()
+        assert log["score_mean_kept"] >= log["score_mean_dropped"]
+        for k in [*range(10), "off"]:
+            assert np.isnan(log[f"kept_{k}"]) or 0 <= log[f"kept_{k}"] <= 1
+    for row in metrics[1:]:
+        assert row["train_size"] == N
+
+
+def test_scorer_is_not_the_evaluation_classifier():
+    import torch
+
+    from src.classifier import CLASSIFIER_SEED
+    from src.fmnist_data import SCORER_SPAWN_KEY
+
+    setup = fake_setup()
+    clf = setup[3]
+    strategy = quality(setup)
+    run(setup, "quality", G=1, strategy=strategy)
+    assert strategy.scorer is not None and strategy.scorer is not clf
+    assert strategy.scorer_seed != CLASSIFIER_SEED
+    assert strategy.scorer_seed == int(stream(0, SCORER_SPAWN_KEY).integers(2**31 - 1))
+    assert not torch.equal(strategy.scorer.fc2.weight, clf.fc2.weight)
+    assert strategy.scorer_seed != quality(setup, seed=1).scorer_seed
+
+
+def test_quality_resume_gives_identical_results_and_loads_the_scorer():
+    setup = fake_setup(1)
+    tmp = Path(tempfile.mkdtemp())
+
+    class Stop(Exception):
+        pass
+
+    def stop_at_2(row):
+        if row["generation"] == 2:
+            raise Stop
+
+    (full, full_saved, full_floors), _, _ = run(setup, "quality", G=3, seed=1,
+                                                strategy=quality(setup, 1, tmp / "a" / "scorer.pt"))
+    ckpt = tmp / "checkpoint.pkl"
+    try:
+        run(setup, "quality", G=3, seed=1, checkpoint=ckpt, progress=stop_at_2,
+            strategy=quality(setup, 1, tmp / "b" / "scorer.pt"))
+    except Stop:
+        pass
+    assert ckpt.exists() and (tmp / "b" / "scorer.pt").exists()
+    resumed_strategy = quality(setup, 1, tmp / "b" / "scorer.pt")
+    (resumed, res_saved, res_floors), _, _ = run(setup, "quality", G=3, seed=1, checkpoint=ckpt,
+                                                 strategy=resumed_strategy)
+    assert resumed_strategy.scorer_info["loaded"]  # loaded from scorer.pt, not retrained
+    assert len(full) == len(resumed) == 4
+    for a, b in zip(full, resumed):
+        assert a.keys() == b.keys()
+        same_row(a, b)
+    assert all(np.array_equal(full_saved[k], res_saved[k]) for k in full_saved)
+    assert full_floors == res_floors
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
