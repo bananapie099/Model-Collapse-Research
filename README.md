@@ -884,7 +884,7 @@ seed 0, one row per x). The x values share one green hue from light (0.05) to da
 (272 to 301 s including evaluation); an uninterrupted seed took 1 h 25 min to 1 h 50 min. The 20 seed runs were
 interrupted twice (the computer was switched off) and resumed from their checkpoints; they finished on 16 Nov 2026.
 
-### Fashion-MNIST: multi-agent verification
+### Strategy: multi-agent verification (Experiment 7)
 
 Strategy 3 on images, the image version of Experiment 5 (`multi_agent_verification_images` in
 `src/image_verification.py`). Every generation the current VAE draws candidate images in batches of 10,000 (the

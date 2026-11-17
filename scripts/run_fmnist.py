@@ -322,11 +322,14 @@ def main():
         if resumed:
             print(f"  resuming from {checkpoint}", flush=True)
         config = d["config"]
-        if args.strategy == "verification":
-            strategy = make_verification(args, seed, d, clf, clf_info["threshold"], dev)
+        if strategy == "verification":
+            build = make_verification(r, seed, d, clf, clf_info["threshold"], dev)
             print("  fixed verifiers: " + "; ".join(
                 f"tau {v['tau']:.3f}, held-out acc {v['held_accuracy']:.3f}, Trouser {v['train_counts'][1]}+"
-                f"{v['held_counts'][1]}" for v in strategy.verifier_info), flush=True)
+                f"{v['held_counts'][1]}" for v in build.verifier_info), flush=True)
+        else:
+            build = make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev, seed_dir,
+                                  d["y_train"], tuple(config.rare_idx))
         rare = sorted(config.rare_idx, key=lambda k: config.weights[k])
 
         def progress(row):
@@ -362,9 +365,7 @@ def main():
         metrics, saved, floors = run_image_loop(
             d["x_train"], ref, config, args.generations, args.n_samples, stream(seed, LOOP_SPAWN_KEY),
             stream(seed, EVAL_SPAWN_KEY), d["real"],
-            build := (make_verification(r, seed, d, clf, clf_info["threshold"], dev) if strategy == "verification"
-                      else make_strategy(strategy, seed, clf, clf_info["threshold"], r, args.detector_epochs, dev,
-                                         seed_dir, d["y_train"], tuple(config.rare_idx))),
+            build,
             clf,
             clf_info["threshold"],
             args.epochs, dev, progress=progress, checkpoint=checkpoint)
