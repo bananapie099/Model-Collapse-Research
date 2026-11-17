@@ -24,12 +24,12 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 
 | folder     | contents |
 |------------|----------|
-| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4) |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy verification` / `plot_strategies.py --experiment exp5` for Experiment 5; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs |
-| `data/`    | saved datasets (`gmm2d_seed{seed}.npz`) |
-| `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`) |
-| `figures/` | saved plots |
-| `tests/`   | tests for `src/data.py` and `src/strategies.py` |
+| `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4); Testbed 2: `fmnist_data.py` (classes, weights, splits, fresh real data), `vae.py`, `classifier.py`, `image_metrics.py`, `image_loop.py` |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy verification` / `plot_strategies.py --experiment exp5` for Experiment 5; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs; Testbed 2: `make_fmnist_dataset.py`, `train_fmnist_classifier.py`, `check_fmnist_gen0.py` (stage 0), `run_fmnist.py` / `run_fmnist_stage1.sh`, `plot_fmnist.py` |
+| `data/`    | saved datasets (`gmm2d_seed{seed}.npz`; Testbed 2: `fmnist_seed{seed}.npz` with split indices, and the Fashion-MNIST download in `fashion_mnist/`, git-ignored) |
+| `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`); Testbed 2 in `results/fmnist/` (`classifier/`, `stage0/`, `<condition>/seed{seed}/`, `summary.csv`) |
+| `figures/` | saved plots (Testbed 2: `figures/fmnist/`) |
+| `tests/`   | tests for `src/data.py` and `src/strategies.py`; `test_fmnist_data.py` for the Testbed 2 data, generation 0 and resume |
 | `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `verification_notes.md`: references, design choices and hypotheses of Experiment 5; `environment.txt`: package versions of the Experiment 4 runs |
 
 ## Usage
@@ -632,3 +632,129 @@ points per rare cluster and late retrieved / anchored shares.
 75 min of wall-clock time for the 9 conditions that were run (no prevention and fresh real are copies); the two
 follow-up conditions (`real_reuse_injection0.25_bank500`, `retrieval_uniform_m1000_frac0.25_s0`) took 15 min. Pilot with
 2 seeds and G = 20 for all 11 conditions: 169 s wall-clock time, 17–37 s per seed.
+
+## Testbed 2: Fashion-MNIST
+
+The second testbed swaps the 2D mixture for images: Fashion-MNIST (28 × 28 grey images of 10 clothing classes)
+with an unconditional convolutional VAE as the generative model. The strategy interface, the metric names, the summary
+metrics and the folder layout are the same as in the 2D experiments. The 2D code is unchanged; Testbed 2 lives in new
+files next to it. Stage 1 runs the two baselines (no prevention, fresh real data); the strategies follow later.
+
+**Classes and weights** (`CLASS_WEIGHTS` in `src/fmnist_data.py`, set in one place by `RARE_WEIGHTS`):
+
+| class | weight | type |
+|---|---:|---|
+| Ankle boot (9) | 0.07 | rare |
+| Bag (8) | 0.03 | rare |
+| Trouser (1) | 0.01 | rare |
+| T-shirt/top, Pullover, Dress, Coat, Sandal, Shirt, Sneaker | 0.89 / 7 = 0.127 each | typical |
+
+**Data** (`build_split`, `FMNISTRealData` in `src/fmnist_data.py`; `data/fmnist_seed{seed}.npz` stores only indices
+into the official torchvision download in `data/fashion_mnist/`):
+
+- **Generation 0 set**: n = 10,000 images of the official train split with exact proportions (largest-remainder
+  counts: 100 trousers, 300 bags, 700 ankle boots, 1,271 or 1,272 per typical class).
+- **Fresh pool**: all other official train images (about 50,000), kept per class. `real.fresh(m)` draws m images with
+  the true proportions, without replacement until a class runs out, then with replacement from that class; draws made
+  with replacement are counted (`fresh_with_replacement`). The typical classes run out at generation 4 of fresh real.
+- **Held-out test set**: the largest subset of the official test split with the true proportions (7,866 images:
+  1,000 per typical class, 551 ankle boots, 236 bags, 79 trousers).
+
+**Random streams** (spawn keys of `np.random.SeedSequence(seed)`, `SPAWN_KEYS`): 0 generation 0 set, 1 test subset,
+2 loop (VAE torch seeds, latents of the next training set), 3 fresh real data, 12 evaluation (evaluation latents, fresh
+noise floor). Generation 0 therefore depends only on keys 0 and 2 and is identical in every condition of a seed
+(checked for all 5 seeds of stage 1).
+
+**Evaluation classifier** (`src/classifier.py`, `scripts/train_fmnist_classifier.py`): a small CNN (2 conv layers, a
+128-unit feature layer, dropout 0.3) trained once on the full balanced train split (15 epochs, seed 0). It is used only
+for evaluation. Test accuracy 0.918 (per class 0.73 for Shirt to 0.98 for Trouser and Bag); confusion matrix in
+`results/fmnist/classifier/confusion_matrix.csv` and `figures/fmnist/classifier_confusion.png`.
+
+- **Off distribution rule**: an image whose highest class probability is below 0.457 is labelled off distribution.
+  The threshold is set so that 1% of real held-out images (weighted to the true proportions) fall below it.
+- **Perfect model reference**: the share / true weight the classifier gives real held-out images (Trouser 1.06, Bag
+  1.05, Ankle boot 1.04, off share 0.010). It is drawn as a dashed line in the share figures.
+
+**VAE** (`src/vae.py`): convolutional, latent dimension 16, Bernoulli decoder; the images are the decoder means (no
+pixel sampling). Retrained from scratch every generation with identical settings (Adam, lr 1e-3, batch 128, 50
+epochs); the torch seed of each fit comes from the loop stream. The 50 epochs were chosen in stage 0
+(`scripts/check_fmnist_gen0.py`, seeds 0-4, 10 to 80 epochs; `results/fmnist/stage0/`, `figures/fmnist/stage0/`).
+
+**Metrics** (`src/image_metrics.py`, every generation on 10,000 evaluation images):
+
+- `share_k`, `norm_share_k` (share / true weight), `rare_share`, `typical_share`, `off_distribution_share`, and
+  `share_rel_gen0_k` (share / the same seed's generation 0 share, because the generation 0 VAE already distorts the
+  classes: Ankle boot about 1.8 and Bag about 1.6 of their true weight, Sandal about 0.2).
+- `fid`: Fréchet distance between the classifier's 128-d feature layer of the evaluation images and of the test set.
+- `density`, `coverage`: prdc with k = 5 and equal sample sizes (7,866).
+- `mean_confidence`: mean highest class probability.
+- `real_samples_used`, `new_real_used`, `reused_real_used`, `fresh_with_replacement` (cumulative).
+- Noise floors in `run_info.json`: the generation 0 training set vs the test set (FID 0.34, coverage 0.97) and 10,000
+  fresh real images vs the test set (FID 0.36, coverage 0.97, mean confidence 0.92).
+
+Summary metrics as in the 2D experiments: half life (share / true weight ≤ 0.5), extinction (share < 0.001), never
+extinct, time extinct, and the **late share: mean share / true weight over generations 11-20 per seed, median over
+seeds**. Rare shares are always medians over seeds.
+
+```bash
+pip install -r requirements.txt   # CPU torch: pip install --index-url https://download.pytorch.org/whl/cpu torch torchvision
+python scripts/make_fmnist_dataset.py --seed 0          # downloads Fashion-MNIST, -> data/fmnist_seed0.npz
+python scripts/train_fmnist_classifier.py               # -> results/fmnist/classifier/
+python scripts/check_fmnist_gen0.py --seed 0 --epochs 10 20 40 50 60 80 --threads 4   # stage 0
+python scripts/check_fmnist_gen0.py --full-generation 50 --threads 4                  # timing of one generation
+
+# stage 1: one condition, some seeds -> results/fmnist/<condition>/seed{seed}/
+python scripts/run_fmnist.py --strategy no_prevention --seeds 0 1 2 3 4 --epochs 50 --threads 4
+# all of stage 1, detached (3 processes x 4 threads); rerun the same line after an interruption to resume
+mkdir -p logs/fmnist && nohup setsid bash scripts/run_fmnist_stage1.sh > logs/fmnist/stage1.log 2>&1 &
+
+python scripts/plot_fmnist.py                           # -> figures/fmnist/, results/fmnist/summary.csv
+python -m pytest tests/test_fmnist_data.py
+```
+
+**Interruptions.** After every generation a seed saves its state (loop results, random generator states, fresh pool
+state) to `seed{seed}/checkpoint.pkl`. Rerunning the same command skips finished seeds and continues an interrupted
+one after its last finished generation, with identical results as long as `--threads` is the same (results on the CPU
+depend on the thread count). The checkpoint is deleted when the seed is saved. Pausing with `kill -STOP` / `kill -CONT`
+also works, but the paused time is counted in `train_time_s` and `runtime_s`.
+
+**Outputs per seed**: `metrics.csv`, `run_info.json` (settings, spawn keys, device, threads, versions, noise floors,
+config), image grids `samples_gen{g}.png` and `rare_gen{g}_class{k}.png`, and `samples.npz` (training sets, evaluation
+images and their labels at generations 0, 5, 10 and 20, uint8; git-ignored because of its size, about 40 MB per seed).
+
+**Figures** (`figures/fmnist/`, 300 dpi): `fig_a_samples.png` (64 evaluation images at generations 0, 5, 10, 20, seed
+0), `fig_b_shares.png` (share / true weight of each rare class and of the typical classes, per seed and median, with
+the perfect model reference), `fig_c_survival.png` (share of seeds not yet extinct), `fig_d_fid.png` (FID, median and
+range, with both noise floors), `fig_e_density_coverage.png`, `fig_f_rare_grids.png` (images assigned to each rare
+class at generations 0, 10, 20), `fig_g_shares_rel_gen0.png` (share / generation 0 share) and `fig_h_confidence.png`
+(mean confidence with the real-data level). `results/fmnist/summary.csv` holds the summary metrics.
+
+**Runtime** (CPU only: AMD Ryzen 7 7735HS, 8 cores, WSL2, 9 GB RAM, no GPU; torch 2.15.0+cpu): stage 1 ran as 3
+processes with 4 threads each. Median 5 min per generation (about 300-320 s; 220 s when one process ran alone),
+about 1 h 45 min per seed (21 VAE fits), peak memory 1.9 GB per process. The 10 seed runs took about 7.8 h of wall
+time; the logged total (83,771 s) includes a 15.5 h overnight pause. Classifier training: 6 min with 8 threads.
+
+### Strategy: provenance filtering with a trained detector (Experiment 7)
+
+Condition `provenance_trained_r0.5` (`ProvenanceTrained` in `src/image_strategies.py`; notes in
+`docs/fmnist_provenance_notes.md`). Each generation: a web pool of 10,000 fresh real images and the loop's 10,000 VAE
+images; a new 2-output `FashionCNN` detector (5 epochs, fixed) is trained on 5,000 real images (reserved once per seed
+with spawn key 4, removed from the fresh pool, reused every generation) and 5,000 new VAE images; the next training set
+is 10,000 images drawn (spawn key 5) from those with P(real) > 0.5, topped up with the highest-P(real) images if fewer
+survive. The strategy never draws from the loop stream, so generation 0 is identical to no prevention. Extra metrics:
+`train_real_share`, `topped_up`, `topped_up_synthetic`, `det_acc`, `det_acc_real`, `det_acc_synthetic`,
+`retain_real_k` (true labels), `removed_synthetic_k` (evaluation classifier labels, reporting only), `fresh_drawn`.
+
+```bash
+python scripts/run_fmnist.py --strategy provenance --r 0.5 --seeds 0 1 2 3 4 --epochs 50 --threads 4
+# detached, 2 processes x 4 threads (macOS has no setsid: use nohup caffeinate -i instead)
+CONDITIONS=provenance_trained_r0.5 TAG=provenance PARALLEL=2 THREADS=4 \
+  nohup setsid bash scripts/run_fmnist_stage1.sh > logs/fmnist/provenance.log 2>&1 &
+python scripts/plot_fmnist_provenance.py   # -> figures/fmnist/provenance/, detector_summary.csv, summary.csv rows
+python -m pytest tests/test_image_strategies.py
+```
+
+**Runtime** (Apple M1, 8 cores, 8 GB RAM, macOS, CPU only; torch 2.15.0): 2 processes with 4 threads each. Median
+6 min per generation (VAE 358 s, detector training 16 s, rest of the filter 4 s, evaluation 5 s), about 2 h 15 min
+per seed (1 h 26 min when one process ran alone), peak memory 1.1-1.4 GB per process; 5.9 h of wall time for 5
+seeds. This is a different computer from the stage 1 baselines, so results match them across seeds, not bit for bit.

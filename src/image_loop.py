@@ -5,8 +5,9 @@ Same structure as src/loop.run_loop. Random streams (see src/fmnist_data.py):
   eval_rng  the latents of the evaluation images and the fresh real images of the noise floor,
   real.rng  fresh real data (inside FMNISTRealData).
 The strategy is any function build_training_set(model, synthetic, real, rng) of src/strategies.py that only
-concatenates or replaces arrays (no_prevention, fresh_real, ...); it returns (training set, number of real samples
-in it[, extra logs]).
+concatenates or replaces arrays (no_prevention, fresh_real, ...), or of src/image_strategies.py; it returns (training
+set, number of real samples in it[, extra logs]). A strategy with its own random streams or state (an object with
+get_state() and set_state(), e.g. provenance filtering) has that state saved in the checkpoint too.
 
 Checkpoints: with checkpoint=<path>, the full loop state is written there after every generation (atomically): the
 metrics so far, the next training set (float32, exact), the saved arrays, the noise floors, the counters and the states
@@ -50,20 +51,24 @@ def noise_floors(x_train, real, ref, clf, eval_rng, n_fresh=N_EVAL):
     return out
 
 
-def save_checkpoint(path, state, n_generations, loop_rng, eval_rng, real):
-    """Write the loop state and every random stream state to path (write to a temporary file, then rename)."""
+def save_checkpoint(path, state, n_generations, loop_rng, eval_rng, real, strategy=None):
+    """Write the loop state and every random stream state to path (write to a temporary file, then rename). A
+    strategy with get_state() (own streams, reserved data) is saved too."""
     if path is None:
         return
     content = {"state": state, "n_generations": n_generations, "loop_rng": loop_rng.bit_generator.state,
                "eval_rng": eval_rng.bit_generator.state, "real": real.get_state()}
+    if hasattr(strategy, "get_state"):
+        content["strategy"] = strategy.get_state()
     tmp = f"{path}.tmp"
     with open(tmp, "wb") as f:
         pickle.dump(content, f, protocol=pickle.HIGHEST_PROTOCOL)
     os.replace(tmp, path)
 
 
-def load_checkpoint(path, n_generations, loop_rng, eval_rng, real):
-    """Loop state from path, restoring loop_rng, eval_rng and real in place; None if there is no checkpoint."""
+def load_checkpoint(path, n_generations, loop_rng, eval_rng, real, strategy=None):
+    """Loop state from path, restoring loop_rng, eval_rng, real and the strategy (if it has set_state) in place; None
+    if there is no checkpoint."""
     if path is None or not os.path.exists(path):
         return None
     with open(path, "rb") as f:
@@ -73,6 +78,8 @@ def load_checkpoint(path, n_generations, loop_rng, eval_rng, real):
     loop_rng.bit_generator.state = content["loop_rng"]
     eval_rng.bit_generator.state = content["eval_rng"]
     real.set_state(content["real"])
+    if content.get("strategy") is not None and hasattr(strategy, "set_state"):
+        strategy.set_state(content["strategy"])
     return content["state"]
 
 
@@ -100,7 +107,7 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
     checkpoint: path of the checkpoint file (see the module docstring), or None for no checkpoints.
     """
     save_at = {min(g, n_generations) for g in save_generations}
-    state = load_checkpoint(checkpoint, n_generations, loop_rng, eval_rng, real)
+    state = load_checkpoint(checkpoint, n_generations, loop_rng, eval_rng, real, build_training_set)
     if state is None:
         floors = noise_floors(x_train, real, ref, clf, eval_rng, n_floor)
         state = {"next_generation": 0, "metrics": [], "saved": {}, "floors": floors, "train": x_train, "extra": {},
@@ -137,7 +144,7 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
             st["new_used"] += n_real - st["extra"].get("reused_real", 0)
         del vae
         st["next_generation"] = g + 1
-        save_checkpoint(checkpoint, st, n_generations, loop_rng, eval_rng, real)
+        save_checkpoint(checkpoint, st, n_generations, loop_rng, eval_rng, real, build_training_set)
     metrics, saved, floors = st["metrics"], st["saved"], st["floors"]
     keys = list(dict.fromkeys(k for row in metrics for k in row))
     for row in metrics:
