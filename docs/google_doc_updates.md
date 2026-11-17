@@ -1,3 +1,502 @@
+### Update 16 Nov 2026, Experiment 7, strategy 3: multi-agent verification on Fashion-MNIST (SQ2, SQ3)
+
+**Status**
+
+Done on 16 Nov 2026: multi-agent verification with 3 fixed CNN verifiers and q = 0.05. The majority rule and majority
+plus 10% fresh real data ran with 5 seeds, the all and any rules with 3 seeds. All runs had 20 generations and 10,000
+training images per generation. Peer verifiers and the stricter q = 0.20 were not run. The baselines are the stage 1
+runs (no prevention, fresh real data) and strategy 1 at x = 0.10 (10% real data, no verification). Everything ran on
+the same computer, so the comparison with the baselines is seed by seed. Notes on the literature and the hypotheses
+are in `docs/fmnist_verification_notes.md`.
+
+**Goal**
+
+On the 2D testbed (Experiment 5) a committee of verifiers removed rare data at the first verification. The 1% cluster
+died at generation 1 under the majority rule, and 10% fresh real data did not bring it back. The 2D verifiers scored
+likelihood, and rare clusters are unlikely by construction. Image verifiers score how clearly an image looks like one
+class, and on Fashion-MNIST the rare classes are among the clearest. This experiment asks whether verification
+still removes rare data when it judges recognisability instead of likelihood.
+
+**Hypotheses**
+
+- H1: verification is selection, but on images it may follow how recognisable a class is rather than how rare it is.
+  (a) Rarity: the rare classes are rejected most and Trouser is lost before generation 4 (no prevention: 4).
+  (b) Ambiguity: Shirt, Pullover, T-shirt/top and Coat are rejected most, and Trouser and Bag are accepted at least as
+  often as the average image.
+- H2: the loss is front-loaded. Overall acceptance is well below its later level at generation 1 and above 0.95 from
+  generation 5 on.
+- H3: stricter rules lose more. Acceptance of every class is ordered any ≥ majority ≥ all; the open question is
+  whether the rare-class outcomes follow the same order.
+- H4: what verifiers know. A verifier's accuracy on real trousers and the number of trousers it trained on predict
+  how often it accepts generated trousers.
+- H5: quality goes up and diversity goes down. Compared with no prevention: higher classifier confidence, lower off
+  distribution share, lower coverage and fewer images of the most rejected classes.
+- H6: real data does not fix the selection. With 10% fresh real data every rare class stays below 10% real data
+  without verification.
+- H7: images differ from points. Trouser is accepted far more often at generation 1 than the 1% cluster in 2D (0.00),
+  rejected images are mostly blurry or mixed, and Bag's excess under no prevention falls towards its generation 0
+  level.
+
+These refine the planning doc's Experiment 7 H3 for this strategy ("quality filtering and verification remove [the
+rare classes] first, now with scores from a classifier instead of a likelihood").
+
+**New symbols and terms**
+
+- **Verifier**: a CNN classifier with the same design and training settings as the evaluation classifier, trained
+  from its own seed on its own real images. It is never the evaluation classifier, which only labels candidates for
+  the logs.
+- **Fixed verifiers**: 3 verifiers trained once per seed, each on its own third of the 10,000 generation 0 real images
+  (about 3,333 images, 24 to 42 of them trousers), and never changed. 20% of each verifier's images are held out.
+  They use no new real data.
+- **Candidate**: an image from the current VAE that the verifiers have not judged yet.
+- **Confidence**: a classifier's highest class probability for an image, that is, how sure it is that the image is one
+  class.
+- **q and tau (threshold)**: a verifier accepts a candidate if its confidence is at least tau, the q quantile of its
+  confidence on its held-out real images. With q = 0.05 each verifier rejects about 5% of real images like its own.
+- **Rule**: all (all 3 accept and name the same class), majority (at least 2 accept and name the same class), any (at
+  least 1 accepts).
+- **Acceptance**: the share of candidates the committee accepts. Acceptance per class counts only candidates that the
+  evaluation classifier gives that class.
+
+All other terms (share / true weight, half life, extinction, time extinct, late share, equilibrium share, log
+deviation, FID, coverage, density, off distribution) are as in the strategy 1 update.
+
+**How the experiment was run**
+
+- **Each generation**: the current VAE makes candidates in batches of 10,000. The first batch is the 10,000 images no
+  prevention would train on. The committee judges every candidate, and the next VAE trains on the first 10,000
+  accepted (9,000 accepted plus 1,000 fresh real images in the "+ 10% real" condition). Everything else (VAE, 50
+  epochs, evaluation, metrics) is as in stage 1.
+- **Candidates**: every generation of every run needed exactly 2 batches (20,000 candidates). The limit of 200,000
+  was never reached.
+- **The verifiers**: their median accuracy on held-out real images is 0.80. On real test trousers it is 0.70 to 0.92
+  (median 0.84), against 0.98 for the evaluation classifier, which trained on 60,000 images. On Shirt it is 0.46.
+- **Random streams**: the verifiers and the extra candidates have their own streams, so generation 0 is identical to
+  no prevention for the same seed.
+- **Real data**: the verifiers reuse the 10,000 generation 0 images. Only the "+ 10% real" condition adds new real
+  images (1,000 per generation, 20,000 per seed), as many as strategy 1 at x = 0.10.
+- **Runtime**: same computer and settings as stage 1, 3 runs in parallel, about 4.5 minutes per generation. A seed
+  took 1 hour 28 minutes to 1 hour 43 minutes. All 16 seed runs took 10 hours 17 minutes.
+
+**Results**
+
+Rare shares are medians over seeds (5 seeds for majority, majority + 10% real and the baselines, 3 for all and any).
+"Extinction": first generation with a share below 0.001 (median over seeds); in brackets, the number of seeds in which
+it never happened. "Time extinct": share of generations below 0.001. Equilibrium share over generations 16 to 20, with
+the 25% and 75% values in brackets.
+
+Acceptance per class at generation 1, the first verification (median over seeds):
+
+| Class | Majority | All | Any |
+|---|---|---|---|
+| Sneaker | 0.98 | 0.89 | 1.00 |
+| Sandal | 0.97 | 0.85 | 1.00 |
+| Coat | 0.90 | 0.76 | 0.98 |
+| T-shirt/top | 0.89 | 0.70 | 0.98 |
+| Ankle boot (7%) | 0.88 | 0.67 | 0.98 |
+| Dress | 0.83 | 0.71 | 0.93 |
+| Bag (3%) | 0.77 | 0.54 | 0.95 |
+| Trouser (1%) | 0.76 | 0.49 | 0.92 |
+| Pullover | 0.71 | 0.49 | 0.89 |
+| Shirt | 0.60 | 0.35 | 0.86 |
+| Off distribution | 0.49 | 0.28 | 0.77 |
+| Overall | 0.79 | 0.60 | 0.93 |
+
+The same 10 classes ordered by their test accuracy under the verifiers are: Sandal 0.94, Sneaker and Ankle boot 0.92,
+Bag 0.88, Dress 0.87, Trouser 0.84, T-shirt/top 0.83, Coat 0.76, Pullover 0.72, Shirt 0.46 (median over the 15
+verifiers). Across the 10 classes, generation 1 acceptance under the majority rule has a rank correlation of 0.71 with
+the verifiers' accuracy (median over 5 seeds), 0.29 with the evaluation classifier's accuracy and 0.25 with the class
+weight.
+
+Overall acceptance over generations (median over seeds):
+
+| Generation | 1 | 2 | 5 | 10 | 15 | 20 |
+|---|---|---|---|---|---|---|
+| Majority | 0.79 | 0.78 | 0.79 | 0.82 | 0.87 | 0.92 |
+| All | 0.60 | 0.64 | 0.70 | 0.84 | 0.93 | 0.95 |
+| Any | 0.93 | 0.91 | 0.88 | 0.86 | 0.90 | 0.95 |
+| Majority + 10% real | 0.79 | 0.77 | 0.79 | 0.81 | 0.82 | 0.82 |
+
+Under the majority rule Pullover acceptance falls from 0.71 at generation 1 to 0.53 at generation 15.
+
+Trouser (1%):
+
+| Condition | Half life | Extinction (never extinct) | Time extinct | Late share | Late share relative to generation 0 | Equilibrium share | Log deviation |
+|---|---|---|---|---|---|---|---|
+| No prevention | 1 | 4 (0 of 5) | 0.86 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Verification, majority | 1 | 3 (0 of 5) | 0.90 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Verification, all | 1 | 3 (0 of 3) | 0.80 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Verification, any | 1 | 3 (0 of 3) | 0.87 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| Majority + 10% real | 1 | 6 (0 of 5) | 0.58 | 0.06 | 0.05 | 0.05 [0.01, 0.06] | 3.00 |
+| 10% real, no verification | 1 | 10 (0 of 5) | 0.52 | 0.07 | 0.08 | 0.05 [0.04, 0.08] | 2.74 |
+| Fresh real data | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.74 [0.69, 0.82] | 0.28 |
+
+At generation 1 the first VAE draws few trousers: 82 to 303 of 20,000 candidates (median 157, 0.79 of the true
+weight). After one generation Trouser is at 0.38 of its true weight under majority and 0.42 under no prevention.
+
+Bag (3%) and Ankle boot (7%), equilibrium share (seeds never extinct in brackets), and the typical classes combined:
+
+| Condition | Bag | Ankle boot | Typical classes combined |
+|---|---|---|---|
+| No prevention | 1.47 [1.04, 1.97] (5 of 5) | 0.11 [0.09, 0.31] (4 of 5) | 0.40 |
+| Verification, majority | 0.16 [0.07, 1.90] (3 of 5) | 2.62 [1.47, 3.81] (5 of 5) | 0.38 |
+| Verification, all | 0.00 [0.00, 0.01] (0 of 3) | 0.03 [0.01, 0.46] (1 of 3) | 0.93 |
+| Verification, any | 5.60 [3.92, 6.12] (3 of 3) | 1.56 [1.01, 2.27] (3 of 3) | 0.24 |
+| Majority + 10% real | 1.62 [0.93, 2.02] (5 of 5) | 2.59 [2.39, 2.88] (5 of 5) | 0.65 |
+| 10% real, no verification | 2.05 [1.35, 2.23] (5 of 5) | 1.50 [1.49, 1.57] (5 of 5) | 0.63 |
+| Fresh real data | 1.66 [1.62, 1.66] (5 of 5) | 1.90 [1.85, 1.91] (5 of 5) | 0.80 |
+
+Generation 0, the same for every condition: Trouser 0.82, Bag 1.57, Ankle boot 1.83 of their true weight. Under the
+majority rule Bag varies widely between seeds (equilibrium 1.90, 0.03, 0.07, 0.16 and 4.46). Under all, Bag goes
+extinct in every seed (median generation 12).
+
+Where the images go: late share / true weight of every class (generations 11 to 20, median over seeds):
+
+| Condition | T-shirt/top | Trouser | Pullover | Dress | Coat | Sandal | Shirt | Sneaker | Bag | Ankle boot |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Generation 0 | 0.87 | 0.82 | 1.20 | 0.95 | 0.70 | 0.22 | 0.73 | 0.90 | 1.57 | 1.83 |
+| No prevention | 0.28 | 0.00 | 1.90 | 0.10 | 0.00 | 0.00 | 0.22 | 0.01 | 1.63 | 0.35 |
+| Verification, majority | 0.17 | 0.00 | 0.17 | 0.44 | 0.39 | 0.00 | 0.20 | 1.67 | 0.53 | 2.68 |
+| Verification, all | 0.03 | 0.00 | 0.02 | 1.88 | 0.06 | 0.00 | 0.02 | 4.18 | 0.01 | 0.38 |
+| Verification, any | 0.02 | 0.00 | 0.42 | 0.11 | 0.17 | 0.00 | 0.43 | 0.99 | 5.14 | 1.72 |
+| Majority + 10% real | 0.67 | 0.06 | 0.62 | 0.99 | 0.37 | 0.00 | 0.46 | 1.44 | 1.59 | 2.48 |
+| 10% real, no verification | 0.87 | 0.07 | 1.22 | 0.83 | 0.17 | 0.00 | 0.79 | 0.59 | 2.10 | 1.57 |
+| Fresh real data | 0.89 | 0.73 | 1.23 | 0.91 | 0.62 | 0.22 | 0.74 | 0.95 | 1.59 | 1.89 |
+
+Under the all rule the Sneaker share at generation 20 is 0.68 (median; 0.51 to 0.78 over the 3 seeds).
+
+Generation 20 (medians over seeds):
+
+| Condition | FID | Coverage | Density | Off distribution | Confidence | New real images | Reused real images |
+|---|---|---|---|---|---|---|---|
+| No prevention | 280.1 | 0.005 | 1.21 | 0.557 | 0.44 | 0 | 0 |
+| Verification, majority | 238.0 | 0.011 | 0.39 | 0.264 | 0.61 | 0 | 10,000 |
+| Verification, all | 264.9 | 0.004 | 0.31 | 0.115 | 0.72 | 0 | 10,000 |
+| Verification, any | 247.9 | 0.009 | 0.80 | 0.507 | 0.48 | 0 | 10,000 |
+| Majority + 10% real | 139.0 | 0.163 | 0.87 | 0.164 | 0.70 | 20,000 | 10,000 |
+| 10% real, no verification | 157.0 | 0.139 | 1.12 | 0.269 | 0.62 | 20,000 | 0 |
+| Fresh real data | 66.4 | 0.512 | 1.32 | 0.095 | 0.75 | 200,000 | 0 |
+
+New real images exclude the 10,000 of generation 0. Reused real images are the generation 0 images the verifiers were
+trained on. FID keeps rising until generation 20 in every condition without real data. With 10% real data it levels
+off after about generation 10 (majority + 10% real: 121.5 at generation 5, 133.1 at 10, 139.0 at 20).
+
+What the images look like at generation 20 (seed 0, checked by eye): under all, almost every image is a faint sneaker;
+under majority, a mix of blurry tops and sneakers; under any, the images labelled Bag are uniform grey blobs. With
+10% real data some of the images labelled Bag have bag shapes with handles, but many are dark blobs. At generation 1
+the rejected trousers are mostly clear trousers, often darker or wider than the accepted ones; the rejected bags
+include several shapes that look like tops.
+
+Comparison with the 2D testbed (Experiment 5, final rerun: 20 seeds, 100 generations; images: medians over 3 or 5
+seeds, 20 generations):
+
+| | 2D: 1% cluster | Images: Trouser (1%) |
+|---|---|---|
+| Extinction, no prevention | 17 | 4 |
+| Extinction, majority / all / any | 1 / 1 / 4 | 3 / 3 / 3 |
+| Acceptance at generation 1, majority / all / any | 0.00 / 0.00 / 0.51 | 0.76 / 0.49 / 0.92 |
+| Overall acceptance at generation 1, majority | 0.94 | 0.79 |
+| Overall acceptance later, majority | above 0.99 from generation 5 or 6 | 0.79 at 5, 0.92 at 20 |
+| Equilibrium share, majority + 10% real | 0.05 | 0.05 |
+| Equilibrium share, 10% real, no verification | 0.99 | 0.05 |
+
+**Main findings**
+
+- **Verification accepts what the verifiers recognise, not what is common, but the 1% class is still lost (H1:
+  reading (b) partly supported, reading (a) not needed).** At generation 1 acceptance follows the verifiers' own
+  accuracy per class (rank correlation 0.71) far more than class weight (0.25). Shirt (0.60), Pullover (0.71) and off
+  distribution images (0.49) are accepted least, and Sneaker and Sandal most. But T-shirt/top and Coat are accepted
+  often, and Trouser (0.76) and Bag (0.77) a little less often than the average image (0.79). The verifiers are
+  weaker than the evaluation classifier on trousers (0.84 against 0.98), because each saw only about 26. Trouser goes
+  extinct at a median generation of 3 under every rule, against 4 without prevention. The difference is small: the
+  VAE already loses Trouser without verification.
+- **The selection is not front-loaded (H2 not supported).** Under the majority rule overall acceptance is 0.79 at
+  generation 1, still 0.79 at generation 5 and 0.92 at generation 20. It never reaches 0.95. In 2D it was above 0.99
+  from generation 5 or 6 on. The VAE keeps making images the verifiers reject (blurry and ambiguous ones), so the
+  committee removes about a fifth of the candidates every generation for the first 10 generations, and the
+  composition keeps shifting.
+- **The rules are ordered for acceptance, and for Bag, but not for Trouser or Ankle boot (H3 partly supported).** At
+  generation 1 every class is accepted most under any, then majority, then all. Bag follows the same order (equilibrium
+  5.60, 0.16, 0.00). Trouser is lost at generation 3 under every rule. Ankle boot does best under majority (2.62),
+  then any (1.56) and all (0.03).
+- **What a verifier knows does not predict what it accepts (H4 not supported).** Over the 15 fixed verifiers of the
+  majority runs, the rank correlation between a verifier's accuracy on real trousers and its acceptance of generated
+  trousers at generation 1 is −0.21, and with its number of trousers 0.32 (neither is significant with 15 points).
+- **Verification raises confidence and moves the collapse, it does not stop it (H5 partly supported).** Compared with
+  no prevention at generation 20: confidence is higher (majority 0.61, all 0.72, against 0.44) and the off distribution
+  share lower (0.264 and 0.115, against 0.557). FID is a little better (238 and 265, against 280). Coverage stays near
+  zero (0.011 and 0.004, against 0.005), and density is lower (0.39 and 0.31, against 1.21), not higher. Without
+  verification the VAE drifts towards Pullover (late share 1.90). Verification drifts it towards the classes the
+  verifiers like: shoes under majority (Sneaker 1.67, Ankle boot 2.68), Sneaker under all (4.18; 68% of all images at
+  generation 20). The all rule thus heads where quality filtering went (every seed collapsed to one class), but more
+  slowly.
+- **With 10% real data, verification does not hurt the rare classes and improves quality (H6 not supported).** Against
+  10% real data without verification: Trouser equilibrium 0.05 in both (it goes extinct earlier, at 6 against 10, and
+  is extinct a little more often, 0.58 against 0.52). Bag 1.62 against 2.05, closer to its fresh real data level (1.66).
+  Ankle boot 2.59 against 1.50, above its fresh real data level (1.90). Quality is better: FID 139 against 157,
+  coverage 0.163 against 0.139, off distribution 0.164 against 0.269. In 2D the same comparison was 0.05 against 0.99
+  for the 1% cluster, but on images 10% real data alone keeps only 0.05 of Trouser, so there is little left for
+  verification to remove.
+- **Rare images are recognisable, so verification does not wipe them out at once, but it does not save them either
+  (H7 partly supported).** Trouser acceptance at generation 1 is 0.76 under majority, against 0.00 for the 1% cluster
+  in 2D. The rejected trousers are mostly clear trousers, not blurry ones, so the prediction about rejected images
+  holds for Bag but not for Trouser. Bag's late share relative to generation 0 falls from 1.01 (no prevention) to 0.40
+  under majority, below its generation 0 level rather than towards it, and the seeds disagree (0.03 to 4.46).
+
+**Answer for SQ2 / SQ3 so far (multi-agent verification on images)**
+
+SQ2: verification by a committee of CNN classifiers does not preserve rare data on Fashion-MNIST. It does not remove
+rare classes at once, as in 2D, because the verifiers judge how recognisable an image is, and the rare classes are
+recognisable. But it does not stop the VAE from losing Trouser (extinct by generation 3 under every rule), and it
+moves the collapse towards the classes the verifiers like best (shoes), so Bag dies under the strict rule and Ankle
+boot is kept at more than twice its true weight under the majority rule. With 10% real data it keeps the rare classes
+about as well as 10% real data alone, which for Trouser is not much.
+
+SQ3: verification trades diversity for recognisability. Classifier confidence goes up and off distribution images go
+down, while coverage stays near zero and the class mix narrows. A confidence or off distribution measure alone would
+rate the "all" rule as the best of the verification conditions, while its images are mostly one class. With 10% real
+data verification is a gain on every quality measure over real data alone.
+
+**Limitations and next steps**
+
+- 3 seeds for all and any, 5 for the rest, and 20 generations. The Bag results under majority vary widely between
+  seeds.
+- The verifiers are trained on about 3,333 images each and are much weaker than the evaluation classifier (median
+  held-out accuracy 0.80; the evaluation classifier's test accuracy is 0.92). Verifiers trained on more real data would accept differently.
+- Classes are counted by the evaluation classifier, which gives the Bag label to grey blobs. The Bag shares under any
+  and no prevention are not preserved bags.
+- Peer verifiers and the stricter q = 0.20 were not run.
+- Next: compare all strategies at an equal real data budget (planning doc Figure 8), once retrieval anchoring is done.
+
+**Figures**
+
+- Figure A: share of seeds in which Trouser and Bag are not yet extinct (top) and present (bottom), one line per
+  condition.
+- Figure B: share / true weight of each rare class over generations (median), the perfect model reference dotted.
+- Figure C: acceptance per class at generation 1 and over all generations, and overall acceptance over generations.
+- Figure D: final coverage and confidence against the late share of Trouser and Bag, one point per condition.
+- Figure E: FID over generations (median, verification with the 25% to 75% band).
+- Figure F: per fixed verifier, Trouser acceptance at generation 1 against its accuracy on real trousers and against
+  its number of trousers.
+- Figure G: accepted and rejected candidates of each rare class at generations 1 and 10 (majority, seed 0).
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Add: real data injection (x = 0.05, 0.10, 0.25, 0.50) done on 16 Nov 2026 (results below); multi-agent verification running. | Add: multi-agent verification (fixed verifiers, all, majority and any, with and without 10% real data) done on 16 Nov 2026 (results below). | Strategy 3 is done. |
+| Experiment 7, conditions | multi-agent verification with 3 fixed CNN classifiers trained on disjoint parts of the real data and the majority rule | Add: also the all and any rules (3 seeds) and majority plus 10% fresh real data (5 seeds); q = 0.05. | Experiment 5 showed that the rule and real data matter; the extra conditions test whether this carries over. |
+| Strategies table, row 5, settings | the 2D settings only | Add: Fashion-MNIST: 3 fixed CNN verifiers, each trained on a third of the generation 0 images; threshold at the 0.05 quantile of each verifier's confidence on its held-out real images; rule all, majority or any (all and majority also need the same class); candidates in batches of 10,000 until 10,000 are accepted; optional 10% fresh real data. | The Fashion-MNIST settings were not in the table. |
+| Strategies table, row 5, description | a majority must predict the same label with confidence > τ | a majority must accept and predict the same label, where each verifier accepts if its confidence is at least its own τ | τ differs per verifier. |
+---
+
+### Update 16 Nov 2026, Experiment 7, strategy 1: real data injection on Fashion-MNIST (SQ2, SQ3)
+
+**Status**
+
+Done on 16 Nov 2026: real data injection with x = 0.05, 0.10, 0.25 and 0.50, 5 seeds each, 20 generations, 10,000
+training images per generation. x = 0 (no prevention) and x = 1 (fresh real data) are the stage 1 runs. Everything
+ran on the same computer as stage 1, so the comparison with the baselines is seed by seed. Notes on the literature and
+the hypotheses are in `docs/fmnist_real_data_injection_notes.md`.
+
+**Goal**
+
+Experiment 3 showed on the 2D testbed that a small share of fresh real data in every training set protects rare data,
+and that the rarer the data, the more real data it needs. This experiment repeats the x sweep on images, to see how
+much fresh real data keeps each rare class of Fashion-MNIST, and whether the 2D answer carries over.
+
+**Hypotheses**
+
+- H1: injection protects the rare classes, and the protection grows with x. Expected: the late share of each rare
+  class rises with x and approaches the perfect model reference at x = 0.25.
+- H2: the rarer the class, the more real data it needs. Expected: at x = 0.05 Ankle boot (7%) stays near the reference
+  while Trouser (1%) falls clearly below it, as the 1% cluster did in 2D.
+- H3: overall quality improves with x. Expected: FID falls and coverage rises with x, between no prevention and fresh
+  real data.
+- H4: the image results rank the same way as the 2D results for x = 0.05, 0.10 and 0.25.
+
+The first VAE does not reproduce the true proportions (stage 1), so "approaches the reference" is also checked against
+generation 0 and against fresh real data. These hypotheses refine the planning doc's Experiment 7 H3 for this strategy
+("real-data injection keeps the rare classes").
+
+**New symbols and terms**
+
+- **x**: the share of fresh real images in every training set. x = 0.10 means 1,000 real and 9,000 VAE images.
+- **Fresh real images**: real training images that have not been used before, drawn from the fresh pool (the about
+  50,000 official training images that are not in the generation 0 set) with the true class proportions.
+- **Repeats**: when a class of the fresh pool has no unused images left, its images are drawn again. Such draws are
+  counted as repeats.
+- **Equilibrium share**: for each seed, the mean share / true weight over the last 5 generations (16 to 20); reported
+  as the median over seeds, with the 25% and 75% values in brackets. On the 2D testbed it used the last 10 of 100
+  generations.
+- **Log deviation**: for each seed, the median over generations 11 to 20 of |log(share / true weight)|, then the median
+  over seeds. 0 means exactly the true weight; a class that is gone scores 6.91.
+
+All other terms (share / true weight, perfect model reference, half life, extinction, FID, coverage, off distribution)
+are as in the Experiment 7 update of 12 Nov 2026.
+
+**How the experiment was run**
+
+- **Each generation**: the next training set has 10,000 images, x·10,000 fresh real images and the rest new images
+  from the current VAE, shuffled together. Everything else (VAE, 50 epochs, evaluation on 10,000 images, classifier,
+  metrics) is as in stage 1.
+- **Real images per generation**, exact class counts: at x = 0.05, 5 trousers, 15 bags, 35 ankle boots and 63 or 64
+  images of each typical class; at x = 0.10, 10, 30, 70 and 127 or 128; at x = 0.25, 25, 75, 175 and 317 or 318; at
+  x = 0.50, 50, 150, 350 and 635 or 636.
+- **Fresh pool**: it has 4,728 or 4,729 images per typical class. At x = 0.25 the typical classes run out at
+  generation 15, at x = 0.50 at generation 8, and later draws are repeats (11,400 and 57,600 per seed). At x = 0.05 and
+  0.10 nothing is repeated. The rare classes never run out.
+- **Random streams**: the real images come from their own stream, so the loop is untouched. Generation 0 is identical
+  for every x in all 5 seeds, and a rerun of no prevention through the new code reproduced the stored stage 1 run of
+  seed 0 exactly (every column except the timings, generations 0 to 5). The stage 1 runs are therefore used as x = 0
+  and x = 1.
+- **Runtime**: laptop CPU, 3 runs in parallel, median 4.5 to 5 minutes per generation; an uninterrupted seed took
+  1 hour 25 minutes to 1 hour 50 minutes. The runs were stopped twice when the computer was switched off and resumed
+  from their checkpoints with identical results.
+
+**Results**
+
+Rare shares are medians over 5 seeds. "Extinction": first generation with a share below 0.001 (median over seeds);
+in brackets, the number of seeds in which it never happened. "Time extinct": share of generations below 0.001.
+
+Trouser (1%):
+
+| x | Half life | Extinction (never extinct) | Time extinct | Late share | Late share relative to generation 0 | Equilibrium share | Log deviation |
+|---|---|---|---|---|---|---|---|
+| 0 (no prevention) | 1 | 4 (0 of 5) | 0.86 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| 0.05 | 2 | 4 (0 of 5) | 0.83 | 0.00 | 0.00 | 0.00 [0.00, 0.00] | 6.91 |
+| 0.10 | 1 | 10 (0 of 5) | 0.52 | 0.07 | 0.08 | 0.05 [0.04, 0.08] | 2.74 |
+| 0.25 | 2 | > 20 (3 of 5) | 0.03 | 0.34 | 0.42 | 0.38 [0.35, 0.43] | 1.13 |
+| 0.50 | 1 | > 20 (5 of 5) | 0.00 | 0.81 | 1.13 | 0.82 [0.73, 0.83] | 0.25 |
+| 1 (fresh real data) | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.74 [0.69, 0.82] | 0.28 |
+
+Bag (3%) and Ankle boot (7%), equilibrium share (late share relative to generation 0 in brackets):
+
+| x | Bag | Ankle boot | Typical classes combined |
+|---|---|---|---|
+| 0 (no prevention) | 1.47 (1.01) | 0.11 (0.23) | 0.40 |
+| 0.05 | 1.96 (1.36) | 1.41 (0.79) | 0.58 |
+| 0.10 | 2.05 (1.42) | 1.50 (0.81) | 0.63 |
+| 0.25 | 1.55 (1.03) | 2.03 (1.05) | 0.71 |
+| 0.50 | 1.54 (1.02) | 2.14 (1.11) | 0.75 |
+| 1 (fresh real data) | 1.66 (1.01) | 1.90 (1.03) | 0.80 |
+
+Generation 0, the same for every x: Trouser 0.82, Bag 1.57, Ankle boot 1.83 of their true weight. Ankle boot never
+goes extinct for any x > 0 (5 of 5 seeds; no prevention 4 of 5) and its half life is above 20 generations for every
+x > 0 (no prevention: 14). Bag never goes extinct for any x.
+
+Generation 20 (medians over seeds):
+
+| x | FID | Coverage | Density | Off distribution | Confidence | Real images used | Repeats |
+|---|---|---|---|---|---|---|---|
+| 0 (no prevention) | 280.1 | 0.005 | 1.21 | 0.557 | 0.44 | 10,000 | 0 |
+| 0.05 | 194.5 | 0.073 | 1.17 | 0.349 | 0.56 | 20,000 | 0 |
+| 0.10 | 157.0 | 0.139 | 1.12 | 0.269 | 0.62 | 30,000 | 0 |
+| 0.25 | 113.4 | 0.264 | 1.10 | 0.172 | 0.69 | 60,000 | 11,400 |
+| 0.50 | 90.5 | 0.359 | 1.16 | 0.133 | 0.71 | 110,000 | 57,600 |
+| 1 (fresh real data) | 66.4 | 0.512 | 1.32 | 0.095 | 0.75 | 210,000 | 153,900 |
+
+Real images used include the 10,000 images of generation 0.
+
+- Trouser: at x = 0.05 it dies as fast as without prevention (extinct by generation 4 in every seed). At x = 0.10 it
+  is extinct in about half of the generations; it comes back now and then because 10 real trousers enter every
+  training set, but it stays at about 5% of its true weight. At x = 0.25 it survives in 3 of 5 seeds at about 0.38. Only
+  at x = 0.50 does it reach the fresh real data level (0.82 against 0.74).
+- Ankle boot: already x = 0.05 stops the decline seen without prevention (1.41 against 0.11). From x = 0.25 on it sits
+  at or above its fresh real data level (2.03 against 1.90). Like fresh real data, it stays at about twice its true
+  weight, where the first VAE put it (blurry sandals are labelled ankle boots).
+- Bag: its share is above its true weight for every x, but at x = 0, 0.05 and 0.10 this is not preservation. At
+  generation 20 the images labelled Bag are mostly dark blobs (seed 0, checked by eye), as in no prevention. At
+  x = 0.25 and 0.50 they look like bags and the share matches fresh real data (1.55 and 1.54 against 1.66).
+- Quality over time: at x = 0.05 and 0.10, FID keeps rising until generation 20 (x = 0.05: 71.6 at generation 0,
+  103.6 at 1, 149.6 at 5, 171.8 at 10, 194.5 at 20; x = 0.10: 103.2, 136.1, 144.9, 157.0). At x = 0.25 and 0.50 it
+  levels off after about generation 5 to 10 (x = 0.25: 95.8, 111.1, 114.1, 113.4; x = 0.50: 89.6, 90.7, 96.2, 90.5).
+  The image grids show the same: at x = 0.05 and 0.10 many images are still grey blobs at generation 20, at x = 0.25
+  and 0.50 most are recognisable clothes.
+
+Comparison with the 2D testbed (Experiment 3, final rerun in `results_final/real_data_injection/summary.csv`: 20
+seeds, 100 generations, equilibrium share over the last 10 generations, medians):
+
+| x | 2D: 1% cluster | Images: Trouser (1%) | 2D: 3% cluster | Images: Bag (3%) | 2D: 7% cluster | Images: Ankle boot (7%) |
+|---|---|---|---|---|---|---|
+| 0 | 0.00 | 0.00 | 0.04 | 1.47 | 0.73 | 0.11 |
+| 0.05 | 0.18 | 0.00 | 0.91 | 1.96 | 0.83 | 1.41 |
+| 0.10 | 0.99 | 0.05 | 1.22 | 2.05 | 0.87 | 1.50 |
+| 0.25 | 0.86 | 0.38 | 1.08 | 1.55 | 0.99 | 2.03 |
+| 0.50 | (not run) | 0.82 | (not run) | 1.54 | (not run) | 2.14 |
+| 1 | 1.00 | 0.74 | 0.99 | 1.66 | 0.98 | 1.90 |
+
+In 2D the fresh real data level is about 1 for every cluster; on images it is where the first VAE puts each class
+(0.74, 1.66 and 1.90), so the images are best compared with their own x = 1 row.
+
+**Main findings**
+
+- **Injection protects the rare classes, and more real data protects them more, but x = 0.25 is not enough for the
+  1% class (H1 partly supported).** The equilibrium share of Trouser rises with x (0.00, 0.00, 0.05, 0.38, 0.82) and so
+  does that of Ankle boot (0.11, 1.41, 1.50, 2.03, 2.14) and of the typical classes (0.40 to 0.75). At x = 0.25
+  Ankle boot is at its fresh real data level, but Trouser reaches only about half of it (0.38 against 0.74). Bag
+  cannot be judged by its share at low x, because the classifier gives the Bag label to blobs.
+- **The rarer the class, the more real data it needs (H2 supported).** At x = 0.05 Ankle boot keeps 0.79 of its
+  generation 0 share, while Trouser is extinct by generation 4 in every seed, exactly as without prevention. Ankle
+  boot reaches its fresh real data level at x = 0.25, Trouser only at x = 0.50.
+- **Quality improves steadily with x (H3 supported).** FID at generation 20 falls from 280 to 194, 157, 113 and 90,
+  and coverage rises from 0.005 to 0.073, 0.139, 0.264 and 0.359, always between no prevention and fresh real data
+  (66, 0.512). At x = 0.05 and 0.10 the quality is still getting worse at generation 20; only from x = 0.25 on does it
+  settle.
+- **The order is the same as in 2D, but images need much more real data (H4 partly supported).** In both testbeds the
+  rarest class needs the most real data and the protection grows with x. But in 2D x = 0.10 brought the 1% cluster to
+  its fresh real data level (0.99), while on images Trouser needs x = 0.50. Quality behaves the same way: in 2D the
+  distance to the real data was close to the noise floor from x = 0.10 on (Experiment 3), on images FID at x = 0.10 is
+  still more than twice the fresh real data level.
+- **A possible reason (not tested): the VAE has to learn a class from its training images.** At x = 0.10 the 10 real
+  trousers per generation are 0.1% of the training set, but the VAE then draws only about 0.05% trousers, so the
+  synthetic part adds almost nothing. The VAE under-produces Trouser even on fully real data (0.74). Only when real
+  trousers are a large enough part of the training set (x = 0.50: 50 per generation) does the VAE draw them at the
+  fresh real data level. In 2D a GMM component could follow a handful of points, so less real data was enough.
+
+**Answer for SQ2 / SQ3 so far (real data injection on images)**
+
+Real data injection protects rare data on Fashion-MNIST, and the protection and the quality grow steadily with the
+amount of real data. Like provenance filtering, it works through the real images it lets in; quality filtering, which
+adds none, lost every rare class but one. The cost is higher
+than on the 2D testbed. 5% real data (10,000 extra real images over 20 generations) is enough for the 7% class but
+does nothing for the 1% class. Keeping the 1% class at the level of fresh real data needs 50% real data (100,000
+extra real images), about half of what fresh real data uses, and at that point the fresh pool already repeats images.
+The planned single setting for Experiment 7 (x = 10%) protects Ankle boot but not Trouser.
+
+**Limitations and next steps**
+
+- 5 seeds and 20 generations. At x = 0.05 and 0.10 the quality has not settled by generation 20, so the equilibrium
+  shares there may still be falling.
+- The shares of Bag and, to a lesser degree, Ankle boot depend on how the classifier labels blurry images; the grids
+  are needed to read them. A per-class check of the grids at every x (Figure F shows seed 0 only) is not done.
+- At x = 0.25 and 0.50 part of the real data are repeats from the fresh pool (11,400 and 57,600 per seed), so these
+  conditions are partly "real data reuse".
+- The reason suggested above for the larger need of the 1% class is not tested. A run that injects only real trousers
+  (or that reuses the 100 generation 0 trousers) would test it.
+- Next: compare with the other strategies at an equal real data budget (planning doc Figure 8), once verification
+  and retrieval anchoring are done.
+
+**Figures**
+
+- Figure A: share / true weight over generations for each rare class and the typical classes, one line per x (median,
+  25% to 75% band), no prevention and fresh real data dashed, the perfect model reference dotted.
+- Figure B: share of seeds in which each rare class is not yet extinct, one line per x.
+- Figure C: equilibrium share / true weight against x, one line per rare class, with bars from 25% to 75%.
+- Figure D: the same against the total number of real images used.
+- Figure E: FID and coverage over generations, one line per x, with the noise floors.
+- Figure F: 48 evaluation images at generation 20 (seed 0), one row per x from no prevention to fresh real data.
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Stage 2: provenance filtering with a trained detector done on 13 Nov 2026 and quality filtering with a confidence score (keep 50%) on 15 Nov 2026 (results below); the other strategies follow. | Add: real data injection (x = 0.05, 0.10, 0.25, 0.50) done on 16 Nov 2026 (results below); multi-agent verification running. | Strategy 1 is done. |
+| Experiment 7, conditions | real-data injection at x = 10% | real-data injection at x = 5, 10, 25 and 50% | One setting could not show how much real data each rare class needs. 50% was added before the run to cover the gap between 25% and fresh real data (100%). |
+| Strategies table, row 1, settings | x = 5, 10, 25% | x = 5, 10, 25% (2D); 5, 10, 25, 50% (Fashion-MNIST) | As above. |
+| Experiment 7, late window | Late share is averaged over generations 11 to 20 instead of 51 to 100. | Add: the equilibrium share uses the last 5 generations (16 to 20) instead of the last 10 of 100. | 20 generations instead of 100. |
+| Experiment 7, fresh real data limit | In stage 1 the typical classes ran out at generation 4, and 153,900 of the 200,000 fresh draws per seed were repeats. | Add: with injection, repeats occur only at x = 25% (11,400 per seed, from generation 15) and 50% (57,600, from generation 8). | Measured. |
+---
 ### Update 12 Nov 2026, Experiment 7: Fashion-MNIST testbed and baselines (SQ1)
 
 **Status**

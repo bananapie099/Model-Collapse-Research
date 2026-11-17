@@ -99,7 +99,8 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
                (real images in the training sets of generations 0..g, including the generation-0 set),
                new_real_used (real images never in the generation-0 set, cumulative), reused_real_used (cumulative;
                a strategy that reuses real images logs how many of its n_real were reused as "reused_real", else 0), fresh_with_replacement (cumulative fresh draws made with
-               replacement), vae_seed, train_time_s, eval_time_s, vae_final_loss, plus the strategy's extra logs
+               replacement), fresh_real_k (fresh real images of class k drawn to build generation g's training
+               set; 0 in row 0) and fresh_repeats (how many of those draws were made with replacement), vae_seed, train_time_s, eval_time_s, vae_final_loss, plus the strategy's extra logs
                (row g describes how generation g's training set was built; NaN in row 0),
       saved:   {"x_gen{g}": training set, "eval_gen{g}": evaluation images (both uint8), "eval_labels_gen{g}"} for the
                requested generations (clamped to n_generations),
@@ -111,8 +112,11 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
     if state is None:
         floors = noise_floors(x_train, real, ref, clf, eval_rng, n_floor)
         state = {"next_generation": 0, "metrics": [], "saved": {}, "floors": floors, "train": x_train, "extra": {},
-                 "real_used": len(x_train), "new_used": 0, "reused": 0, "gen0_share": None}
+                 "real_used": len(x_train), "new_used": 0, "reused": 0, "gen0_share": None,
+                 "fresh": np.zeros(config.n_components, dtype=np.int64), "repeats": 0}
     st = state
+    st.setdefault("fresh", np.zeros(config.n_components, dtype=np.int64))  # checkpoints from before these columns
+    st.setdefault("repeats", 0)
     for g in range(st["next_generation"], n_generations + 1):
         seed = _new_seed(loop_rng)
         vae, log = train_vae(st["train"], seed, epochs, dev, settings=vae_settings)
@@ -127,6 +131,8 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
         row = {"generation": g, **row, "real_samples_used": st["real_used"], "new_real_used": st["new_used"],
                "reused_real_used": st["reused"],
                "fresh_with_replacement": getattr(real, "n_with_replacement", 0),
+               **{f"fresh_real_{c}": int(st["fresh"][c]) for c in range(config.n_components)},
+               "fresh_repeats": int(st["repeats"]),
                "vae_seed": seed, "train_time_s": log["train_time_s"], "eval_time_s": time.time() - t0,
                "vae_final_loss": log["final_loss"], **st["extra"]}
         st["metrics"].append(row)
@@ -136,7 +142,11 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
         if progress:
             progress(row)
         if g < n_generations:
+            drawn0 = np.array(getattr(real, "drawn_per_class", np.zeros(config.n_components)), dtype=np.int64)
+            repl0 = getattr(real, "n_with_replacement", 0)
             out = build_training_set(vae, sample_vae(vae, n_samples, loop_rng), real, loop_rng)
+            st["fresh"] = np.array(getattr(real, "drawn_per_class", drawn0), dtype=np.int64) - drawn0
+            st["repeats"] = getattr(real, "n_with_replacement", 0) - repl0
             train, n_real, extra = _unpack(out)
             st["train"], st["extra"] = train, dict(extra)
             st["real_used"] += n_real

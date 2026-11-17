@@ -25,12 +25,12 @@ rescales the other weights so they still sum to 1 (`with_rarest_weight` in `src/
 | folder     | contents |
 |------------|----------|
 | `src/`     | `data.py`: mixture config, `sample_real`, `assign_true_cluster`, `rare_share`; `loop.py`: recursive training loop; `strategies.py`: how each generation's training set is built; `quality.py`: sample-quality metrics (Experiment 4); Testbed 2: `fmnist_data.py` (classes, weights, splits, fresh real data), `vae.py`, `classifier.py`, `image_metrics.py`, `image_loop.py` |
-| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy verification` / `plot_strategies.py --experiment exp5` for Experiment 5; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs; Testbed 2: `make_fmnist_dataset.py`, `train_fmnist_classifier.py`, `check_fmnist_gen0.py` (stage 0), `run_fmnist.py` / `run_fmnist_stage1.sh`, `plot_fmnist.py` |
+| `scripts/` | `make_dataset.py` / `plot_dataset.py` for the dataset; `run_no_prevention.py` / `plot_no_prevention.py` for Experiment 1; `run_strategies.py` / `plot_strategies.py` for Experiment 2; `run_real_data_injection.py` / `plot_real_data_injection.py` for Experiment 3; `run_strategies.py --strategy quality` / `plot_strategies.py --experiment exp4` for Experiment 4; `run_strategies.py --strategy verification` / `plot_strategies.py --experiment exp5` for Experiment 5; `run_strategies.py --strategy retrieval` / `plot_strategies.py --experiment exp6` for Experiment 6; `check_gen0_coverage.py` and `sanity_check_strategies.py` for checks; `write_run_info.py` writes `run_info.json` for older runs; Testbed 2: `make_fmnist_dataset.py`, `train_fmnist_classifier.py`, `check_fmnist_gen0.py` (stage 0), `run_fmnist.py` / `run_fmnist_stage1.sh`, `plot_fmnist.py`; strategies 1 and 3: `run_fmnist_injection.sh` / `plot_fmnist_injection.py`, `run_fmnist_verification.sh` / `plot_fmnist_verification.py` |
 | `data/`    | saved datasets (`gmm2d_seed{seed}.npz`; Testbed 2: `fmnist_seed{seed}.npz` with split indices, and the Fashion-MNIST download in `fashion_mnist/`, git-ignored) |
 | `results/` | experiment outputs (`results/<experiment>/seed{seed}/metrics.csv`, `samples.npz`, `half_life.csv`); Testbed 2 in `results/fmnist/` (`classifier/`, `stage0/`, `<condition>/seed{seed}/`, `summary.csv`) |
 | `figures/` | saved plots (Testbed 2: `figures/fmnist/`) |
 | `tests/`   | tests for `src/data.py` and `src/strategies.py`; `test_fmnist_data.py` for the Testbed 2 data, generation 0 and resume |
-| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `verification_notes.md`: references, design choices and hypotheses of Experiment 5; `environment.txt`: package versions of the Experiment 4 runs |
+| `docs/`    | `google_doc_updates.md`: what changed in Experiment 1 and why, with the results (text for the planning doc); `real_data_injection_notes.md`: how Experiment 3 relates to the literature; `verification_notes.md`: references, design choices and hypotheses of Experiment 5; `environment.txt`: package versions of the Experiment 4 runs; `fmnist_real_data_injection_notes.md` and `fmnist_verification_notes.md`: literature and hypotheses of Experiment 7, strategies 1 and 3 |
 
 ## Usage
 
@@ -815,3 +815,165 @@ python -m pytest tests/test_image_strategies.py
 per generation: VAE 370 s (reuse 356 s), encoding and decoding the 2,500 anchored images 1 s, evaluation 6 s. About
 2 h 18 min to 2 h 24 min per seed for anchoring and 2 h 9 min to 2 h 18 min for reuse (1 h 23 min for the fifth seed,
 which ran alone), peak memory 1.2 to 1.5 GB per process. Both conditions together took 11 h 55 min of wall time.
+
+### Strategy: real data injection (Experiment 7)
+
+Strategy 1 on images, the image version of Experiment 3. Every generation the next VAE trains on n = 10,000 images:
+(1 − x)·n images from the current VAE plus x·n **fresh** real images, for x = 0.05, 0.10, 0.25 and 0.50. x = 0 is
+no prevention and x = 1 is fresh real data (the stage 1 runs). The strategy is the 2D `real_data_injection(x)` from
+`src/strategies.py`, unchanged: m = x·n real images come from `real.fresh(m)` with exact class counts (largest
+remainder), are shuffled with the synthetic images by the fresh data stream (spawn key 3) and never touch the loop
+stream. Generation 0 is therefore identical for every x within a seed (checked for all 5 seeds), and the x = 0 runs
+reproduce no prevention exactly: a rerun of seed 0 for 5 generations matched `results/fmnist/no_prevention/seed0` in
+every column except the timing columns, so the stage 1 runs are used as x = 0 and x = 1. Notes on the literature
+(Alemohammad et al. 2024, Bertrand et al. 2024, Shumailov et al. 2024) and the hypotheses are in
+`docs/fmnist_real_data_injection_notes.md`.
+
+**Real images per generation** (seed 0): x = 0.05 gives 5 trousers, 15 bags, 35 ankle boots and 63 or 64 images of
+each typical class; x = 0.10 gives 10, 30, 70 and 127 or 128; x = 0.25 gives 25, 75, 175 and 317 or 318; x = 0.50
+gives 50, 150, 350 and 635 or 636. The fresh pool has 4,728 or 4,729 images per typical class, so the typical
+classes run out at generation 15 for x = 0.25 and at generation 8 for x = 0.50; later draws repeat pool images (11,400
+and 57,600 repeats per seed). x = 0.05 and 0.10 never repeat.
+
+**Extra columns** in `metrics.csv` (all strategies; they do not change the existing columns): `fresh_real_k`
+(k = 0..9, fresh real images of class k added to the training set built after the previous generation; 0 in row 0)
+and `fresh_repeats` (draws made with replacement in that generation). `fresh_with_replacement` stays cumulative.
+`FMNISTRealData.drawn_per_class` counts the fresh draws per class and is saved in the checkpoint.
+
+**Equilibrium share**: per seed, the mean share / true weight over the last 5 generations (16 to 20), reported as the
+median [25%, 75%] over seeds. With 20 generations this replaces the last 10 of 100 generations used in 2D.
+
+```bash
+# x = 0.05 0.10 0.25 0.50, seeds 0-4, G = 20, n = 10,000; detached, 3 processes x 4 threads; rerun to resume
+mkdir -p logs/fmnist && nohup setsid bash scripts/run_fmnist_injection.sh > logs/fmnist/injection.log 2>&1 &
+# one x and some seeds by hand -> results/fmnist/real_data_injection/x{100x}/seed{seed}/
+python scripts/run_fmnist.py --strategy real_data_injection --frac 0.10 --seeds 0 1 --epochs 50 --threads 4
+
+python scripts/plot_fmnist_injection.py   # -> figures/fmnist/real_data_injection/, results/fmnist/real_data_injection/summary.csv
+python -m pytest tests/test_fmnist_injection.py
+```
+
+**Summary** (`results/fmnist/real_data_injection/summary.csv`): per x and rare class (and the typical classes
+combined) the half life, extinction, seeds never extinct, time extinct, late share (generations 11 to 20), late share
+relative to generation 0, log deviation, equilibrium share with its 25% and 75% values, real images used, repeated
+draws and the final FID, coverage and density. Main numbers (equilibrium share / true weight, medians over 5 seeds;
+FID and coverage at generation 20):
+
+| x | Trouser (1%) | Bag (3%) | Ankle boot (7%) | Typical combined | FID | Coverage | Real images used |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| 0 (no prevention) | 0.00 | 1.47 | 0.11 | 0.40 | 280.15 | 0.005 | 10,000 |
+| 0.05 | 0.00 | 1.96 | 1.41 | 0.58 | 194.49 | 0.073 | 20,000 |
+| 0.10 | 0.05 | 2.05 | 1.50 | 0.63 | 156.96 | 0.139 | 30,000 |
+| 0.25 | 0.38 | 1.55 | 2.03 | 0.71 | 113.43 | 0.264 | 60,000 |
+| 0.50 | 0.82 | 1.54 | 2.14 | 0.75 | 90.46 | 0.359 | 110,000 |
+| 1 (fresh real data) | 0.74 | 1.66 | 1.90 | 0.80 | 66.39 | 0.512 | 210,000 |
+
+Trouser is extinct (share < 0.001) at some point in every seed for x = 0.05 and 0.10, in 2 of 5 seeds for x = 0.25
+and in none for x = 0.50. The Bag shares above 1 at x = 0, 0.05 and 0.10 are not preserved bags: at generation 20 the
+images labelled Bag are mostly dark blobs (seed 0), while at x = 0.25 and 0.50 they look like bags.
+
+**Figures** (`figures/fmnist/real_data_injection/`, 300 dpi): `fig_a_shares.png` (share / true weight over
+generations per rare class and for the typical classes, one line per x, median with the 25% to 75% band, x = 0 and
+x = 1 dashed, the perfect model reference dotted), `fig_b_survival.png` (share of seeds in which each rare class is not
+yet extinct), `fig_c_equilibrium_vs_x.png` (equilibrium share against x, bars 25% to 75%),
+`fig_d_equilibrium_vs_real.png` (the same against the total real images used), `fig_e_fid_coverage.png` (FID and
+coverage over generations with both noise floors) and `fig_f_samples.png` (48 evaluation images at generation 20,
+seed 0, one row per x). The x values share one green hue from light (0.05) to dark (0.50).
+
+**Runtime**: same computer and settings as stage 1 (3 processes × 4 threads). Median 4.5 to 5 min per generation
+(272 to 301 s including evaluation); an uninterrupted seed took 1 h 25 min to 1 h 50 min. The 20 seed runs were
+interrupted twice (the computer was switched off) and resumed from their checkpoints; they finished on 16 Nov 2026.
+
+### Strategy: multi-agent verification (Experiment 7)
+
+Strategy 3 on images, the image version of Experiment 5 (`multi_agent_verification_images` in
+`src/image_verification.py`). Every generation the current VAE draws candidate images in batches of 10,000 (the
+first batch is the loop's own samples), and a committee of K = 3 verifiers judges every candidate. The next VAE trains
+on the first 10,000 accepted candidates in the order drawn (9,000 accepted plus 1,000 fresh real images in the
+"+ 10% real" condition). At most 20·n candidates are drawn per generation; in this run every generation needed
+exactly 2 batches (20,000 candidates) and the cap was never reached.
+
+- **Verifier**: a CNN with the architecture and training settings of the evaluation classifier (`FashionCNN`), trained
+  from its own seed on its own real images. 20% of its images are held out (early stopping and threshold). The
+  evaluation classifier is never a verifier; it only labels candidates for the logs.
+- **Vote**: a verifier accepts a candidate if its highest class probability is at least tau_k, the q quantile
+  (q = 0.05) of its highest class probability on its held-out images, and it names a class.
+- **Rules**: all (every verifier accepts and all name the same class), majority (at least 2 of 3 accept and name the
+  same class), any (at least one accepts).
+- **Fixed verifiers**: trained once per seed on 3 disjoint random parts of the 10,000 generation-0 images (about
+  3,333 each, 24 to 42 trousers), with their real labels, and never changed. They reuse the generation-0 images and
+  use no new real data. Median held-out accuracy 0.80; median test accuracy on real trousers 0.84 (the evaluation
+  classifier: 0.98).
+- **Random streams**: verifiers use spawn key 7 and extra candidates key 8, as in 2D, so generation 0 is identical to
+  no prevention for the same seed.
+- **Peer verifiers** (retrained every generation on the committee's own accepted images) are implemented
+  (`--verifier peer`, condition 5 of the launcher) but were not run.
+
+Notes on the literature (Feng et al. 2025, Yi et al. 2026, Alemohammad et al. 2024), the differences from Experiment 5
+and the hypotheses H1 to H7 are in `docs/fmnist_verification_notes.md`.
+
+**Conditions** (`results/fmnist/verification/<condition>/`, G = 20, n = 10,000, 50 VAE epochs):
+
+| Condition | Verifiers | K | Rule | q | Real data | Seeds |
+|---|---|---|---|---|---|---|
+| `fixed_k3_majority_q0.05` (main) | fixed | 3 | majority | 0.05 | – | 5 |
+| `fixed_k3_all_q0.05` | fixed | 3 | all | 0.05 | – | 3 |
+| `fixed_k3_any_q0.05` | fixed | 3 | any | 0.05 | – | 3 |
+| `fixed_k3_majority_q0.05_real0.1` | fixed | 3 | majority | 0.05 | 10% fresh | 5 |
+
+Baselines: no prevention and fresh real data (stage 1), and 10% real data without verification (strategy 1, x = 0.10).
+
+**Extra columns** in `metrics.csv` (verification runs only; NaN in row 0): `accept_rate` (overall acceptance),
+`accept_rate_k` and `accept_rate_off` (acceptance of candidates the evaluation classifier labels as class k or off
+distribution), `n_candidates`, `n_candidates_k`, `n_candidates_off`, `cap_reached`, `real_frac`,
+`reused_real_verifiers`, `verifier_accept_j` and `verifier_accept_j_classk` (k = 1, 8, 9; what verifier j alone
+accepts), `verifier_tau_j` and `train_comp_k` (share of the accepted VAE images
+that the evaluation classifier labels as class k). Per seed,
+`verifiers.json` holds each verifier's class counts, held-out and test accuracy per class and tau, and
+`verification_examples.npz` up to 64 accepted and rejected candidates per rare class at generations 1 and 10. The
+checkpoint also stores the verifiers, so a resumed run is identical.
+
+```bash
+# conditions 1-4 (seeds 0-4); detached, 3 processes x 4 threads; rerun to resume. JOBS picks "condition seed" pairs.
+mkdir -p logs/fmnist && JOBS="1 0,4 0,2 0,3 0,1 1,4 1,2 1,3 1,1 2,4 2,2 2,3 2,1 3,4 3,1 4,4 4" \
+  nohup setsid bash scripts/run_fmnist_verification.sh > logs/fmnist/verification.log 2>&1 &
+# one condition by hand -> results/fmnist/verification/fixed_k3_majority_q0.05/seed{seed}/
+python scripts/run_fmnist.py --strategy verification --verifier fixed --k 3 --rule majority --q 0.05 --seeds 0 \
+  -G 20 -n 10000 --epochs 50 --threads 4
+
+python scripts/plot_fmnist.py --experiment verification   # -> figures/fmnist/verification/, summary.csv, acceptance.csv
+python -m pytest tests/test_fmnist_verification.py
+```
+
+**Summary** (`results/fmnist/verification/summary.csv`, same columns as strategy 1 plus candidates drawn and cap
+reached; `acceptance.csv`: acceptance per class at generation 1 and over all generations). Main numbers (equilibrium
+share / true weight over generations 16 to 20, medians over seeds; FID, coverage and mean classifier confidence at
+generation 20):
+
+| Condition | Trouser (1%) | Bag (3%) | Ankle boot (7%) | Typical combined | FID | Coverage | Confidence | Acceptance (gen 1) |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| no prevention | 0.00 | 1.47 | 0.11 | 0.40 | 280.15 | 0.005 | 0.44 | |
+| verification, majority | 0.00 | 0.16 | 2.62 | 0.38 | 238.04 | 0.011 | 0.61 | 0.79 |
+| verification, all | 0.00 | 0.00 | 0.03 | 0.93 | 264.91 | 0.004 | 0.72 | 0.60 |
+| verification, any | 0.00 | 5.60 | 1.56 | 0.24 | 247.88 | 0.009 | 0.48 | 0.93 |
+| majority + 10% real | 0.05 | 1.62 | 2.59 | 0.65 | 139.01 | 0.163 | 0.70 | 0.79 |
+| 10% real, no verification | 0.05 | 2.05 | 1.50 | 0.63 | 156.96 | 0.139 | 0.62 | |
+| fresh real data | 0.74 | 1.66 | 1.90 | 0.80 | 66.39 | 0.512 | 0.75 | |
+
+Trouser goes extinct in every seed of every verification condition (median generation 3; with 10% real data 6, and
+it comes back now and then). Without real data, verification moves the collapse towards other classes rather than
+stopping it: under "all" the model ends mostly as sneakers (median Sneaker share 0.68 at generation 20), under "any"
+the Bag excess is grey blobs (seed 0, checked by eye). The Bag equilibrium of the majority rule varies widely between
+seeds (0.03 to 4.46).
+
+**Figures** (`figures/fmnist/verification/`, 300 dpi): `fig_a_survival.png` (survival and presence of Trouser and
+Bag), `fig_b_shares.png` (share / true weight of each rare class over generations), `fig_c_acceptance.png`
+(acceptance per class at generation 1 and over all generations, overall acceptance over generations),
+`fig_d_quality_vs_rare.png` (final coverage and confidence against the late share of Trouser and Bag),
+`fig_e_fid.png` (FID over generations), `fig_f_verifier_knowledge.png` (per fixed verifier: Trouser acceptance
+against its accuracy on real trousers and its number of trousers) and `fig_g_rejected.png` (accepted and rejected
+candidates per rare class, main condition, seed 0, generations 1 and 10).
+
+**Runtime**: same computer and settings as stage 1 (3 processes × 4 threads). About 4.5 min per generation including
+the verifiers; a seed took 1 h 28 min to 1 h 43 min (56 min for the last one, which ran alone). The 16 seed runs took
+10 h 17 min of wall time and finished on 16 Nov 2026.
