@@ -2,6 +2,7 @@
 
 Usage (from the repository root):
     python3 scripts/plot_fmnist.py
+    python3 scripts/plot_fmnist.py --experiment verification   # strategy 3, see scripts/plot_fmnist_verification.py
     python3 scripts/plot_fmnist.py --results results/fmnist --figures figures/fmnist
 
 Reads results/fmnist/<condition>/seed{N}/{metrics.csv, run_info.json, samples.npz} (run_fmnist.py) and the classifier
@@ -410,7 +411,19 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
 
 
 def main():
+    if "--experiment" in sys.argv:
+        i = sys.argv.index("--experiment")
+        experiment = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
+        rest = sys.argv[1:i] + sys.argv[i + 2:]
+        if experiment == "verification":  # multi-agent verification (strategy 3): its own figures and tables
+            from scripts.plot_fmnist_verification import main as verification_main
+            return verification_main(rest)
+        if experiment != "baselines":
+            raise SystemExit(f"--experiment must be baselines or verification, got {experiment!r}")
+        sys.argv = [sys.argv[0], *rest]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("--experiment", choices=("baselines", "verification"), default="baselines",
+                        help="baselines (default) or verification (scripts/plot_fmnist_verification.py)")
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument("--figures", type=Path, default=FIGURES)
     parser.add_argument("--classifier", type=Path, default=RESULTS / "classifier")

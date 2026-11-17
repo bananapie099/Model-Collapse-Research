@@ -1,0 +1,49 @@
+condition,folder,class,name,generation_1,all_generations,seeds
+majority,fixed_k3_majority_q0.05,0,T-shirt/top,0.886,0.796,5
+majority,fixed_k3_majority_q0.05,1,Trouser,0.760,0.891,5
+majority,fixed_k3_majority_q0.05,2,Pullover,0.710,0.508,5
+majority,fixed_k3_majority_q0.05,3,Dress,0.825,0.757,5
+majority,fixed_k3_majority_q0.05,4,Coat,0.897,0.964,5
+majority,fixed_k3_majority_q0.05,5,Sandal,0.967,0.992,5
+majority,fixed_k3_majority_q0.05,6,Shirt,0.602,0.839,5
+majority,fixed_k3_majority_q0.05,7,Sneaker,0.978,0.985,5
+majority,fixed_k3_majority_q0.05,8,Bag,0.773,0.780,5
+majority,fixed_k3_majority_q0.05,9,Ankle boot,0.878,0.883,5
+majority,fixed_k3_majority_q0.05,off,off,0.492,0.663,5
+majority,fixed_k3_majority_q0.05,overall,overall,0.790,0.831,5
+all,fixed_k3_all_q0.05,0,T-shirt/top,0.702,0.742,3
+all,fixed_k3_all_q0.05,1,Trouser,0.485,0.872,3
+all,fixed_k3_all_q0.05,2,Pullover,0.493,0.334,3
+all,fixed_k3_all_q0.05,3,Dress,0.705,0.842,3
+all,fixed_k3_all_q0.05,4,Coat,0.755,0.830,3
+all,fixed_k3_all_q0.05,5,Sandal,0.849,0.948,3
+all,fixed_k3_all_q0.05,6,Shirt,0.349,0.668,3
+all,fixed_k3_all_q0.05,7,Sneaker,0.891,0.975,3
+all,fixed_k3_all_q0.05,8,Bag,0.540,0.357,3
+all,fixed_k3_all_q0.05,9,Ankle boot,0.668,0.715,3
+all,fixed_k3_all_q0.05,off,off,0.281,0.513,3
+all,fixed_k3_all_q0.05,overall,overall,0.601,0.824,3
+any,fixed_k3_any_q0.05,0,T-shirt/top,0.979,0.843,3
+any,fixed_k3_any_q0.05,1,Trouser,0.924,0.958,3
+any,fixed_k3_any_q0.05,2,Pullover,0.891,0.846,3
+any,fixed_k3_any_q0.05,3,Dress,0.934,0.878,3
+any,fixed_k3_any_q0.05,4,Coat,0.981,0.988,3
+any,fixed_k3_any_q0.05,5,Sandal,0.997,0.999,3
+any,fixed_k3_any_q0.05,6,Shirt,0.859,0.914,3
+any,fixed_k3_any_q0.05,7,Sneaker,0.999,0.998,3
+any,fixed_k3_any_q0.05,8,Bag,0.954,0.965,3
+any,fixed_k3_any_q0.05,9,Ankle boot,0.979,0.978,3
+any,fixed_k3_any_q0.05,off,off,0.770,0.796,3
+any,fixed_k3_any_q0.05,overall,overall,0.925,0.898,3
+majority_real,fixed_k3_majority_q0.05_real0.1,0,T-shirt/top,0.886,0.836,5
+majority_real,fixed_k3_majority_q0.05_real0.1,1,Trouser,0.760,0.909,5
+majority_real,fixed_k3_majority_q0.05_real0.1,2,Pullover,0.710,0.629,5
+majority_real,fixed_k3_majority_q0.05_real0.1,3,Dress,0.825,0.829,5
+majority_real,fixed_k3_majority_q0.05_real0.1,4,Coat,0.897,0.926,5
+majority_real,fixed_k3_majority_q0.05_real0.1,5,Sandal,0.967,0.994,5
+majority_real,fixed_k3_majority_q0.05_real0.1,6,Shirt,0.602,0.715,5
+majority_real,fixed_k3_majority_q0.05_real0.1,7,Sneaker,0.978,0.987,5
+majority_real,fixed_k3_majority_q0.05_real0.1,8,Bag,0.773,0.674,5
+majority_real,fixed_k3_majority_q0.05_real0.1,9,Ankle boot,0.878,0.872,5
+majority_real,fixed_k3_majority_q0.05_real0.1,off,off,0.492,0.550,5
+majority_real,fixed_k3_majority_q0.05_real0.1,overall,overall,0.790,0.801,5
