@@ -1,0 +1,26 @@
+{
+  "condition": "real_reuse_injection0.25",
+  "strategy": "real_reuse",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+    "latent_dim": 16,
+    "optimizer": "Adam",
+    "lr": 0.001,
+    "batch_size": 128,
+    "epochs": 50,
+    "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "frac": 0.25,
+  "n_from_bank": 2500,
+  "bank": "the whole generation-0 training set (fixed)",
+  "stream": "SeedSequence(seed, spawn_key=(11,))",
+  "draw": "without replacement within a generation, a new subset each generation"
+}

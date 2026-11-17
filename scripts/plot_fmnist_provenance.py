@@ -139,7 +139,8 @@ def figure_train_real_share(runs, out):
     plt.close(fig)
 
 
-def figure_fid_coverage(conditions, out):
+def figure_fid_coverage(conditions, out, coverage_legend=None):
+    """coverage_legend: optional legend keyword arguments for the coverage panel (default: lower left)."""
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
     for ax, col, ylabel in ((axes[0], "fid", "FID on classifier features (lower = closer to real)"),
                             (axes[1], "coverage", "coverage (real images with a sample nearby)")):
@@ -157,7 +158,10 @@ def figure_fid_coverage(conditions, out):
         ax.set_ylabel(ylabel)
         ax.set_ylim(bottom=0, top=1.02 if col == "coverage" else None)
         ax.grid(alpha=0.25)
-        ax.legend(fontsize=7, frameon=False, loc="center left" if col == "fid" else "lower left")
+        if col == "coverage" and coverage_legend:
+            ax.legend(fontsize=7, frameon=False, **coverage_legend)
+        else:
+            ax.legend(fontsize=7, frameon=False, loc="center left" if col == "fid" else "lower left")
     fig.suptitle(f"FID and coverage of 10,000 evaluation images vs the held-out test set ({setting(conditions)})",
                  fontsize=10)
     fig.tight_layout()

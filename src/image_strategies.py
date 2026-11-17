@@ -16,9 +16,10 @@ from pathlib import Path
 import numpy as np
 
 from src.classifier import CLASSIFIER_SETTINGS, FashionCNN, predict, train_classifier
-from src.fmnist_data import (CANDIDATE_SPAWN_KEY, DETECTOR_SPAWN_KEY, FILTER_SPAWN_KEY, SCORER_SPAWN_KEY, class_counts,
-                             stream, to_float)
+from src.fmnist_data import (CANDIDATE_SPAWN_KEY, DETECTOR_SPAWN_KEY, FILTER_SPAWN_KEY, RETRIEVAL_SPAWN_KEY,
+                             SCORER_SPAWN_KEY, class_counts, stream, to_float, to_uint8)
 from src.image_metrics import OFF_DISTRIBUTION, label_images
+from src.strategies import _split
 from src.vae import sample_vae
 
 # The detector: the evaluation CNN's architecture (src/classifier.FashionCNN) with 2 outputs (0 synthetic, 1 real),
@@ -345,3 +346,174 @@ class QualityConfidence:
 def quality_confidence(seed, clf=None, threshold=None, keep=0.5, **kwargs):
     """A new QualityConfidence strategy for one seed (build one per seed: it holds the seed's streams and scorer)."""
     return QualityConfidence(seed, clf, threshold, keep, **kwargs)
+
+
+# ------------------------------------------------------------------------------------------------ retrieval anchoring
+
+PAIR_GENERATIONS = (1, 5, 10, 20)  # generations whose anchored images are kept next to their bank images
+N_PAIRS = 16  # per rare class and generation
+
+
+def anchor_images(model, x, s, rng, batch=2_000):
+    """Encode x with the current VAE (mu, sigma = exp(0.5 logvar)), draw z = mu + s * sigma * eps with eps ~ N(0, I)
+    from the numpy Generator rng (always drawn, also for s = 0), and decode z to mean pixel values (as sample_vae).
+    Returns float32 (n, 1, 28, 28) in [0, 1]."""
+    import torch
+    eps = rng.standard_normal((len(x), model.latent_dim)).astype(np.float32)
+    dev = next(model.parameters()).device
+    out = []
+    with torch.no_grad():
+        for i in range(0, len(x), batch):
+            mu, logvar = model.encode(torch.as_tensor(np.asarray(x[i:i + batch], np.float32), device=dev))
+            z = mu + s * torch.exp(0.5 * logvar) * torch.as_tensor(eps[i:i + batch], device=dev)
+            out.append(model.decode(z).cpu().numpy())
+    return np.concatenate(out) if out else np.zeros((0, 1, 28, 28), np.float32)
+
+
+class _BankStrategy:
+    """Common part of RetrievalAnchor and RealReuse: the bank (the generation-0 training set real.original with its
+    true labels), the retrieval stream SeedSequence(seed, spawn_key=(11,)), the generation counter and the logs."""
+
+    def __init__(self, seed, bank_labels, clf=None, threshold=None, frac=0.25):
+        _split(1, frac)  # checks frac
+        if bank_labels is None:
+            raise ValueError("needs the true labels of the generation-0 training set (bank_labels)")
+        self.seed, self.frac = seed, frac
+        self.bank_labels = np.asarray(bank_labels)
+        self.clf, self.threshold = clf, threshold
+        self.retrieval_rng = stream(seed, RETRIEVAL_SPAWN_KEY)
+        self.generation = 0  # the generation whose training set the last call built
+
+    def get_state(self):
+        return {"retrieval_rng": self.retrieval_rng.bit_generator.state, "generation": self.generation}
+
+    def set_state(self, state):
+        self.retrieval_rng.bit_generator.state = state["retrieval_rng"]
+        self.generation = state["generation"]
+
+    def _bank(self, real):
+        bank = real.original
+        if len(bank) != len(self.bank_labels):
+            raise ValueError(f"bank has {len(bank)} images but {len(self.bank_labels)} labels")
+        return bank
+
+    def _labels(self, x):
+        return label_images(predict(self.clf, x)[0], self.threshold)
+
+    def _common_log(self, idx, n_bank, train):
+        K = 10
+        retrieved = self.bank_labels[idx]
+        log = {"frac": self.frac, "n_anchor": len(idx), "train_size": len(train), "n_bank": n_bank,
+               "n_distinct_bank": int(len(np.unique(idx))), "reused_real": len(idx), "new_real": 0}
+        log.update({f"retrieved_{k}": float(np.mean(retrieved == k)) if len(idx) else np.nan for k in range(K)})
+        if self.clf is not None:  # classes of the training set by the evaluation classifier (reporting only)
+            labels = self._labels(train)
+            for k in [*range(K), OFF_DISTRIBUTION]:
+                log[f"train_{'off' if k == OFF_DISTRIBUTION else k}"] = float(np.mean(labels == k))
+        return log
+
+
+class RetrievalAnchor(_BankStrategy):
+    """Strategy: retrieval anchoring with the whole generation-0 training set as a fixed memory bank (image version
+    of Experiment 6's retrieval_anchor("uniform"); condition retrieval_uniform_m{m}_frac{frac}_s{s}).
+
+    Each generation, with n = len(synthetic), (n_plain, n_anchor) = _split(n, frac) (halves round up):
+      1. plain = the first n_plain of the loop's VAE images,
+      2. n_anchor bank images drawn uniformly with replacement (retrieval stream),
+      3. anchored = anchor_images(current VAE, retrieved, s, retrieval stream): encoded, z = mu + s sigma eps, decoded,
+      4. the training set is plain + anchored, shuffled with the retrieval stream.
+    No new real data: the n_anchor bank images are counted as reused real images (n_real = reused_real = n_anchor,
+    new_real = 0), although they enter the training set only after passing through the VAE.
+
+    Random streams: SeedSequence(seed, spawn_key=(11,)) for the retrieved indices, the latent noise and the shuffle,
+    in this order. The loop stream is never used, so generation 0 and every VAE seed are the same as with no
+    prevention. get_state() / set_state() save and restore it, the generation counter and the kept pairs.
+
+    clf, threshold: the evaluation classifier and its off distribution threshold, used ONLY for the logs (anchored_k,
+    anchored_off, anchor_fidelity_k, train_k); never for the training set.
+    pairs: {generation: {"bank_idx", "anchored" (uint8), "anchored_label", "true_label"}} for PAIR_GENERATIONS, the
+    first N_PAIRS retrieved images of each rare class (rare: given by rare_idx) with their anchored images.
+    """
+
+    def __init__(self, seed, bank_labels, clf=None, threshold=None, frac=0.25, s=0.5, rare_idx=(1, 8, 9)):
+        super().__init__(seed, bank_labels, clf, threshold, frac)
+        if s < 0:
+            raise ValueError(f"s must be >= 0, got {s}")
+        self.s = s
+        self.rare_idx = tuple(rare_idx)
+        self.pairs = {}
+        self.__name__ = f"retrieval_uniform_m{len(self.bank_labels)}_frac{frac:g}_s{s:g}"
+
+    def get_state(self):
+        return {**super().get_state(), "pairs": self.pairs}
+
+    def set_state(self, state):
+        super().set_state(state)
+        self.pairs = dict(state.get("pairs", {}))
+
+    def __call__(self, model, synthetic, real, rng=None):
+        t0 = time.time()
+        self.generation += 1
+        bank = self._bank(real)
+        n = len(synthetic)
+        n_plain, n_anchor = _split(n, self.frac)
+        idx = self.retrieval_rng.integers(len(bank), size=n_anchor)
+        t1 = time.time()
+        anchored = anchor_images(model, bank[idx], self.s, self.retrieval_rng)
+        t_anchor = time.time() - t1
+        train = np.concatenate([synthetic[:n_plain], anchored]).astype(np.float32, copy=False)
+        train = train[self.retrieval_rng.permutation(n)]
+
+        log = self._common_log(idx, len(bank), train)
+        log["s"] = self.s
+        if self.clf is not None:
+            a_labels = self._labels(anchored)
+            true = self.bank_labels[idx]
+            for k in [*range(10), OFF_DISTRIBUTION]:
+                log[f"anchored_{'off' if k == OFF_DISTRIBUTION else k}"] = float(np.mean(a_labels == k))
+            for k in range(10):
+                in_k = true == k
+                log[f"anchor_fidelity_{k}"] = float(np.mean(a_labels[in_k] == k)) if in_k.any() else np.nan
+            if self.generation in PAIR_GENERATIONS:
+                keep = np.concatenate([np.flatnonzero(true == k)[:N_PAIRS] for k in self.rare_idx])
+                self.pairs[self.generation] = {"bank_idx": idx[keep], "anchored": to_uint8(anchored[keep]),
+                                               "anchored_label": a_labels[keep], "true_label": true[keep]}
+        log.update({"anchor_time_s": t_anchor, "strategy_time_s": time.time() - t0})
+        return train, n_anchor, log
+
+
+class RealReuse(_BankStrategy):
+    """Strategy: direct reuse of generation-0 real images (image version of the 2D real_reuse_injection; condition
+    real_reuse_injection{frac}), the fair baseline of retrieval anchoring: same real-data budget, no VAE in between.
+
+    Each generation: the first n_plain of the loop's VAE images plus n_anchor generation-0 images drawn without
+    replacement within the generation (a new subset each generation), shuffled. Unlike in 2D, the draw and the shuffle
+    use the retrieval stream SeedSequence(seed, spawn_key=(11,)), never the loop stream.
+    """
+
+    def __init__(self, seed, bank_labels, clf=None, threshold=None, frac=0.25):
+        super().__init__(seed, bank_labels, clf, threshold, frac)
+        self.__name__ = f"real_reuse_injection{frac:g}"
+
+    def __call__(self, model, synthetic, real, rng=None):
+        t0 = time.time()
+        self.generation += 1
+        bank = self._bank(real)
+        n = len(synthetic)
+        n_plain, m = _split(n, self.frac)
+        idx = self.retrieval_rng.choice(len(bank), size=m, replace=m > len(bank))
+        train = np.concatenate([synthetic[:n_plain], bank[idx]]).astype(np.float32, copy=False)
+        train = train[self.retrieval_rng.permutation(n)]
+        log = self._common_log(idx, len(bank), train)
+        log["strategy_time_s"] = time.time() - t0
+        return train, m, log
+
+
+def retrieval_anchor(seed, bank_labels, clf=None, threshold=None, frac=0.25, s=0.5, **kwargs):
+    """A new RetrievalAnchor strategy for one seed (build one per seed: it holds the seed's stream and state)."""
+    return RetrievalAnchor(seed, bank_labels, clf, threshold, frac, s, **kwargs)
+
+
+def real_reuse(seed, bank_labels, clf=None, threshold=None, frac=0.25):
+    """A new RealReuse strategy for one seed."""
+    return RealReuse(seed, bank_labels, clf, threshold, frac)

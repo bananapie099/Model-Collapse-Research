@@ -39,7 +39,9 @@ N_TRAIN = 10_000
 # Spawn keys of SeedSequence(seed). Same layout as the 2D code: 0 generation-0 set, 1 test set, 2 loop, 3 fresh real,
 # 4 detector of provenance filtering (its reserved real images, torch seeds and VAE samples), 5 the provenance filter
 # (subsampling the images judged real), 6 the scorer of quality filtering (its torch seed; the 2D reference scorer), 8 the
-# candidates of quality filtering (latents of the extra VAE images). 12 is new: evaluation (latents of the evaluation
+# candidates of quality filtering (latents of the extra VAE images), 11 retrieval anchoring and its direct-reuse
+# baseline (which bank images, the latent noise, the shuffle; the 2D retrieval key; the 2D bank key 10 is not needed,
+# because the bank is the whole generation-0 set). 12 is new: evaluation (latents of the evaluation
 # images and the fresh-real noise floor), separate from the loop so that evaluating never changes the training sets.
 TRAIN_SPAWN_KEY = (0,)
 TEST_SPAWN_KEY = (1,)
@@ -49,11 +51,13 @@ DETECTOR_SPAWN_KEY = (4,)
 FILTER_SPAWN_KEY = (5,)
 SCORER_SPAWN_KEY = (6,)
 CANDIDATE_SPAWN_KEY = (8,)
+RETRIEVAL_SPAWN_KEY = (11,)
 EVAL_SPAWN_KEY = (12,)
 SPAWN_KEYS = {"train": list(TRAIN_SPAWN_KEY), "test": list(TEST_SPAWN_KEY), "loop": list(LOOP_SPAWN_KEY),
               "fresh_real": list(REAL_SPAWN_KEY), "detector": list(DETECTOR_SPAWN_KEY),
               "filter": list(FILTER_SPAWN_KEY), "scorer": list(SCORER_SPAWN_KEY),
-              "candidates": list(CANDIDATE_SPAWN_KEY), "evaluation": list(EVAL_SPAWN_KEY)}
+              "candidates": list(CANDIDATE_SPAWN_KEY),
+              "retrieval": list(RETRIEVAL_SPAWN_KEY), "evaluation": list(EVAL_SPAWN_KEY)}
 
 
 def stream(seed, key):

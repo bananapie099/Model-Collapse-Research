@@ -1,5 +1,5 @@
 """Tests for src/image_strategies.py (provenance filtering with a trained detector, quality filtering with a classifier
-confidence score) and the pool exclusion of src/fmnist_data.py. Small fake images, so no download is needed; the VAE and the detector train for 1 epoch.
+confidence score, retrieval anchoring and its direct-reuse baseline) and the pool exclusion of src/fmnist_data.py. Small fake images, so no download is needed; the VAE and the detector train for 1 epoch.
 
 Run with `python3 -m pytest tests/test_image_strategies.py` or `python3 tests/test_image_strategies.py`.
 """
@@ -22,12 +22,20 @@ from src.fmnist_data import (  # noqa: E402
     stream,
     to_float,
 )
-from src.image_strategies import ProvenanceTrained, QualityConfidence, select, top_scores  # noqa: E402
+from src.image_strategies import (  # noqa: E402
+    ProvenanceTrained,
+    QualityConfidence,
+    RealReuse,
+    RetrievalAnchor,
+    anchor_images,
+    select,
+    top_scores,
+)
 from src.strategies import no_prevention  # noqa: E402
 
 N, N_DET, PER_CLASS = 200, 50, 80
 SKIP = {"train_time_s", "eval_time_s", "det_train_time_s", "strategy_time_s", "scorer_train_time_s", "sample_time_s",
-        "score_time_s"}
+        "score_time_s", "anchor_time_s"}
 
 
 def fake_setup(seed=0):
@@ -353,3 +361,160 @@ if __name__ == "__main__":
         if name.startswith("test_"):
             fn()
             print(f"{name} ok")
+
+
+# ------------------------------------------------------------------------------------------------ retrieval anchoring
+
+N_ANCHOR = N // 4  # frac 0.25
+
+
+def anchor(setup, seed=0, s=0.5, cls=RetrievalAnchor):
+    images, labels, split, clf, ref = setup
+    return cls(seed, labels[split["gen0"]], clf, 0.0, 0.25, s)
+
+
+def reuse(setup, seed=0, cls=RealReuse):
+    images, labels, split, clf, ref = setup
+    return cls(seed, labels[split["gen0"]], clf, 0.0, 0.25)
+
+
+def spy(base):
+    """Subclass of base that records (inputs, outputs, stream state before the call) of every call."""
+    class Spy(base):
+        calls = []
+
+        def __call__(self, model, synthetic, real, rng=None):
+            before = np.random.Generator(np.random.PCG64())
+            before.bit_generator.state = self.retrieval_rng.bit_generator.state
+            x, n_real, log = super().__call__(model, synthetic, real, rng)
+            Spy.calls.append({"model": model, "synthetic": synthetic, "bank": real.original, "x": x, "n_real": n_real,
+                              "log": log, "before": before})
+            return x, n_real, log
+    return Spy
+
+
+def test_retrieval_and_reuse_generation0_identical_to_no_prevention():
+    setup = fake_setup()
+    (m_a, s_a, f_a), _, _ = run(setup, "no_prevention", G=2)
+    for strategy in (anchor(setup), reuse(setup)):
+        (m_b, s_b, f_b), _, _ = run(setup, "x", G=2, strategy=strategy)
+        same_row(m_a[0], m_b[0], keys=list(m_a[0]))
+        assert np.array_equal(s_a["x_gen0"], s_b["x_gen0"]) and np.array_equal(s_a["eval_gen0"], s_b["eval_gen0"])
+        assert f_a == f_b
+        assert [r["vae_seed"] for r in m_a] == [r["vae_seed"] for r in m_b]  # the loop stream is never used
+        # no new real data; the bank images count as reused real images
+        assert m_b[-1]["new_real_used"] == 0 and m_b[-1]["reused_real_used"] == 2 * N_ANCHOR
+        assert m_b[-1]["real_samples_used"] == N + 2 * N_ANCHOR
+
+
+def test_retrieval_training_set_size_and_parts():
+    setup = fake_setup()
+    Spy = spy(RetrievalAnchor)
+    Spy.calls.clear()
+    run(setup, "retrieval", G=2, strategy=anchor(setup, cls=Spy))
+    assert len(Spy.calls) == 2
+    for c in Spy.calls:
+        x, log, rng = c["x"], c["log"], c["before"]
+        assert x.shape == (N, 1, 28, 28) and c["n_real"] == N_ANCHOR
+        assert log["train_size"] == N and log["n_anchor"] == N_ANCHOR and log["reused_real"] == N_ANCHOR
+        assert log["new_real"] == 0
+        idx = rng.integers(len(c["bank"]), size=N_ANCHOR)  # replay the retrieval stream
+        assert log["n_distinct_bank"] == len(np.unique(idx))
+        anchored = anchor_images(c["model"], c["bank"][idx], 0.5, rng)
+        expected = np.concatenate([c["synthetic"][:N - N_ANCHOR], anchored])[rng.permutation(N)]
+        assert np.array_equal(x, expected)  # exactly N - N_ANCHOR plain images and N_ANCHOR anchored images
+        for k in range(10):
+            assert np.isnan(log[f"anchor_fidelity_{k}"]) or 0 <= log[f"anchor_fidelity_{k}"] <= 1
+        assert abs(sum(log[f"anchored_{k}"] for k in [*range(10), "off"]) - 1) < 1e-9
+        assert abs(sum(log[f"train_{k}"] for k in [*range(10), "off"]) - 1) < 1e-9
+        assert abs(sum(log[f"retrieved_{k}"] for k in range(10)) - 1) < 1e-9
+
+
+def test_retrieval_with_s0_gives_decoded_means_of_bank_images():
+    import torch
+
+    setup = fake_setup()
+    Spy = spy(RetrievalAnchor)
+    Spy.calls.clear()
+    run(setup, "retrieval", G=1, strategy=anchor(setup, s=0, cls=Spy))
+    c = Spy.calls[0]
+    rng = c["before"]
+    idx = rng.integers(len(c["bank"]), size=N_ANCHOR)
+    rng.standard_normal((N_ANCHOR, c["model"].latent_dim))  # the noise is drawn but not used
+    perm = rng.permutation(N)
+    with torch.no_grad():
+        mu, _ = c["model"].encode(torch.as_tensor(c["bank"][idx]))
+        decoded = c["model"].decode(mu).numpy()
+    is_anchor = perm >= N - N_ANCHOR
+    np.testing.assert_allclose(c["x"][is_anchor], decoded[perm[is_anchor] - (N - N_ANCHOR)], atol=1e-6)
+
+
+def test_retrieved_images_come_only_from_the_bank():
+    setup = fake_setup()
+    images, labels, split, clf, ref = setup
+    Spy = spy(RealReuse)
+    Spy.calls.clear()
+    run(setup, "real_reuse", G=2, strategy=reuse(setup, cls=Spy))
+    bank_ids = set(images[split["gen0"]][:, 0, 0].tolist())  # pixel 0 identifies an image
+    other = set(images[np.setdiff1d(np.arange(len(images)), split["gen0"])][:, 0, 0].tolist()) - bank_ids
+    for c in Spy.calls:
+        rng = c["before"]
+        idx = rng.choice(len(c["bank"]), size=N_ANCHOR, replace=False)
+        real_part = c["bank"][idx]
+        ids = set(np.rint(real_part[:, 0, 0, 0] * 255).astype(int).tolist())
+        assert ids <= bank_ids and not ids & other
+        assert c["log"]["retrieved_1"] == np.mean(labels[split["gen0"]][idx] == 1)
+    # the anchoring strategy retrieves indices into the bank only
+    Spy = spy(RetrievalAnchor)
+    Spy.calls.clear()
+    run(setup, "retrieval", G=1, strategy=anchor(setup, cls=Spy))
+    idx = Spy.calls[0]["before"].integers(len(Spy.calls[0]["bank"]), size=N_ANCHOR)
+    assert idx.min() >= 0 and idx.max() < N and len(Spy.calls[0]["bank"]) == N
+
+
+def test_reuse_draws_without_replacement_within_a_generation():
+    setup = fake_setup()
+    Spy = spy(RealReuse)
+    Spy.calls.clear()
+    run(setup, "real_reuse", G=3, strategy=reuse(setup, cls=Spy))
+    subsets = []
+    for c in Spy.calls:
+        rng = c["before"]
+        idx = rng.choice(len(c["bank"]), size=N_ANCHOR, replace=False)
+        assert len(np.unique(idx)) == N_ANCHOR and c["log"]["n_distinct_bank"] == N_ANCHOR
+        expected = np.concatenate([c["synthetic"][:N - N_ANCHOR], c["bank"][idx]])[rng.permutation(N)]
+        assert np.array_equal(c["x"], expected) and c["n_real"] == N_ANCHOR
+        subsets.append(set(idx.tolist()))
+    assert subsets[0] != subsets[1]  # a new subset each generation
+
+
+def test_retrieval_and_reuse_resume_give_identical_results():
+    setup = fake_setup(1)
+
+    class Stop(Exception):
+        pass
+
+    def stop_at_2(row):
+        if row["generation"] == 2:
+            raise Stop
+
+    for make in (lambda: anchor(setup, 1), lambda: reuse(setup, 1)):
+        (full, full_saved, full_floors), _, full_strategy = run(setup, "x", G=3, seed=1, strategy=make())
+        ckpt = Path(tempfile.mkdtemp()) / "checkpoint.pkl"
+        try:
+            run(setup, "x", G=3, seed=1, checkpoint=ckpt, progress=stop_at_2, strategy=make())
+        except Stop:
+            pass
+        assert ckpt.exists()
+        (resumed, res_saved, res_floors), _, res_strategy = run(setup, "x", G=3, seed=1, checkpoint=ckpt,
+                                                                strategy=make())
+        assert len(full) == len(resumed) == 4
+        for a, b in zip(full, resumed):
+            same_row(a, b)
+        for k in full_saved:
+            assert np.array_equal(full_saved[k], res_saved[k]), k
+        assert full_floors == res_floors and full_strategy.generation == res_strategy.generation == 3
+        if isinstance(full_strategy, RetrievalAnchor):
+            assert sorted(full_strategy.pairs) == sorted(res_strategy.pairs) == [1]
+            for key, v in full_strategy.pairs[1].items():
+                assert np.array_equal(v, res_strategy.pairs[1][key]), key

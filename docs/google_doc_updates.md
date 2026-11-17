@@ -492,6 +492,194 @@ lid closed, so the total wall time (55 hours) does not reflect the cost.
 | Experiment 7, status | Provenance filtering done on 13 Nov 2026 | Quality filtering with a confidence score (keep 50%) also done on 15 Nov 2026 (5 seeds, 20 generations); results in this section | Second strategy run. |
 | Experiment 7, hypotheses | H3 (quality filtering part) not yet tested on images | H3 tested: rare classes are not targeted first, but they are still lost and the model collapses to one class | Second strategy run. |
 | Experiment 7, random streams | Keys 0 to 5 and 12 | Added key 6 (scorer seed) and key 8 (extra candidates), as in the 2D layout | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
+#### Update 16 Nov 2026, Experiment 7: retrieval anchoring
+
+**What was done**
+
+The third strategy on the Fashion-MNIST testbed is the image version of Experiment 6's retrieval anchoring (condition
+`retrieval_uniform_m10000_frac0.25_s0.5`), run together with its fair baseline, direct reuse of the same real images
+(condition `real_reuse_injection0.25`).
+
+- **Bank**: the 10,000 real images of generation 0 of each seed, fixed for the whole run. No new real images are used
+  after generation 0.
+- **Retrieval anchoring**: each generation, the next VAE trains on 7,500 images from the current VAE plus 2,500
+  "anchored" images. For an anchored image, a bank image is picked at random (uniformly, with replacement), passed
+  through the current VAE's encoder, its latent code is moved by a little noise (s = 0.5 times the encoder's standard
+  deviation) and the decoder turns it back into an image. So an anchored image is the current VAE's reconstruction of
+  a real image.
+- **Direct reuse**: each generation, the next VAE trains on 7,500 images from the current VAE plus 2,500 bank images
+  used as they are (a new random subset each generation). Same real images, same share, but without passing through the
+  VAE. This answers whether anchoring adds anything over simply reusing the real images.
+- **Real images used**: both conditions count the 2,500 bank images of each generation as reused real images, 50,000
+  over 20 generations, and no new real images.
+- **Random streams**: both conditions draw only from their own retrieval stream (key 11), so every VAE seed is the
+  same as with no prevention. Generation 0 is identical to the provenance and quality runs on the same computer in all
+  5 seeds (for example FID 71.7 in seed 0). The 2D bank key 10 is not needed because the bank is the whole
+  generation 0 set.
+
+5 seeds, 20 generations, 10,000 images per generation, everything else as in the baselines above. Same computer as the
+provenance and quality runs (Apple M1).
+
+**What differs from Experiment 6 (2D)**
+
+| | Experiment 6 (2D) | Experiment 7 (Fashion-MNIST) |
+|---|---|---|
+| Anchored sample | Real point plus Gaussian noise shaped by the current model, still a real point of its cluster | Reconstruction of a real image by the current VAE, with its blur, and possibly of another class |
+| Bank | 100, 500 or all 1,000 original points | All 10,000 generation 0 images |
+| Noise s | 0 or 0.5 | 0.5 |
+| Retrieval | Uniform or query | Uniform only |
+| Seeds, generations | 20 seeds, 100 generations | 5 seeds, 20 generations |
+
+In 2D, for the 1% cluster, uniform anchoring from all 1,000 points (s = 0) gave a late share of 0.93 and direct reuse
+0.91, with no difference beyond seed noise; the main 2D condition (bank of 500, s = 0.5) gave 0.83.
+
+**Hypothesis**
+
+- H3 of the planning doc (retrieval anchoring part): uniform retrieval anchoring keeps the rare classes, as in 2D.
+  Alternative: the decoder degrades, so anchored rare images come out blurred or as another class, and the benefit
+  shrinks compared with direct reuse.
+- To tell them apart, every generation logs the anchor fidelity: of the retrieved bank images of a rare class, the
+  share whose anchored image the evaluation classifier still labels as that class.
+
+**Anchor fidelity: do anchored images keep their class?**
+
+Median over seeds:
+
+| Class | Generation 1 | Generation 5 | Generation 10 | Generation 20 |
+|---|---|---|---|---|
+| Trouser (1%) | 0.90 | 0.85 | 0.10 | 0.00 |
+| Bag (3%) | 0.92 | 0.73 | 0.78 | 0.39 |
+| Ankle boot (7%) | 0.98 | 0.99 | 0.98 | 0.97 |
+
+- **Trouser**: the anchored images stop being trousers. Fidelity falls below 0.5 at generation 7 to 9 and is 0.00 in
+  every seed by generation 20. Real trousers are still retrieved at their true rate (about 1% of the retrieved images
+  in every generation), but the share of anchored images labelled Trouser falls from 0.0088 at generation 1 to 0.0008
+  at generation 10 and 0 at generation 20. In the pair grids (Figure G) the anchored trousers turn into blurred dark
+  columns without the gap between the legs.
+- **Bag**: fidelity drifts down to 0.39 by generation 20, and the anchored bags become dark blurred blocks.
+- **Ankle boot**: fidelity stays at 0.97 to 0.99. In addition, the anchored images contain about twice as many images
+  labelled Ankle boot as were retrieved (0.12 at generation 1 and 0.16 at generation 20, against 0.07 retrieved):
+  other shoes are reconstructed as boots.
+- The share of anchored images the classifier marks as off distribution rises from 0.030 at generation 1 to 0.065 at
+  generation 20.
+
+**Results**
+
+Medians over 5 seeds, same definitions as above.
+
+| Condition | Class | Half life | Extinction | Time extinct | Late share | Late share relative to generation 0 | Log deviation |
+|---|---|---|---|---|---|---|---|
+| No prevention | Trouser (1%) | 1 | 4 (never: 0 of 5) | 0.86 | 0.00 | 0.00 | 6.91 |
+| No prevention | Bag (3%) | > 20 (4 of 5) | > 20 (5 of 5) | 0.00 | 1.63 | 1.01 | 0.76 |
+| No prevention | Ankle boot (7%) | 14 | > 20 (4 of 5) | 0.06 | 0.35 | 0.23 | 1.33 |
+| Fresh real data | Trouser (1%) | 5 | > 20 (5 of 5) | 0.00 | 0.73 | 0.84 | 0.28 |
+| Fresh real data | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.59 | 1.01 | 0.44 |
+| Fresh real data | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.89 | 1.03 | 0.67 |
+| Retrieval anchoring | Trouser (1%) | 2 | 8 (never: 0 of 5) | 0.65 | 0.00 | 0.00 | 6.91 |
+| Retrieval anchoring | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 0.97 | 0.59 | 0.27 |
+| Retrieval anchoring | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 2.01 | 1.09 | 0.71 |
+| Direct reuse | Trouser (1%) | 1 | > 20 (5 of 5) | 0.00 | 0.50 | 0.69 | 0.68 |
+| Direct reuse | Bag (3%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 1.56 | 1.13 | 0.49 |
+| Direct reuse | Ankle boot (7%) | > 20 (5 of 5) | > 20 (5 of 5) | 0.00 | 2.00 | 1.13 | 0.67 |
+
+Generation 20 (medians over seeds):
+
+| Condition | Trouser | Bag | Ankle boot | Typical combined | Off distribution | FID | Coverage | Density | Confidence |
+|---|---|---|---|---|---|---|---|---|---|
+| No prevention | 0.00 | 1.17 | 0.06 | 0.37 | 0.557 | 280.1 | 0.005 | 1.21 | 0.44 |
+| Fresh real data | 0.84 | 1.64 | 1.96 | 0.72 | 0.095 | 66.4 | 0.512 | 1.32 | 0.75 |
+| Retrieval anchoring | 0.00 | 0.81 | 2.09 | 0.62 | 0.212 | 146.1 | 0.091 | 1.01 | 0.65 |
+| Direct reuse | 0.43 | 1.64 | 1.87 | 0.64 | 0.177 | 114.0 | 0.257 | 1.13 | 0.68 |
+
+**Anchoring against direct reuse** (late share per seed, generations 11 to 20, paired by seed, Wilcoxon signed-rank
+test):
+
+| Class | Anchoring | Direct reuse | Seeds where reuse is higher | p |
+|---|---|---|---|---|
+| Trouser (1%) | 0.001 | 0.498 | 5 of 5 | 0.0625 |
+| Bag (3%) | 0.972 | 1.559 | 4 of 5 | 0.1250 |
+| Ankle boot (7%) | 2.006 | 1.999 | 2 of 5 | 1.0000 |
+
+With 5 seeds the smallest possible p value is 0.0625, so the test cannot reach p < 0.05. For Trouser the direction is
+as clear as 5 seeds allow: in every seed the late share under anchoring is 0.002 or less and under reuse 0.33 or more.
+
+- **Anchoring delays Trouser's extinction but does not prevent it.** Trouser is extinct at generation 6 to 9 (median 8),
+  against 4 with no prevention, and stays extinct to generation 20 in every seed. With direct reuse it never goes
+  extinct in any seed, and its share settles at about half its true weight (late share 0.50; fresh real data 0.73).
+- **Trouser dies when its anchored images stop being trousers.** The training set's Trouser share under anchoring falls
+  from 0.006 at generation 1 to 0.0002 at generation 10 and 0 at generation 20, while under reuse it stays at about
+  0.006. The anchored images still come from real trousers; the current VAE simply cannot reconstruct them any more
+  once it has nearly lost the class, and then the class cannot come back.
+- **Bag survives under both, but lower under anchoring** (late share 0.97 against 1.56), in line with its falling
+  fidelity.
+- **Ankle boot is the same under both** (about 2 times its true weight, as with fresh real data).
+- **Image quality is worse under anchoring**: generation 20 FID 146.1 against 114.0 with reuse, coverage 0.091 against
+  0.257. Both are far better than no prevention (FID 280.1, coverage 0.005) and far worse than fresh real data
+  (FID 66.4, coverage 0.512). Under anchoring coverage keeps falling to generation 20, while under reuse it levels off
+  at about 0.26 from generation 8 on.
+
+**Main findings**
+
+- **H3 (retrieval anchoring part): not supported.** Uniform anchoring does not keep the rarest class: Trouser goes
+  extinct in every seed by generation 9. The alternative holds: the anchored images pass through a decoder that is
+  itself losing the rare classes, so they lose their class (Trouser fidelity 0.90 at generation 1, 0.00 at
+  generation 20), and the benefit shrinks.
+- **Anchoring loses to direct reuse.** With the same real images and the same share, reuse keeps Trouser in every seed,
+  keeps Bag closer to fresh real data, and gives a better FID and coverage. In 2D the two were the same, because a 2D
+  anchored point is still a real point plus noise; on images the anchored image is only as good as the current model's
+  reconstruction.
+- **Anchoring is still better than no prevention**: Trouser lives about twice as long (extinct at generation 8 against
+  4), Ankle boot no longer fades, and FID at generation 20 is about half.
+
+**Answer for SQ2 so far**
+
+On Fashion-MNIST, real data protects rare classes only when it enters the training set as it is. Provenance
+filtering (which keeps real images) and direct reuse of generation 0 images both keep all three rare classes; direct
+reuse does so with no new real images at all. Retrieval anchoring, which passes the same real images through the
+current model before training, and quality filtering, which uses no real data, both lose Trouser. Passing real data
+through the model that is collapsing takes away most of its protective effect.
+
+**Runtime**
+
+Apple M1 (8 cores, 8 GB RAM, macOS, CPU only), 2 runs in parallel with 4 threads each. Median per generation: VAE
+370 s (reuse 356 s), encoding and decoding the 2,500 anchored images 1 s, evaluation 6 s. About 2 h 18 min to 2 h 24 min
+per seed for anchoring and 2 h 9 min to 2 h 18 min for reuse; the fifth seed of each condition ran alone and took
+1 h 23 min. Peak memory 1.2 to 1.5 GB per run. Both conditions together took 11 h 55 min of wall time.
+
+**Limitations and next steps**
+
+- 5 seeds give the Wilcoxon test little power (see above); the Trouser result rests on the direction being the same
+  in all 5 seeds.
+- Fidelity and the class shares of anchored and training images come from the evaluation classifier, which is trained
+  on real images and may label blurry reconstructions less reliably. The pair grids (Figure G) agree with it.
+- Different computer from the baselines (see the provenance section), so seed by seed comparisons with no prevention
+  and fresh real data are not possible; anchoring and reuse ran on the same computer and are compared seed by seed.
+- Only one setting was run (uniform, 25%, s = 0.5). s = 0 (the decoded mean, as in the best 2D condition), a larger
+  anchored share, or anchoring with a fixed generation 0 VAE instead of the current one would show how much of the loss
+  comes from the decoder.
+- The planned papers (Lewis et al. 2020, Blattmann et al. 2022, Gillman et al. 2024) could not be checked against the
+  text and are marked "to check" in `docs/fmnist_retrieval_notes.md`.
+
+**Figures** (`figures/fmnist/retrieval/`)
+
+- Figure A: share / true weight of each rare class and of the typical classes, anchoring and direct reuse against no
+  prevention and fresh real data, with the perfect model reference.
+- Figure B: survival, the share of seeds in which each rare class is not yet extinct.
+- Figure C: anchor fidelity of each rare class over generations.
+- Figure D: rare class shares among the retrieved, the anchored and the training images (anchoring and reuse).
+- Figure E: FID and coverage over generations, with the noise floors.
+- Figure F: 64 evaluation images at generations 0, 10 and 20 for every seed (anchoring; reuse in a second file).
+- Figure G: bank images above their anchored images for each rare class at generations 1, 10 and 20 (seed 0).
+- Figure H: evaluation images labelled as each rare class at generations 0, 10 and 20 (seed 0), anchoring and reuse.
+
+**Other changes to the planning doc**
+
+| Section of the doc | Was | Now | Why |
+|---|---|---|---|
+| Experiment 7, status | Provenance and quality filtering done | Retrieval anchoring and direct reuse also done on 16 Nov 2026 (5 seeds, 20 generations); results in this section | Third strategy run. |
+| Experiment 7, hypotheses | H3 (retrieval anchoring part) not yet tested on images | H3 tested: not supported; anchoring delays but does not prevent Trouser's extinction and loses to direct reuse | Third strategy run. |
+| Experiment 7, random streams | Keys 0 to 6, 8 and 12 | Added key 11 (retrieval), as in the 2D layout; key 10 (bank) not needed | So the strategy never changes the loop stream and generation 0 stays identical to no prevention. |
+
 ---
 
 ### Update 22 Oct 2026 — Experiment 6: retrieval anchoring (RAG-style memory bank)

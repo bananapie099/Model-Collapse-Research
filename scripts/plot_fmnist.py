@@ -63,10 +63,15 @@ CONDITIONS = [
     ("no_prevention", "no prevention", "#eb6834", "-"),
     ("fresh_real", "fresh real data", "#2a78d6", "-"),
 ]
-# Strategy conditions: in the summary table, not in the baseline figures. Colours: categorical slots 3 and 4.
+# Strategy conditions: in the summary table, not in the baseline figures. Colours: categorical slots 3 and 4, then
+# a darker step of slot 7 (violet) for retrieval anchoring.
 STRATEGY_CONDITIONS = [
     ("provenance_trained_r0.5", "provenance filter (trained detector)", "#1baf7a", "-"),
     ("quality_conf_keep0.5", "quality filter (confidence, keep 50%)", "#eda100", "-"),
+    # retrieval figures show no provenance condition, so aqua is reused for direct reuse (dashed as a second cue);
+    # violet and aqua pass the colour-blind check against slots 1 and 2 (worst simulated Delta E 9.2)
+    ("retrieval_uniform_m10000_frac0.25_s0.5", "retrieval anchoring (uniform, 25%, s 0.5)", "#4a3aa7", "-"),
+    ("real_reuse_injection0.25", "direct reuse of generation-0 images (25%)", "#1baf7a", "--"),
 ]
 LOG_DEV_FLOOR = 1e-3  # as scripts/plot_strategies.py: an absent class counts as 1/1000 of its true weight
 GRID_GENERATIONS = (0, 5, 10, 20)
@@ -319,7 +324,8 @@ def figure_confidence(conditions, out):
 
 
 def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
-    """label: short column title instead of the condition's legend label (for long labels)."""
+    """label: short column title instead of the condition's legend label (for long labels); a string, or a dict
+    {condition: title}."""
     rare = rare_order(config)
     names = [c for c in conditions if any(r["seed"] == seed for r in conditions[c])]
     cols = [(name, g) for name in names for g in RARE_GRID_GENERATIONS]
@@ -333,7 +339,8 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
                 continue
             imgs = class_images(s[f"eval_gen{g}"], s[f"eval_labels_gen{g}"], k, m)
             n_k = int(np.sum(s[f"eval_labels_gen{g}"] == k))
-            draw_tile(axes[i, j], imgs, 4, title=f"{label or style(name)[0]}, gen {g}\n{n_k} of 10,000" if i == 0
+            head = (label.get(name) if isinstance(label, dict) else label) or style(name)[0]
+            draw_tile(axes[i, j], imgs, 4, title=f"{head}, gen {g}\n{n_k} of 10,000" if i == 0
                       else f"{n_k} of 10,000", empty="none")
         for i, k in enumerate(rare):
             axes[i, 0].set_ylabel(class_title(config, k), fontsize=9)

@@ -785,3 +785,33 @@ python -m pytest tests/test_image_strategies.py
 seed for the scorer, about 2 h 10 min per seed (1 h 27 min when one process ran alone), peak memory 1.3-1.4 GB per
 process. The 5 seeds took 55 h of wall time only because the Mac slept with the lid closed for about 2 days; awake,
 the run needs about 6 h.
+
+### Strategy: retrieval anchoring and its direct-reuse baseline (Experiment 7)
+
+Conditions `retrieval_uniform_m10000_frac0.25_s0.5` (`RetrievalAnchor` in `src/image_strategies.py`) and
+`real_reuse_injection0.25` (`RealReuse`); notes in `docs/fmnist_retrieval_notes.md`. The bank is the seed's whole
+generation-0 training set (10,000 images), fixed. Anchoring, each generation: the first 7,500 VAE images plus 2,500 bank
+images retrieved uniformly with replacement, each encoded by the current VAE, z = mu + s sigma eps with s = 0.5, and
+decoded to mean pixels; the 10,000 images are shuffled. Direct reuse: the first 7,500 VAE images plus 2,500 bank images
+drawn without replacement within a generation, shuffled. Both draw only from the retrieval stream (spawn key 11; the
+2D bank key 10 is not needed because the bank is the whole set), so generation 0 is identical to no prevention, and
+both count the 2,500 bank images as reused real images (`reused_real` 2,500, `new_real` 0). Extra metrics:
+`retrieved_k` (true labels), `anchored_k`, `anchored_off`, `anchor_fidelity_k` (evaluation classifier),
+`train_k`, `train_off`, `n_distinct_bank`, `n_anchor`, `train_size`, `anchor_time_s`; anchoring also saves
+`seed{seed}/anchor_pairs.npz` (first 16 retrieved images of each rare class at generations 1, 5, 10, 20).
+
+```bash
+python scripts/run_fmnist.py --strategy retrieval --frac 0.25 --s 0.5 --seeds 0 1 2 3 4 --epochs 50 --threads 4
+python scripts/run_fmnist.py --strategy real_reuse --frac 0.25 --seeds 0 1 2 3 4 --epochs 50 --threads 4
+# detached on macOS, 2 processes x 4 threads, anchoring first (keep the lid open and the charger in)
+(CONDITIONS=retrieval_uniform_m10000_frac0.25_s0.5 TAG=retrieval PARALLEL=2 THREADS=4 caffeinate -i bash scripts/run_fmnist_stage1.sh;
+ CONDITIONS=real_reuse_injection0.25 TAG=retrieval PARALLEL=2 THREADS=4 caffeinate -i bash scripts/run_fmnist_stage1.sh) \
+  > logs/fmnist/retrieval.log 2>&1 &
+python scripts/plot_fmnist_retrieval.py   # -> figures/fmnist/retrieval/, retrieval_summary.csv, wilcoxon.csv, summary.csv rows
+python -m pytest tests/test_image_strategies.py
+```
+
+**Runtime** (Apple M1, 8 cores, 8 GB RAM, macOS, CPU only; torch 2.15.0): 2 processes with 4 threads each. Median
+per generation: VAE 370 s (reuse 356 s), encoding and decoding the 2,500 anchored images 1 s, evaluation 6 s. About
+2 h 18 min to 2 h 24 min per seed for anchoring and 2 h 9 min to 2 h 18 min for reuse (1 h 23 min for the fifth seed,
+which ran alone), peak memory 1.2 to 1.5 GB per process. Both conditions together took 11 h 55 min of wall time.

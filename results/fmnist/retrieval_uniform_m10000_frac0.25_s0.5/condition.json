@@ -1,0 +1,28 @@
+{
+  "condition": "retrieval_uniform_m10000_frac0.25_s0.5",
+  "strategy": "retrieval",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+    "latent_dim": 16,
+    "optimizer": "Adam",
+    "lr": 0.001,
+    "batch_size": 128,
+    "epochs": 50,
+    "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+    0,
+    5,
+    10,
+    20
+  ],
+  "frac": 0.25,
+  "n_from_bank": 2500,
+  "bank": "the whole generation-0 training set (fixed)",
+  "stream": "SeedSequence(seed, spawn_key=(11,))",
+  "s": 0.5,
+  "mode": "uniform, with replacement",
+  "anchoring": "encode with the current VAE, z = mu + s * sigma * eps, decode (mean pixels)"
+}
