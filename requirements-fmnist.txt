@@ -1,0 +1,15 @@
+# Exact versions for the Fashion-MNIST testbed (Experiment 7): the Apple M1 environment (Python 3.13.0, .venv) that ran
+# provenance, quality, retrieval and direct reuse (26 seed runs) and the figures and tables.
+# The other Experiment 7 runs (stage 1, injection, verification; 46 seed runs) used torch 2.15.0+cpu and numpy 2.4.6
+# on WSL2; their other versions were not recorded. run_info.json of every run lists its torch and numpy versions.
+# Create: python3.13 -m venv .venv && .venv/bin/pip install -r requirements-fmnist.txt
+#         (CPU-only torch on Linux: --index-url https://download.pytorch.org/whl/cpu for torch and torchvision)
+# The 2D experiments (scripts/run_all.sh) use requirements-final.txt (Python 3.11) instead.
+torch==2.15.0
+torchvision==0.29.2
+numpy==2.5.4
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2
+prdc==0.2
+pytest==9.2.0
