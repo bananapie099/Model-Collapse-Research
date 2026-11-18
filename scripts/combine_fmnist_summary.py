@@ -14,14 +14,27 @@ classes combined, where the source file has that row. It is the input for the cr
 
 Rules:
   - Each condition is taken from its own experiment's file only. The copies are dropped: x = 0 and x = 1 of the
-    injection file and the no_prevention, fresh_real and injection rows of the verification file. So no_prevention and
-    fresh_real have no "typical combined" row here, because summary.csv has none.
-  - A cell is left empty when the source file has no such value. Nothing is filled in or recomputed.
-  - Column mapping: log_dev_gen11_20 -> log_deviation_gen11_20; real_samples_used (summary.csv) and real_images_used
-    (injection file) -> real_used_total (all real images in the training sets of generations 0 to 20, the 10,000 of
-    generation 0 included; the injection file has no new/reused split); reused_real (verification file) ->
-    reused_real_used (there: the generation-0 images the fixed verifiers were trained on; the verification file has
-    no total).
+    injection file and the no_prevention, fresh_real and injection rows of the verification file.
+  - Apart from the real-data columns below, a cell is left empty when the source file has no such value. Nothing else
+    is filled in or recomputed.
+  - Column mapping: log_dev_gen11_20 -> log_deviation_gen11_20.
+
+Real-data columns (counts of real images, cumulative over generations 0 to 20):
+  - new_real_used: real images outside the generation-0 set that went into a training set. From summary.csv and the
+    verification file as they are. Injection rows: real_images_used - 10,000 (real_images_used is the total of the
+    training sets, generation 0 included, and injection reuses nothing, so the rest is new).
+  - reused_real_used: generation-0 images put into a later training set again (retrieval anchoring and direct reuse,
+    from summary.csv). Injection rows: 0. Verification rows: 0 (the verification file's reused_real counts the
+    verifiers' training images, which are never in a training set of the VAE; see real_used_by_judge).
+  - real_used_total = 10,000 (the generation-0 set) + new_real_used, for every row. Reused images are not added again:
+    they are already part of the generation-0 set. So this counts distinct real images in the training sets, which
+    differs from summary.csv's real_samples_used (that one counts every reuse again, e.g. 60,000 for retrieval).
+  - real_used_by_judge: real images used only to train the judge that decides which images enter a training set, never
+    trained on by the VAE, so they are counted neither as new nor as reused. Verification: the verifiers' 10,000
+    generation-0 images (the verification file's reused_real). Provenance: the 5,000 real images reserved per seed for
+    the detector (summary.csv's detector_real; drawn from the fresh pool, not in new_real_used). Quality filtering: the
+    60,000 images of the official Fashion-MNIST training split that the confidence scorer was trained on (n_train of
+    the "scorer" field in the runs' run_info.json). All other conditions: 0 (no judge).
   - computer: "M1" or "WSL" from the "computer" field of the runs' run_info.json where it exists (quality, retrieval,
     reuse), otherwise from the docs (README Testbed 2: stage 1, injection and verification ran on the WSL2 computer;
     docs/google_doc_updates.md, provenance section: Apple M1).
@@ -41,8 +54,9 @@ RESULTS = ROOT / "results" / "fmnist"
 COLUMNS = ["condition", "strategy", "class", "name", "true_weight", "seeds", "half_life", "extinction",
            "never_extinct", "time_extinct", "late_share_gen11_20", "late_share_rel_gen0_gen11_20",
            "log_deviation_gen11_20", "final_fid", "final_coverage", "final_density", "new_real_used",
-           "reused_real_used", "real_used_total", "computer"]
+           "reused_real_used", "real_used_total", "real_used_by_judge", "computer"]
 CLASSES = ["1", "8", "9", "typical"]  # Trouser, Bag, Ankle boot, typical combined
+GEN0 = 10_000  # real images in the generation-0 training set
 
 # condition in results/fmnist/summary.csv -> strategy
 MAIN = {"no_prevention": "no prevention",
@@ -91,6 +105,14 @@ def computer(condition):
     return found.pop() if found else COMPUTER_FROM_DOCS.get(condition, "")
 
 
+def scorer_images(condition):
+    """Real images the quality scorer was trained on (n_train in run_info.json), the same for every seed."""
+    n = {json.loads(p.read_text())["scorer"]["n_train"] for p in condition_folder(condition).glob("seed*/run_info.json")}
+    if len(n) != 1:
+        raise ValueError(f"{condition}: scorer n_train {n}")
+    return str(n.pop())
+
+
 def row(src, condition, strategy, rename=None):
     """Harmonised row from a source row; columns the source does not have stay empty."""
     rename = rename or {}
@@ -107,16 +129,25 @@ def combine():
     rows = []
     for r in read_csv(RESULTS / "summary.csv"):
         if r["condition"] in MAIN and r["class"] in CLASSES:
-            rows.append(row(r, r["condition"], MAIN[r["condition"]], {"real_samples_used": "real_used_total"}))
+            out = row(r, r["condition"], MAIN[r["condition"]])
+            out["real_used_by_judge"] = (r["detector_real"] if r["condition"].startswith("provenance")
+                                         else scorer_images(r["condition"]) if r["condition"].startswith("quality")
+                                         else "0")
+            rows.append(out)
     unknown = {r["condition"] for r in read_csv(RESULTS / "summary.csv")} - set(MAIN)
     for r in read_csv(RESULTS / "real_data_injection" / "summary.csv"):
         if float(r["x"]) in INJECTION and r["class"] in CLASSES:
-            rows.append(row(r, INJECTION[float(r["x"])], "real data injection",
-                            {"log_dev_gen11_20": "log_deviation_gen11_20", "real_images_used": "real_used_total"}))
+            out = row(r, INJECTION[float(r["x"])], "real data injection", {"log_dev_gen11_20": "log_deviation_gen11_20"})
+            out.update(new_real_used=str(int(r["real_images_used"]) - GEN0), reused_real_used="0", real_used_by_judge="0")
+            rows.append(out)
     for r in read_csv(RESULTS / "verification" / "summary.csv"):
         if r["condition"] in VERIFICATION and r["class"] in CLASSES:
-            rows.append(row(r, VERIFICATION[r["condition"]], "multi-agent verification",
-                            {"log_dev_gen11_20": "log_deviation_gen11_20", "reused_real": "reused_real_used"}))
+            out = row(r, VERIFICATION[r["condition"]], "multi-agent verification",
+                      {"log_dev_gen11_20": "log_deviation_gen11_20"})
+            out.update(reused_real_used="0", real_used_by_judge=r["reused_real"])
+            rows.append(out)
+    for r in rows:
+        r["real_used_total"] = str(GEN0 + int(r["new_real_used"]))
     if unknown:
         raise ValueError(f"results/fmnist/summary.csv has conditions this script does not know: {sorted(unknown)}")
     keys = [(r["condition"], r["class"]) for r in rows]
