@@ -17,7 +17,8 @@ info (results/fmnist/classifier/classifier.json, for the perfect model reference
   fig_g_shares_rel_gen0.png    as fig_b, but each share divided by the same class's share at generation 0 of the same
                                run (separates the loss caused by recursion from the VAE's distortion at generation 0),
   fig_h_confidence.png         mean classifier confidence, median and range, with the value of real images.
-Summary table (printed and saved to results/fmnist/summary.csv), per condition and rare class, for the baselines AND
+Summary table (printed and saved to results/fmnist/summary.csv), per condition and rare class (and the typical classes
+combined, share = typical_share / summed typical weights), for the baselines AND
 every strategy condition in STRATEGY_CONDITIONS that has results (the figures above show the baselines only; each
 strategy has its own figure script, e.g. scripts/plot_fmnist_provenance.py): half life (first generation with share /
 true weight <= 0.5), extinction (first generation with share < 0.001, fewer than 10 of 10,000 images), seeds never
@@ -367,19 +368,23 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
                                else real["new_real_used"])
         real["detector_real"] = (np.median(stack(runs, "detector_real_used")[:, -1])
                                  if "detector_real_used" in runs[0]["metrics"] else 0)
-        for k in rare_order(config):
-            w = config.weights[k]
-            share = stack(runs, f"share_{k}")
-            hls = summarise([half_life(r["metrics"][f"share_{k}"] / w, hl) for r in runs], G)
-            exs = summarise([extinction(r["metrics"][f"share_{k}"], ex) for r in runs], G)
-            never = sum(extinction(r["metrics"][f"share_{k}"], ex) is None for r in runs)
+        # rare classes, then the typical classes combined (typical_share / summed typical weights, as in the
+        # injection and verification summaries)
+        for k in rare_order(config) + ["typical"]:
+            col = "typical_share" if k == "typical" else f"share_{k}"
+            w = config.weights[list(config.typical_idx)].sum() if k == "typical" else config.weights[k]
+            share = stack(runs, col)
+            hls = summarise([half_life(r["metrics"][col] / w, hl) for r in runs], G)
+            exs = summarise([extinction(r["metrics"][col], ex) for r in runs], G)
+            never = sum(extinction(r["metrics"][col], ex) is None for r in runs)
             late = share[:, late_from:].mean(axis=1) / w
             log_dev = np.median(np.abs(np.log(np.maximum(share[:, late_from:] / w, LOG_DEV_FLOOR))), axis=1)
             with np.errstate(divide="ignore", invalid="ignore"):
                 rel = share / share[:, :1]
             hls_rel = summarise([half_life(r, hl) for r in rel], G)
             rows.append({
-                "condition": name, "class": k, "name": CLASS_NAMES[k], "true_weight": f"{w:g}", "seeds": len(runs),
+                "condition": name, "class": k, "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
+                "true_weight": f"{w:g}", "seeds": len(runs),
                 "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
                 "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
                 "never_extinct": f"{never}/{len(runs)}",

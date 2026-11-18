@@ -991,16 +991,26 @@ python scripts/combine_fmnist_summary.py
 python -m pytest tests/test_fmnist_summary_all.py
 ```
 
-- **Rows**: one per (condition, class) for Trouser, Bag, Ankle boot and the typical classes combined, where the source
-  file has that row. The conditions are named after their folders (`real_data_injection0.05`, ...,
+- **Rows**: one per (condition, class) for Trouser, Bag, Ankle boot and the typical classes combined: 14 conditions,
+  56 rows. The conditions are named after their folders (`real_data_injection0.05`, ...,
   `verification_fixed_k3_majority_q0.05_real0.1`, ...). Each condition comes from its own experiment's file only, so
-  the copies of the baselines in the injection and verification files are dropped. This means `summary.csv`
-  conditions (no prevention, fresh real data, provenance, quality, retrieval, reuse) have no typical row.
-- **Empty cells**: a value the source file does not have stays empty and is never filled in. The injection file has
-  only the total of real images used (no new/reused split), and the verification file has no total. In the
-  verification rows, `reused_real_used` is the 10,000 generation-0 images the fixed verifiers were trained on.
+  the copies of the baselines in the injection and verification files are dropped. `results/fmnist/summary.csv` has a
+  "typical combined" row per condition (`scripts/plot_fmnist.py`, same definitions as the injection and verification
+  summaries; the no prevention and fresh real data rows equal their copies there).
+- **Real data in the training sets** (counts over generations 0 to 20, median over seeds):
+  - `new_real_used`: real images outside the generation-0 set (injection: `real_images_used` − 10,000).
+  - `reused_real_used`: generation-0 images put into a later training set again (retrieval anchoring and direct reuse;
+    0 everywhere else).
+  - `real_used_total` = 10,000 (generation 0) + `new_real_used`: distinct real images. Reused images are not added
+    again, because they are already part of generation 0 (`summary.csv`'s `real_samples_used` counts every reuse:
+    60,000 for retrieval, 10,000 here).
+- **`real_used_by_judge`**: real images used only to train the judge that decides what enters a training set. The VAE
+  never trains on them, so they are counted neither as new nor as reused. Verification: the 10,000 generation-0 images
+  the fixed verifiers were trained on. Provenance: the 5,000 real images reserved per seed for the detector. Quality
+  filtering: the 60,000 images of the official training split the confidence scorer was trained on. Everything else: 0.
 - **`computer`**: `M1` or `WSL`, from `run_info.json` where it is recorded (quality, retrieval, reuse), otherwise from
   the runtime notes (stage 1, injection and verification on WSL2, provenance on the M1).
-- **Test**: every condition folder with seed results (pilots excluded) appears exactly once, and every late share
-  matches a recomputation from that condition's `metrics.csv` files (median over seeds of the mean share / true weight
-  over generations 11 to 20, to 2 decimals).
+- **Test**: every condition folder with seed results (pilots excluded) appears exactly once, with all four classes.
+  Every late share matches a recomputation from that condition's `metrics.csv` files (median over seeds of the mean
+  share / true weight over generations 11 to 20, to 2 decimals). The real-data columns match the runs, and the typical
+  rows of the baselines match their copies.

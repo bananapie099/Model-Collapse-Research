@@ -1,51 +1,57 @@
-condition,strategy,class,name,true_weight,seeds,half_life,extinction,never_extinct,time_extinct,late_share_gen11_20,late_share_rel_gen0_gen11_20,log_deviation_gen11_20,final_fid,final_coverage,final_density,new_real_used,reused_real_used,real_used_total,computer
-real_data_injection0.5,real data injection,1,Trouser,0.01,5,1 (0.8; 0/5),> 20 (-; 5/5),5/5,0.00,0.81,1.13,0.25,90.46,0.359,1.159,,,110000,WSL
-real_data_injection0.5,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.48,1.02,0.38,90.46,0.359,1.159,,,110000,WSL
-real_data_injection0.5,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.03,1.11,0.73,90.46,0.359,1.159,,,110000,WSL
-real_data_injection0.5,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.75,0.94,0.29,90.46,0.359,1.159,,,110000,WSL
-provenance_trained_r0.5,provenance filtering,1,Trouser,0.01,5,10 (8.0; 0/5),> 20 (-; 5/5),5/5,0.00,0.78,1.28,0.24,69.24,0.486,1.259,196974,0,206974,M1
-provenance_trained_r0.5,provenance filtering,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.61,1.10,0.43,69.24,0.486,1.259,196974,0,206974,M1
-provenance_trained_r0.5,provenance filtering,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.90,1.01,0.64,69.24,0.486,1.259,196974,0,206974,M1
-fresh_real,fresh real data,1,Trouser,0.01,5,5 (5.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.73,0.84,0.28,66.39,0.512,1.324,200000,0,210000,WSL
-fresh_real,fresh real data,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.01,0.44,66.39,0.512,1.324,200000,0,210000,WSL
-fresh_real,fresh real data,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.89,1.03,0.67,66.39,0.512,1.324,200000,0,210000,WSL
-real_reuse_injection0.25,direct reuse,1,Trouser,0.01,5,1 (2.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.50,0.69,0.68,113.98,0.257,1.126,0,50000,60000,M1
-real_reuse_injection0.25,direct reuse,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.56,1.13,0.49,113.98,0.257,1.126,0,50000,60000,M1
-real_reuse_injection0.25,direct reuse,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.00,1.13,0.67,113.98,0.257,1.126,0,50000,60000,M1
-real_data_injection0.25,real data injection,1,Trouser,0.01,5,2 (2.2; 0/5),> 20 (10.0; 3/5),3/5,0.03,0.34,0.42,1.13,113.43,0.264,1.097,,,60000,WSL
-real_data_injection0.25,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.03,0.48,113.43,0.264,1.097,,,60000,WSL
-real_data_injection0.25,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.97,1.05,0.70,113.43,0.264,1.097,,,60000,WSL
-real_data_injection0.25,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.71,0.89,0.34,113.43,0.264,1.097,,,60000,WSL
-real_data_injection0.1,real data injection,1,Trouser,0.01,5,1 (2.2; 0/5),10 (9.0; 0/5),0/5,0.52,0.07,0.08,2.74,156.96,0.139,1.115,,,30000,WSL
-real_data_injection0.1,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.10,1.42,0.72,156.96,0.139,1.115,,,30000,WSL
-real_data_injection0.1,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.57,0.81,0.45,156.96,0.139,1.115,,,30000,WSL
-real_data_injection0.1,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.64,0.79,0.45,156.96,0.139,1.115,,,30000,WSL
-verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,1,Trouser,0.01,5,1 (2.4; 0/5),6 (6.4; 0/5),0/5,0.58,0.06,0.05,3.00,139.01,0.163,0.867,20000,10000,,WSL
-verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.23,0.46,139.01,0.163,0.867,20000,10000,,WSL
-verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.48,1.51,0.92,139.01,0.163,0.867,20000,10000,,WSL
-verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.65,0.82,0.43,139.01,0.163,0.867,20000,10000,,WSL
-no_prevention,no prevention,1,Trouser,0.01,5,1 (1.8; 0/5),4 (3.8; 0/5),0/5,0.86,0.00,0.00,6.91,280.15,0.005,1.211,0,0,10000,WSL
-no_prevention,no prevention,8,Bag,0.03,5,> 20 (13.0; 4/5),> 20 (-; 5/5),5/5,0.00,1.63,1.01,0.76,280.15,0.005,1.211,0,0,10000,WSL
-no_prevention,no prevention,9,Ankle boot,0.07,5,14 (13.2; 1/5),> 20 (15.0; 4/5),4/5,0.06,0.35,0.23,1.33,280.15,0.005,1.211,0,0,10000,WSL
-quality_conf_keep0.5,quality filtering,1,Trouser,0.01,5,1 (1.6; 0/5),3 (3.4; 0/5),0/5,0.88,0.00,0.00,6.91,521.42,0.001,0.462,0,0,10000,M1
-quality_conf_keep0.5,quality filtering,8,Bag,0.03,5,6 (5.6; 0/5),7 (6.8; 0/5),0/5,0.71,0.00,0.00,6.91,521.42,0.001,0.462,0,0,10000,M1
-quality_conf_keep0.5,quality filtering,9,Ankle boot,0.07,5,> 20 (7.0; 4/5),> 20 (7.0; 4/5),4/5,0.14,14.29,7.90,2.66,521.42,0.001,0.462,0,0,10000,M1
-real_data_injection0.05,real data injection,1,Trouser,0.01,5,2 (1.8; 0/5),4 (4.4; 0/5),0/5,0.83,0.00,0.00,6.91,194.49,0.073,1.165,,,20000,WSL
-real_data_injection0.05,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.79,1.36,0.58,194.49,0.073,1.165,,,20000,WSL
-real_data_injection0.05,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.42,0.79,0.34,194.49,0.073,1.165,,,20000,WSL
-real_data_injection0.05,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.56,0.71,0.57,194.49,0.073,1.165,,,20000,WSL
-retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,1,Trouser,0.01,5,2 (3.0; 0/5),8 (8.0; 0/5),0/5,0.65,0.00,0.00,6.91,146.15,0.091,1.006,0,50000,60000,M1
-retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.97,0.59,0.27,146.15,0.091,1.006,0,50000,60000,M1
-retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.01,1.09,0.71,146.15,0.091,1.006,0,50000,60000,M1
-verification_fixed_k3_all_q0.05,multi-agent verification,1,Trouser,0.01,3,1 (2.7; 0/3),3 (5.0; 0/3),0/3,0.80,0.00,0.00,6.91,264.91,0.004,0.314,0,10000,,WSL
-verification_fixed_k3_all_q0.05,multi-agent verification,8,Bag,0.03,3,8 (10.0; 0/3),12 (13.0; 0/3),0/3,0.40,0.01,0.00,6.91,264.91,0.004,0.314,0,10000,,WSL
-verification_fixed_k3_all_q0.05,multi-agent verification,9,Ankle boot,0.07,3,15 (12.0; 1/3),18 (16.5; 1/3),1/3,0.15,0.38,0.19,1.62,264.91,0.004,0.314,0,10000,,WSL
-verification_fixed_k3_all_q0.05,multi-agent verification,typical,typical combined,0.89,3,> 20 (-; 3/3),> 20 (-; 3/3),3/3,0.00,0.89,1.12,0.12,264.91,0.004,0.314,0,10000,,WSL
-verification_fixed_k3_any_q0.05,multi-agent verification,1,Trouser,0.01,3,1 (2.0; 0/3),3 (3.7; 0/3),0/3,0.87,0.00,0.00,6.91,247.88,0.009,0.803,0,10000,,WSL
-verification_fixed_k3_any_q0.05,multi-agent verification,8,Bag,0.03,3,> 20 (-; 3/3),> 20 (-; 3/3),3/3,0.00,5.14,3.27,1.61,247.88,0.009,0.803,0,10000,,WSL
-verification_fixed_k3_any_q0.05,multi-agent verification,9,Ankle boot,0.07,3,> 20 (18.0; 2/3),> 20 (-; 3/3),3/3,0.00,1.72,0.97,0.56,247.88,0.009,0.803,0,10000,,WSL
-verification_fixed_k3_any_q0.05,multi-agent verification,typical,typical combined,0.89,3,8 (8.7; 0/3),> 20 (-; 3/3),3/3,0.00,0.29,0.37,1.26,247.88,0.009,0.803,0,10000,,WSL
-verification_fixed_k3_majority_q0.05,multi-agent verification,1,Trouser,0.01,5,1 (1.4; 0/5),3 (3.0; 0/5),0/5,0.90,0.00,0.00,6.91,238.04,0.011,0.393,0,10000,,WSL
-verification_fixed_k3_majority_q0.05,multi-agent verification,8,Bag,0.03,5,16 (14.3; 2/5),> 20 (18.0; 3/5),3/5,0.06,0.53,0.40,1.03,238.04,0.011,0.393,0,10000,,WSL
-verification_fixed_k3_majority_q0.05,multi-agent verification,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.68,1.34,1.00,238.04,0.011,0.393,0,10000,,WSL
-verification_fixed_k3_majority_q0.05,multi-agent verification,typical,typical combined,0.89,5,14 (12.0; 2/5),> 20 (-; 5/5),5/5,0.00,0.44,0.55,0.81,238.04,0.011,0.393,0,10000,,WSL
+condition,strategy,class,name,true_weight,seeds,half_life,extinction,never_extinct,time_extinct,late_share_gen11_20,late_share_rel_gen0_gen11_20,log_deviation_gen11_20,final_fid,final_coverage,final_density,new_real_used,reused_real_used,real_used_total,real_used_by_judge,computer
+real_data_injection0.5,real data injection,1,Trouser,0.01,5,1 (0.8; 0/5),> 20 (-; 5/5),5/5,0.00,0.81,1.13,0.25,90.46,0.359,1.159,100000,0,110000,0,WSL
+real_data_injection0.5,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.48,1.02,0.38,90.46,0.359,1.159,100000,0,110000,0,WSL
+real_data_injection0.5,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.03,1.11,0.73,90.46,0.359,1.159,100000,0,110000,0,WSL
+real_data_injection0.5,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.75,0.94,0.29,90.46,0.359,1.159,100000,0,110000,0,WSL
+provenance_trained_r0.5,provenance filtering,1,Trouser,0.01,5,10 (8.0; 0/5),> 20 (-; 5/5),5/5,0.00,0.78,1.28,0.24,69.24,0.486,1.259,196974,0,206974,5000,M1
+provenance_trained_r0.5,provenance filtering,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.61,1.10,0.43,69.24,0.486,1.259,196974,0,206974,5000,M1
+provenance_trained_r0.5,provenance filtering,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.90,1.01,0.64,69.24,0.486,1.259,196974,0,206974,5000,M1
+provenance_trained_r0.5,provenance filtering,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.80,0.99,0.22,69.24,0.486,1.259,196974,0,206974,5000,M1
+fresh_real,fresh real data,1,Trouser,0.01,5,5 (5.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.73,0.84,0.28,66.39,0.512,1.324,200000,0,210000,0,WSL
+fresh_real,fresh real data,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.01,0.44,66.39,0.512,1.324,200000,0,210000,0,WSL
+fresh_real,fresh real data,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.89,1.03,0.67,66.39,0.512,1.324,200000,0,210000,0,WSL
+fresh_real,fresh real data,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.80,1.00,0.22,66.39,0.512,1.324,200000,0,210000,0,WSL
+real_reuse_injection0.25,direct reuse,1,Trouser,0.01,5,1 (2.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.50,0.69,0.68,113.98,0.257,1.126,0,50000,10000,0,M1
+real_reuse_injection0.25,direct reuse,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.56,1.13,0.49,113.98,0.257,1.126,0,50000,10000,0,M1
+real_reuse_injection0.25,direct reuse,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.00,1.13,0.67,113.98,0.257,1.126,0,50000,10000,0,M1
+real_reuse_injection0.25,direct reuse,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.71,0.88,0.33,113.98,0.257,1.126,0,50000,10000,0,M1
+real_data_injection0.25,real data injection,1,Trouser,0.01,5,2 (2.2; 0/5),> 20 (10.0; 3/5),3/5,0.03,0.34,0.42,1.13,113.43,0.264,1.097,50000,0,60000,0,WSL
+real_data_injection0.25,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.03,0.48,113.43,0.264,1.097,50000,0,60000,0,WSL
+real_data_injection0.25,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.97,1.05,0.70,113.43,0.264,1.097,50000,0,60000,0,WSL
+real_data_injection0.25,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.71,0.89,0.34,113.43,0.264,1.097,50000,0,60000,0,WSL
+real_data_injection0.1,real data injection,1,Trouser,0.01,5,1 (2.2; 0/5),10 (9.0; 0/5),0/5,0.52,0.07,0.08,2.74,156.96,0.139,1.115,20000,0,30000,0,WSL
+real_data_injection0.1,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.10,1.42,0.72,156.96,0.139,1.115,20000,0,30000,0,WSL
+real_data_injection0.1,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.57,0.81,0.45,156.96,0.139,1.115,20000,0,30000,0,WSL
+real_data_injection0.1,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.64,0.79,0.45,156.96,0.139,1.115,20000,0,30000,0,WSL
+verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,1,Trouser,0.01,5,1 (2.4; 0/5),6 (6.4; 0/5),0/5,0.58,0.06,0.05,3.00,139.01,0.163,0.867,20000,0,30000,10000,WSL
+verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.59,1.23,0.46,139.01,0.163,0.867,20000,0,30000,10000,WSL
+verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.48,1.51,0.92,139.01,0.163,0.867,20000,0,30000,10000,WSL
+verification_fixed_k3_majority_q0.05_real0.1,multi-agent verification,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.65,0.82,0.43,139.01,0.163,0.867,20000,0,30000,10000,WSL
+no_prevention,no prevention,1,Trouser,0.01,5,1 (1.8; 0/5),4 (3.8; 0/5),0/5,0.86,0.00,0.00,6.91,280.15,0.005,1.211,0,0,10000,0,WSL
+no_prevention,no prevention,8,Bag,0.03,5,> 20 (13.0; 4/5),> 20 (-; 5/5),5/5,0.00,1.63,1.01,0.76,280.15,0.005,1.211,0,0,10000,0,WSL
+no_prevention,no prevention,9,Ankle boot,0.07,5,14 (13.2; 1/5),> 20 (15.0; 4/5),4/5,0.06,0.35,0.23,1.33,280.15,0.005,1.211,0,0,10000,0,WSL
+no_prevention,no prevention,typical,typical combined,0.89,5,8 (8.4; 0/5),> 20 (-; 5/5),5/5,0.00,0.40,0.51,0.93,280.15,0.005,1.211,0,0,10000,0,WSL
+quality_conf_keep0.5,quality filtering,1,Trouser,0.01,5,1 (1.6; 0/5),3 (3.4; 0/5),0/5,0.88,0.00,0.00,6.91,521.42,0.001,0.462,0,0,10000,60000,M1
+quality_conf_keep0.5,quality filtering,8,Bag,0.03,5,6 (5.6; 0/5),7 (6.8; 0/5),0/5,0.71,0.00,0.00,6.91,521.42,0.001,0.462,0,0,10000,60000,M1
+quality_conf_keep0.5,quality filtering,9,Ankle boot,0.07,5,> 20 (7.0; 4/5),> 20 (7.0; 4/5),4/5,0.14,14.29,7.90,2.66,521.42,0.001,0.462,0,0,10000,60000,M1
+quality_conf_keep0.5,quality filtering,typical,typical combined,0.89,5,8 (7.5; 1/5),10 (10.5; 1/5),1/5,0.42,0.00,0.00,6.91,521.42,0.001,0.462,0,0,10000,60000,M1
+real_data_injection0.05,real data injection,1,Trouser,0.01,5,2 (1.8; 0/5),4 (4.4; 0/5),0/5,0.83,0.00,0.00,6.91,194.49,0.073,1.165,10000,0,20000,0,WSL
+real_data_injection0.05,real data injection,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.79,1.36,0.58,194.49,0.073,1.165,10000,0,20000,0,WSL
+real_data_injection0.05,real data injection,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,1.42,0.79,0.34,194.49,0.073,1.165,10000,0,20000,0,WSL
+real_data_injection0.05,real data injection,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.56,0.71,0.57,194.49,0.073,1.165,10000,0,20000,0,WSL
+retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,1,Trouser,0.01,5,2 (3.0; 0/5),8 (8.0; 0/5),0/5,0.65,0.00,0.00,6.91,146.15,0.091,1.006,0,50000,10000,0,M1
+retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,8,Bag,0.03,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.97,0.59,0.27,146.15,0.091,1.006,0,50000,10000,0,M1
+retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.01,1.09,0.71,146.15,0.091,1.006,0,50000,10000,0,M1
+retrieval_uniform_m10000_frac0.25_s0.5,retrieval anchoring,typical,typical combined,0.89,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,0.72,0.90,0.33,146.15,0.091,1.006,0,50000,10000,0,M1
+verification_fixed_k3_all_q0.05,multi-agent verification,1,Trouser,0.01,3,1 (2.7; 0/3),3 (5.0; 0/3),0/3,0.80,0.00,0.00,6.91,264.91,0.004,0.314,0,0,10000,10000,WSL
+verification_fixed_k3_all_q0.05,multi-agent verification,8,Bag,0.03,3,8 (10.0; 0/3),12 (13.0; 0/3),0/3,0.40,0.01,0.00,6.91,264.91,0.004,0.314,0,0,10000,10000,WSL
+verification_fixed_k3_all_q0.05,multi-agent verification,9,Ankle boot,0.07,3,15 (12.0; 1/3),18 (16.5; 1/3),1/3,0.15,0.38,0.19,1.62,264.91,0.004,0.314,0,0,10000,10000,WSL
+verification_fixed_k3_all_q0.05,multi-agent verification,typical,typical combined,0.89,3,> 20 (-; 3/3),> 20 (-; 3/3),3/3,0.00,0.89,1.12,0.12,264.91,0.004,0.314,0,0,10000,10000,WSL
+verification_fixed_k3_any_q0.05,multi-agent verification,1,Trouser,0.01,3,1 (2.0; 0/3),3 (3.7; 0/3),0/3,0.87,0.00,0.00,6.91,247.88,0.009,0.803,0,0,10000,10000,WSL
+verification_fixed_k3_any_q0.05,multi-agent verification,8,Bag,0.03,3,> 20 (-; 3/3),> 20 (-; 3/3),3/3,0.00,5.14,3.27,1.61,247.88,0.009,0.803,0,0,10000,10000,WSL
+verification_fixed_k3_any_q0.05,multi-agent verification,9,Ankle boot,0.07,3,> 20 (18.0; 2/3),> 20 (-; 3/3),3/3,0.00,1.72,0.97,0.56,247.88,0.009,0.803,0,0,10000,10000,WSL
+verification_fixed_k3_any_q0.05,multi-agent verification,typical,typical combined,0.89,3,8 (8.7; 0/3),> 20 (-; 3/3),3/3,0.00,0.29,0.37,1.26,247.88,0.009,0.803,0,0,10000,10000,WSL
+verification_fixed_k3_majority_q0.05,multi-agent verification,1,Trouser,0.01,5,1 (1.4; 0/5),3 (3.0; 0/5),0/5,0.90,0.00,0.00,6.91,238.04,0.011,0.393,0,0,10000,10000,WSL
+verification_fixed_k3_majority_q0.05,multi-agent verification,8,Bag,0.03,5,16 (14.3; 2/5),> 20 (18.0; 3/5),3/5,0.06,0.53,0.40,1.03,238.04,0.011,0.393,0,0,10000,10000,WSL
+verification_fixed_k3_majority_q0.05,multi-agent verification,9,Ankle boot,0.07,5,> 20 (-; 5/5),> 20 (-; 5/5),5/5,0.00,2.68,1.34,1.00,238.04,0.011,0.393,0,0,10000,10000,WSL
+verification_fixed_k3_majority_q0.05,multi-agent verification,typical,typical combined,0.89,5,14 (12.0; 2/5),> 20 (-; 5/5),5/5,0.00,0.44,0.55,0.81,238.04,0.011,0.393,0,0,10000,10000,WSL
