@@ -79,19 +79,50 @@ RESULTS = ROOT / "results" / "exp2_provenance"
 # (name, folder, legend label, colour, line style); folders are relative to the repository root.
 CONDITIONS = [
     ("no_prevention", "results/no_prevention", "no prevention (lower bound)", "black", ":"),
-    ("provenance_symmetric_acc0.5", "results/exp2_provenance/provenance_symmetric_acc0.5",
-     "detector acc 0.5 (plain web mixing)", "#d62728", "-"),
-    ("provenance_symmetric_acc0.8", "results/exp2_provenance/provenance_symmetric_acc0.8",
-     "detector acc 0.8", "#ff7f0e", "-"),
-    ("provenance_symmetric_acc0.95", "results/exp2_provenance/provenance_symmetric_acc0.95",
-     "detector acc 0.95", "#2ca02c", "-"),
-    ("provenance_symmetric_acc1", "results/exp2_provenance/provenance_symmetric_acc1",
-     "detector acc 1.0 (perfect)", "#1f77b4", "-"),
-    ("provenance_biased_acc0.95", "results/exp2_provenance/provenance_biased_acc0.95",
-     "biased detector acc 0.95", "#8c564b", "-."),
+    (
+        "provenance_symmetric_acc0.5",
+        "results/exp2_provenance/provenance_symmetric_acc0.5",
+        "detector acc 0.5 (plain web mixing)",
+        "#d62728",
+        "-",
+    ),
+    (
+        "provenance_symmetric_acc0.8",
+        "results/exp2_provenance/provenance_symmetric_acc0.8",
+        "detector acc 0.8",
+        "#ff7f0e",
+        "-",
+    ),
+    (
+        "provenance_symmetric_acc0.95",
+        "results/exp2_provenance/provenance_symmetric_acc0.95",
+        "detector acc 0.95",
+        "#2ca02c",
+        "-",
+    ),
+    (
+        "provenance_symmetric_acc1",
+        "results/exp2_provenance/provenance_symmetric_acc1",
+        "detector acc 1.0 (perfect)",
+        "#1f77b4",
+        "-",
+    ),
+    (
+        "provenance_biased_acc0.95",
+        "results/exp2_provenance/provenance_biased_acc0.95",
+        "biased detector acc 0.95",
+        "#8c564b",
+        "-.",
+    ),
     ("provenance_trained", "results/exp2_provenance/provenance_trained", "trained detector (MLP)", "#9467bd", "-"),
     ("real_injection0.95", "results/exp2_provenance/real_injection0.95", "real injection 95%", "#17becf", "--"),
-    ("real_data_injection0.95", "results/exp2_provenance/real_data_injection0.95", "real injection 95%", "#17becf", "--"),
+    (
+        "real_data_injection0.95",
+        "results/exp2_provenance/real_data_injection0.95",
+        "real injection 95%",
+        "#17becf",
+        "--",
+    ),
     ("fresh_real", "results/exp2_provenance/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 EXP4_RESULTS = ROOT / "results" / "exp4_quality"
@@ -101,89 +132,249 @@ EXP4_CONDITIONS = [
     ("quality_self_keep0.75", "results/exp4_quality/quality_self_keep0.75", "quality, self, keep 0.75", "#fb6a4a", "-"),
     ("quality_self_keep0.5", "results/exp4_quality/quality_self_keep0.5", "quality, self, keep 0.5", "#de2d26", "-"),
     ("quality_self_keep0.25", "results/exp4_quality/quality_self_keep0.25", "quality, self, keep 0.25", "#a50f15", "-"),
-    ("quality_reference_keep0.75", "results/exp4_quality/quality_reference_keep0.75", "quality, reference, keep 0.75",
-     "#6baed6", "-."),
-    ("quality_reference_keep0.5", "results/exp4_quality/quality_reference_keep0.5", "quality, reference, keep 0.5",
-     "#2171b5", "-."),
-    ("quality_self_keep0.5_real0.1", "results/exp4_quality/quality_self_keep0.5_real0.1",
-     "quality, self, keep 0.5 + 10% fresh real", "#2ca02c", "--"),
-    ("real_data_injection0.1", "results/exp4_quality/real_data_injection0.1", "real data injection 10%", "#17becf", "--"),
+    (
+        "quality_reference_keep0.75",
+        "results/exp4_quality/quality_reference_keep0.75",
+        "quality, reference, keep 0.75",
+        "#6baed6",
+        "-.",
+    ),
+    (
+        "quality_reference_keep0.5",
+        "results/exp4_quality/quality_reference_keep0.5",
+        "quality, reference, keep 0.5",
+        "#2171b5",
+        "-.",
+    ),
+    (
+        "quality_self_keep0.5_real0.1",
+        "results/exp4_quality/quality_self_keep0.5_real0.1",
+        "quality, self, keep 0.5 + 10% fresh real",
+        "#2ca02c",
+        "--",
+    ),
+    (
+        "real_data_injection0.1",
+        "results/exp4_quality/real_data_injection0.1",
+        "real data injection 10%",
+        "#17becf",
+        "--",
+    ),
     ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 EXP6_RESULTS = ROOT / "results" / "exp6_retrieval"
 EXP6_CONDITIONS = [
     ("no_prevention", "results/exp6_retrieval/no_prevention", "no prevention (lower bound)", "black", ":"),
-    ("retrieval_uniform_m500_frac0.25_s0.5", "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0.5",
-     "uniform, m 500, 25%, s 0.5", "#1f77b4", "-"),
-    ("retrieval_uniform_m500_frac0.1_s0.5", "results/exp6_retrieval/retrieval_uniform_m500_frac0.1_s0.5",
-     "uniform, m 500, 10%, s 0.5", "#9ecae1", "-"),
-    ("retrieval_uniform_m100_frac0.25_s0.5", "results/exp6_retrieval/retrieval_uniform_m100_frac0.25_s0.5",
-     "uniform, m 100, 25%, s 0.5", "#9467bd", "-"),
-    ("retrieval_uniform_m500_frac0.25_s0", "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0",
-     "uniform, m 500, 25%, s 0", "#08306b", "-."),
-    ("retrieval_query_m500_frac1_alpha0.5_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac1_alpha0.5_s0.5",
-     "query, m 500, 100%, alpha 0.5", "#ff7f0e", "-"),
-    ("retrieval_query_m500_frac1_alpha1_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac1_alpha1_s0.5",
-     "query, m 500, 100%, alpha 1", "#d62728", "-"),
-    ("retrieval_query_m500_frac0.25_alpha0.5_s0.5", "results/exp6_retrieval/retrieval_query_m500_frac0.25_alpha0.5_s0.5",
-     "query, m 500, 25%, alpha 0.5", "#8c564b", "-."),
-    ("retrieval_uniform_m1000_frac0.25_s0", "results/exp6_retrieval/retrieval_uniform_m1000_frac0.25_s0",
-     "uniform, m 1000, 25%, s 0", "#6a51a3", "-."),
-    ("real_reuse_injection0.25", "results/exp6_retrieval/real_reuse_injection0.25", "reuse real points 25%",
-     "#2ca02c", "--"),
-    ("real_reuse_injection0.25_bank500", "results/exp6_retrieval/real_reuse_injection0.25_bank500",
-     "reuse bank points 25% (m 500)", "#98df8a", "--"),
-    ("real_data_injection0.25", "results/exp6_retrieval/real_data_injection0.25", "fresh real injection 25%",
-     "#17becf", "--"),
+    (
+        "retrieval_uniform_m500_frac0.25_s0.5",
+        "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0.5",
+        "uniform, m 500, 25%, s 0.5",
+        "#1f77b4",
+        "-",
+    ),
+    (
+        "retrieval_uniform_m500_frac0.1_s0.5",
+        "results/exp6_retrieval/retrieval_uniform_m500_frac0.1_s0.5",
+        "uniform, m 500, 10%, s 0.5",
+        "#9ecae1",
+        "-",
+    ),
+    (
+        "retrieval_uniform_m100_frac0.25_s0.5",
+        "results/exp6_retrieval/retrieval_uniform_m100_frac0.25_s0.5",
+        "uniform, m 100, 25%, s 0.5",
+        "#9467bd",
+        "-",
+    ),
+    (
+        "retrieval_uniform_m500_frac0.25_s0",
+        "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0",
+        "uniform, m 500, 25%, s 0",
+        "#08306b",
+        "-.",
+    ),
+    (
+        "retrieval_query_m500_frac1_alpha0.5_s0.5",
+        "results/exp6_retrieval/retrieval_query_m500_frac1_alpha0.5_s0.5",
+        "query, m 500, 100%, alpha 0.5",
+        "#ff7f0e",
+        "-",
+    ),
+    (
+        "retrieval_query_m500_frac1_alpha1_s0.5",
+        "results/exp6_retrieval/retrieval_query_m500_frac1_alpha1_s0.5",
+        "query, m 500, 100%, alpha 1",
+        "#d62728",
+        "-",
+    ),
+    (
+        "retrieval_query_m500_frac0.25_alpha0.5_s0.5",
+        "results/exp6_retrieval/retrieval_query_m500_frac0.25_alpha0.5_s0.5",
+        "query, m 500, 25%, alpha 0.5",
+        "#8c564b",
+        "-.",
+    ),
+    (
+        "retrieval_uniform_m1000_frac0.25_s0",
+        "results/exp6_retrieval/retrieval_uniform_m1000_frac0.25_s0",
+        "uniform, m 1000, 25%, s 0",
+        "#6a51a3",
+        "-.",
+    ),
+    (
+        "real_reuse_injection0.25",
+        "results/exp6_retrieval/real_reuse_injection0.25",
+        "reuse real points 25%",
+        "#2ca02c",
+        "--",
+    ),
+    (
+        "real_reuse_injection0.25_bank500",
+        "results/exp6_retrieval/real_reuse_injection0.25_bank500",
+        "reuse bank points 25% (m 500)",
+        "#98df8a",
+        "--",
+    ),
+    (
+        "real_data_injection0.25",
+        "results/exp6_retrieval/real_data_injection0.25",
+        "fresh real injection 25%",
+        "#17becf",
+        "--",
+    ),
     ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 EXP5_RESULTS = ROOT / "results" / "exp5_verification"
 EXP5_CONDITIONS = [
     ("no_prevention", "results/exp5_verification/no_prevention", "no prevention (lower bound)", "black", ":"),
-    ("verification_fixed_k3_all_q0.05", "results/exp5_verification/verification_fixed_k3_all_q0.05",
-     "fixed, K 3, all, q 0.05", "#08306b", "-"),
-    ("verification_fixed_k3_majority_q0.05", "results/exp5_verification/verification_fixed_k3_majority_q0.05",
-     "fixed, K 3, majority, q 0.05", "#2171b5", "-"),
-    ("verification_fixed_k3_any_q0.05", "results/exp5_verification/verification_fixed_k3_any_q0.05",
-     "fixed, K 3, any, q 0.05", "#6baed6", "-"),
-    ("verification_fixed_k5_majority_q0.05", "results/exp5_verification/verification_fixed_k5_majority_q0.05",
-     "fixed, K 5, majority, q 0.05", "#6a51a3", "-"),
-    ("verification_peer_k3_all_q0.05", "results/exp5_verification/verification_peer_k3_all_q0.05",
-     "peer, K 3, all, q 0.05", "#e6550d", "-."),
-    ("verification_peer_k3_majority_q0.05", "results/exp5_verification/verification_peer_k3_majority_q0.05",
-     "peer, K 3, majority, q 0.05", "#fdae6b", "-."),
-    ("verification_fixed_k3_majority_q0.2", "results/exp5_verification/verification_fixed_k3_majority_q0.2",
-     "fixed, K 3, majority, q 0.20", "#8c564b", "-"),
-    ("verification_fixed_k3_majority_q0.05_real0.1",
-     "results/exp5_verification/verification_fixed_k3_majority_q0.05_real0.1",
-     "fixed, K 3, majority, q 0.05 + 10% fresh real", "#2ca02c", "--"),
-    ("quality_self_keep0.5", "results/exp5_verification/quality_self_keep0.5", "quality, self, keep 0.5", "#de2d26",
-     "-"),
-    ("real_data_injection0.1", "results/exp5_verification/real_data_injection0.1", "real data injection 10%",
-     "#17becf", "--"),
+    (
+        "verification_fixed_k3_all_q0.05",
+        "results/exp5_verification/verification_fixed_k3_all_q0.05",
+        "fixed, K 3, all, q 0.05",
+        "#08306b",
+        "-",
+    ),
+    (
+        "verification_fixed_k3_majority_q0.05",
+        "results/exp5_verification/verification_fixed_k3_majority_q0.05",
+        "fixed, K 3, majority, q 0.05",
+        "#2171b5",
+        "-",
+    ),
+    (
+        "verification_fixed_k3_any_q0.05",
+        "results/exp5_verification/verification_fixed_k3_any_q0.05",
+        "fixed, K 3, any, q 0.05",
+        "#6baed6",
+        "-",
+    ),
+    (
+        "verification_fixed_k5_majority_q0.05",
+        "results/exp5_verification/verification_fixed_k5_majority_q0.05",
+        "fixed, K 5, majority, q 0.05",
+        "#6a51a3",
+        "-",
+    ),
+    (
+        "verification_peer_k3_all_q0.05",
+        "results/exp5_verification/verification_peer_k3_all_q0.05",
+        "peer, K 3, all, q 0.05",
+        "#e6550d",
+        "-.",
+    ),
+    (
+        "verification_peer_k3_majority_q0.05",
+        "results/exp5_verification/verification_peer_k3_majority_q0.05",
+        "peer, K 3, majority, q 0.05",
+        "#fdae6b",
+        "-.",
+    ),
+    (
+        "verification_fixed_k3_majority_q0.2",
+        "results/exp5_verification/verification_fixed_k3_majority_q0.2",
+        "fixed, K 3, majority, q 0.20",
+        "#8c564b",
+        "-",
+    ),
+    (
+        "verification_fixed_k3_majority_q0.05_real0.1",
+        "results/exp5_verification/verification_fixed_k3_majority_q0.05_real0.1",
+        "fixed, K 3, majority, q 0.05 + 10% fresh real",
+        "#2ca02c",
+        "--",
+    ),
+    (
+        "quality_self_keep0.5",
+        "results/exp5_verification/quality_self_keep0.5",
+        "quality, self, keep 0.5",
+        "#de2d26",
+        "-",
+    ),
+    (
+        "real_data_injection0.1",
+        "results/exp5_verification/real_data_injection0.1",
+        "real data injection 10%",
+        "#17becf",
+        "--",
+    ),
     ("fresh_real", "results/exp5_verification/fresh_real", "fresh real (upper bound)", "gray", "--"),
 ]
 # Experiment 4 quality filters, shown in the Experiment 5 trade-off figure (fig D) for comparison only.
 EXP5_EXP4_COMPARISON = [
-    ("exp4_quality_self_keep0.9", "results/exp4_quality/quality_self_keep0.9", "Exp 4: quality, self, keep 0.9",
-     "#fcae91", "-"),
-    ("exp4_quality_self_keep0.75", "results/exp4_quality/quality_self_keep0.75", "Exp 4: quality, self, keep 0.75",
-     "#fb6a4a", "-"),
-    ("exp4_quality_self_keep0.25", "results/exp4_quality/quality_self_keep0.25", "Exp 4: quality, self, keep 0.25",
-     "#a50f15", "-"),
-    ("exp4_quality_reference_keep0.75", "results/exp4_quality/quality_reference_keep0.75",
-     "Exp 4: quality, reference, keep 0.75", "#c994c7", "-."),
-    ("exp4_quality_reference_keep0.5", "results/exp4_quality/quality_reference_keep0.5",
-     "Exp 4: quality, reference, keep 0.5", "#ce1256", "-."),
+    (
+        "exp4_quality_self_keep0.9",
+        "results/exp4_quality/quality_self_keep0.9",
+        "Exp 4: quality, self, keep 0.9",
+        "#fcae91",
+        "-",
+    ),
+    (
+        "exp4_quality_self_keep0.75",
+        "results/exp4_quality/quality_self_keep0.75",
+        "Exp 4: quality, self, keep 0.75",
+        "#fb6a4a",
+        "-",
+    ),
+    (
+        "exp4_quality_self_keep0.25",
+        "results/exp4_quality/quality_self_keep0.25",
+        "Exp 4: quality, self, keep 0.25",
+        "#a50f15",
+        "-",
+    ),
+    (
+        "exp4_quality_reference_keep0.75",
+        "results/exp4_quality/quality_reference_keep0.75",
+        "Exp 4: quality, reference, keep 0.75",
+        "#c994c7",
+        "-.",
+    ),
+    (
+        "exp4_quality_reference_keep0.5",
+        "results/exp4_quality/quality_reference_keep0.5",
+        "Exp 4: quality, reference, keep 0.5",
+        "#ce1256",
+        "-.",
+    ),
 ]
-STYLE = {name: (label, color, ls) for name, _, label, color, ls in
-         EXP5_CONDITIONS + EXP5_EXP4_COMPARISON + CONDITIONS + EXP4_CONDITIONS + EXP6_CONDITIONS}
+STYLE = {
+    name: (label, color, ls)
+    for name, _, label, color, ls in EXP5_CONDITIONS
+    + EXP5_EXP4_COMPARISON
+    + CONDITIONS
+    + EXP4_CONDITIONS
+    + EXP6_CONDITIONS
+}
 JITTER = 0.012  # horizontal offset between conditions in the trade-off figure (share / true weight units)
 OVER_REPRESENTED = 1.5  # Experiment 6 figures shade share / true weight above this as over-representation
 LOG_DEV_FLOOR = 1e-3  # share / true weight floor for the log deviation (an absent cluster counts as 1e-3)
 EQUILIBRIUM_GENERATIONS = 10  # Experiment 3: equilibrium share = mean share over the last 10 generations
-QUALITY = (("true_loglik", "true log-likelihood"), ("density", "density"), ("coverage", "coverage"),
-           ("total_variance", "total variance"))
+QUALITY = (
+    ("true_loglik", "true log-likelihood"),
+    ("density", "density"),
+    ("coverage", "coverage"),
+    ("total_variance", "total variance"),
+)
 
 
 def load_conditions(pairs):
@@ -208,7 +399,7 @@ def style(name):
     for prefix in ("real_data_injection", "real_injection"):
         if name.startswith(prefix):
             try:
-                return f"real data injection {100 * float(name[len(prefix):]):g}%", "#17becf", "--"
+                return f"real data injection {100 * float(name[len(prefix) :]):g}%", "#17becf", "--"
             except ValueError:
                 break
     return name, None, "-"
@@ -235,10 +426,14 @@ def survival(runs, k, threshold):
     return np.array([[e is None or g < e for g in gens] for e in ext]).mean(axis=0)
 
 
-SURVIVAL_CAPTION = ("Survival counts a cluster as gone from its first generation below the threshold on; this suits "
-                    "conditions without real data. With real data a cluster can come back: see fig_a_presence.png.")
-PRESENCE_CAPTION = ("Presence: share of seeds in which the cluster is present (share >= {t:g}) in that generation; "
-                    "a cluster can disappear and come back.")
+SURVIVAL_CAPTION = (
+    "Survival counts a cluster as gone from its first generation below the threshold on; this suits "
+    "conditions without real data. With real data a cluster can come back: see fig_a_presence.png."
+)
+PRESENCE_CAPTION = (
+    "Presence: share of seeds in which the cluster is present (share >= {t:g}) in that generation; "
+    "a cluster can disappear and come back."
+)
 
 
 def survival_or_presence(runs, k, threshold, presence):
@@ -255,19 +450,29 @@ def figure_a(conditions, config, out, threshold, clusters, presence=False, note=
     for ax, k in zip(np.atleast_1d(axes), clusters):
         for name, runs in conditions.items():
             label, color, ls = style(name)
-            ax.step(runs[0]["metrics"]["generation"], survival_or_presence(runs, k, threshold, presence), where="post",
-                    color=color, ls=ls, lw=1.8, label=label)
+            ax.step(
+                runs[0]["metrics"]["generation"],
+                survival_or_presence(runs, k, threshold, presence),
+                where="post",
+                color=color,
+                ls=ls,
+                lw=1.8,
+                label=label,
+            )
         ax.set_title(cluster_title(config, k))
         ax.set_xlabel("generation")
         ax.set_ylim(-0.03, 1.03)
         ax.grid(alpha=0.3)
-    np.atleast_1d(axes)[0].set_ylabel("fraction of seeds with the cluster present" if presence
-                                      else "fraction of seeds not yet extinct")
+    np.atleast_1d(axes)[0].set_ylabel(
+        "fraction of seeds with the cluster present" if presence else "fraction of seeds not yet extinct"
+    )
     handles, labels = np.atleast_1d(axes)[0].get_legend_handles_labels()
     caption = PRESENCE_CAPTION.format(t=threshold) if presence else SURVIVAL_CAPTION
     title = "Presence of rare clusters" if presence else "Survival of rare clusters"
-    fig.suptitle(f"{title}, extinct = share < {threshold:g} ({setting(conditions)})\n{caption}"
-                 + (f"\n{note}" if note else ""), fontsize=10)
+    fig.suptitle(
+        f"{title}, extinct = share < {threshold:g} ({setting(conditions)})\n{caption}" + (f"\n{note}" if note else ""),
+        fontsize=10,
+    )
     fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -281,8 +486,14 @@ def figure_b(conditions, config, out, threshold, over=False, cap=None):
     for ax, k in zip(axes, config.rare_idx):
         for name, runs in conditions.items():
             label, color, ls = style(name)
-            ax.plot(runs[0]["metrics"]["generation"], np.median(stack(runs, f"share_{k}"), axis=0) / config.weights[k],
-                    color=color, ls=ls, lw=1.6, label=label)
+            ax.plot(
+                runs[0]["metrics"]["generation"],
+                np.median(stack(runs, f"share_{k}"), axis=0) / config.weights[k],
+                color=color,
+                ls=ls,
+                lw=1.6,
+                label=label,
+            )
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.axhline(threshold, color="gray", lw=0.8, ls=":")
         ax.set_title(cluster_title(config, k) + (f" (axis cut at {cap[k]:g})" if cap and k in cap else ""))
@@ -295,8 +506,10 @@ def figure_b(conditions, config, out, threshold, over=False, cap=None):
             mark_over(ax)
     axes[0].set_ylabel("median share / true weight")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.suptitle(f"Rare-cluster share relative to the true weight, median across seeds ({setting(conditions)}); "
-                 f"grey lines: 1.0 and {threshold:g}")
+    fig.suptitle(
+        f"Rare-cluster share relative to the true weight, median across seeds ({setting(conditions)}); "
+        f"grey lines: 1.0 and {threshold:g}"
+    )
     fig.tight_layout(rect=(0, 0.12, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -314,10 +527,23 @@ def mark_off_scale(ax, conditions, k, w, top):
         label, color, _ = style(name)
         gens = runs[0]["metrics"]["generation"]
         g = gens[np.argmax(med > top)]
-        ax.annotate("", xy=(g, top), xytext=(g, top * 0.88), arrowprops=dict(arrowstyle="->", color=color, lw=1.5),
-                    annotation_clip=False)
-        ax.text(0.02, 0.02 + 0.08 * n, f"\u2191 {label}: peak {med.max():.1f}", transform=ax.transAxes, color=color,
-                fontsize=7.5, va="bottom", bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1))
+        ax.annotate(
+            "",
+            xy=(g, top),
+            xytext=(g, top * 0.88),
+            arrowprops=dict(arrowstyle="->", color=color, lw=1.5),
+            annotation_clip=False,
+        )
+        ax.text(
+            0.02,
+            0.02 + 0.08 * n,
+            f"\u2191 {label}: peak {med.max():.1f}",
+            transform=ax.transAxes,
+            color=color,
+            fontsize=7.5,
+            va="bottom",
+            bbox=dict(facecolor="white", edgecolor="none", alpha=0.85, pad=1),
+        )
         n += 1
 
 
@@ -339,7 +565,9 @@ def figure_c(conditions, out, train_floor=False):
     ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"noise floor: 2000 fresh real vs test ({floor:.3f})")
     if train_floor:
         tf = float(np.mean([r["samples"]["noise_floor_train"] for runs in conditions.values() for r in runs]))
-        ax.axhline(tf, color="black", lw=1, ls=(0, (4, 2)), label=f"noise floor: 1000 training points vs test ({tf:.3f})")
+        ax.axhline(
+            tf, color="black", lw=1, ls=(0, (4, 2)), label=f"noise floor: 1000 training points vs test ({tf:.3f})"
+        )
     ax.set_xlabel("generation")
     ax.set_ylabel("Wasserstein-2 distance (mean ± std)")
     ax.set_ylim(bottom=0)
@@ -377,17 +605,23 @@ def figure_d(conditions, config, out):
         label, color, _ = style(name)
         m = [ret[c][0] for c in cats]
         s = [ret[c][1] for c in cats]
-        ax.bar(x - 0.4 + width * (i + 0.5), m, width, yerr=s, color=color, label=label, capsize=2,
-               error_kw={"lw": 0.8})
-    names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
-             if c.startswith("cluster") else "synthetic\nremoved" for c in cats]
+        ax.bar(x - 0.4 + width * (i + 0.5), m, width, yerr=s, color=color, label=label, capsize=2, error_kw={"lw": 0.8})
+    names = [
+        f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
+        if c.startswith("cluster")
+        else "synthetic\nremoved"
+        for c in cats
+    ]
     ax.set_xticks(x)
     ax.set_xticklabels(names)  # set_xticks(x, labels) needs matplotlib >= 3.5
     ax.set_ylabel("share of real pool points kept as real")
     ax.set_ylim(0, 1.05)
     ax.axvline(len(cats) - 1.5, color="gray", lw=0.8)
-    ax.set_title("Detector retention of real data per true cluster (mean over generations; bars: std across seeds) "
-                 f"({setting(detectors)})", fontsize=10)
+    ax.set_title(
+        "Detector retention of real data per true cluster (mean over generations; bars: std across seeds) "
+        f"({setting(detectors)})",
+        fontsize=10,
+    )
     ax.legend(frameon=False, fontsize=8.5, loc="upper left", bbox_to_anchor=(1.01, 1))
     ax.grid(axis="y", alpha=0.3)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -398,7 +632,11 @@ def figure_d(conditions, config, out):
 def real_used(runs):
     """Mean total real points per run: in training sets (incl. generation 0) and for training a detector."""
     train = np.mean([r["metrics"]["real_samples_used"][-1] for r in runs])
-    det = np.mean([r["metrics"]["detector_real_used"][-1] for r in runs]) if "detector_real_used" in runs[0]["metrics"] else 0.0
+    det = (
+        np.mean([r["metrics"]["detector_real_used"][-1] for r in runs])
+        if "detector_real_used" in runs[0]["metrics"]
+        else 0.0
+    )
     return float(train), float(det)
 
 
@@ -413,12 +651,26 @@ def figure_e(conditions, config, out, threshold):
             label, color, _ = style(name)
             train, det = real_used(runs)
             G = int(runs[0]["metrics"]["generation"][-1])
-            final = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / config.weights[k]
+            final = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1 :].mean(axis=1)) / config.weights[k]
             alive = sum(extinction(r["metrics"][f"share_{k}"], threshold) is None for r in runs)
-            ax.scatter((train + det) / 1000, final, color=color, s=60, label=label, edgecolor="black", lw=0.5,
-                       marker="D" if det else "o", zorder=3)
-            ax.annotate(f"{alive}/{len(runs)}", ((train + det) / 1000, final), textcoords="offset points",
-                        xytext=(6, 4), fontsize=8)
+            ax.scatter(
+                (train + det) / 1000,
+                final,
+                color=color,
+                s=60,
+                label=label,
+                edgecolor="black",
+                lw=0.5,
+                marker="D" if det else "o",
+                zorder=3,
+            )
+            ax.annotate(
+                f"{alive}/{len(runs)}",
+                ((train + det) / 1000, final),
+                textcoords="offset points",
+                xytext=(6, 4),
+                fontsize=8,
+            )
         ax.axhline(1.0, color="gray", lw=0.8)
         ax.set_title(f"{cluster_title(config, k)}; label = seeds never extinct")
         ax.set_xlabel("total real points used per run (thousands; diamonds include detector training data)")
@@ -437,7 +689,7 @@ def log_deviation(runs, k, w, G):
     """Per seed: median over generations G//2+1..G of |log(share / true weight)|, with share / true weight floored at
     LOG_DEV_FLOOR. 0 = exactly as common as in reality; under- and over-representation count alike (log 2 = 0.69 for
     half or double the true weight)."""
-    ratio = np.maximum(stack(runs, f"share_{k}")[:, G // 2 + 1:] / w, LOG_DEV_FLOOR)
+    ratio = np.maximum(stack(runs, f"share_{k}")[:, G // 2 + 1 :] / w, LOG_DEV_FLOOR)
     return np.median(np.abs(np.log(ratio)), axis=1)
 
 
@@ -447,8 +699,16 @@ def mark_over(ax, level=OVER_REPRESENTED):
     if hi > level:
         ax.axhspan(level, hi, color="#d62728", alpha=0.07, lw=0)
         ax.axhline(level, color="#d62728", lw=0.8, ls="--")
-        ax.text(0.99, level, f" over-represented (> {level:g}x)", transform=ax.get_yaxis_transform(), ha="right",
-                va="bottom", fontsize=7.5, color="#d62728")
+        ax.text(
+            0.99,
+            level,
+            f" over-represented (> {level:g}x)",
+            transform=ax.get_yaxis_transform(),
+            ha="right",
+            va="bottom",
+            fontsize=7.5,
+            color="#d62728",
+        )
     ax.set_ylim(lo, hi)
 
 
@@ -489,15 +749,17 @@ def summary_table(conditions, config, hl, ex, out, quality=False, bank=False, me
             # the share of generations 1..G in which the cluster is below the extinction threshold.
             row[f"gens_extinct_{k}"] = f"{np.mean(stack(runs, f'share_{k}')[:, 1:] < ex):.2f}"
             # Robust to one-generation dips: per seed, mean share / true weight over the second half of the run.
-            late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
+            late = stack(runs, f"share_{k}")[:, G // 2 + 1 :].mean(axis=1) / w
             row[f"late_share_{k}"] = f"{np.median(late):.2f}"
             if bank:
                 row[f"log_dev_{k}"] = f"{np.median(log_deviation(runs, k, w, G)):.2f}"
             if quality:
                 eq = stack(runs, f"share_{k}")[:, -EQUILIBRIUM_GENERATIONS:].mean(axis=1) / w
-                row[f"equilibrium_share_{k}"] = (f"{np.median(eq):.2f} [{np.percentile(eq, 25):.2f}, "
-                                                 f"{np.percentile(eq, 75):.2f}]" if median_equilibrium
-                                                 else f"{np.mean(eq):.2f} ± {np.std(eq):.2f}")
+                row[f"equilibrium_share_{k}"] = (
+                    f"{np.median(eq):.2f} [{np.percentile(eq, 25):.2f}, {np.percentile(eq, 75):.2f}]"
+                    if median_equilibrium
+                    else f"{np.mean(eq):.2f} ± {np.std(eq):.2f}"
+                )
         w2 = stack(runs, "wasserstein2")[:, -1]
         row["final_w2"] = f"{np.mean(w2):.2f} ± {np.std(w2):.2f}"
         if quality:
@@ -523,8 +785,10 @@ def summary_table(conditions, config, hl, ex, out, quality=False, bank=False, me
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"Summary: median (mean of non-censored; censored seeds); half-life uses share / true weight <= {hl:g}, "
-          f"extinction share < {ex:g}")
+    print(
+        f"Summary: median (mean of non-censored; censored seeds); half-life uses share / true weight <= {hl:g}, "
+        f"extinction share < {ex:g}"
+    )
     widths = {k: max(len(k), *(len(str(r[k])) for r in rows)) for k in rows[0]}
     print("  ".join(k.ljust(widths[k]) for k in widths))
     for r in rows:
@@ -572,16 +836,31 @@ def figure_filter_retention(conditions, config, out):
     fig, ax = plt.subplots(figsize=(11, 4.8))
     for i, (name, ret) in enumerate(table.items()):
         label, color, _ = style(name)
-        ax.bar(x - 0.4 + width * (i + 0.5), [ret[c][0] for c in cats], width, yerr=[ret[c][1] for c in cats],
-               color=color, label=label, capsize=2, error_kw={"lw": 0.8})
-    names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
-             if c.startswith("cluster") else "off-\ndistribution" for c in cats]
+        ax.bar(
+            x - 0.4 + width * (i + 0.5),
+            [ret[c][0] for c in cats],
+            width,
+            yerr=[ret[c][1] for c in cats],
+            color=color,
+            label=label,
+            capsize=2,
+            error_kw={"lw": 0.8},
+        )
+    names = [
+        f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
+        if c.startswith("cluster")
+        else "off-\ndistribution"
+        for c in cats
+    ]
     ax.set_xticks(x)
     ax.set_xticklabels(names)  # set_xticks(x, labels) needs matplotlib >= 3.5
     ax.set_ylabel("share of candidates kept by the filter")
     ax.set_ylim(0, 1.05)
-    ax.set_title("Quality-filter retention per true cluster (mean over generations; bars: std across seeds) "
-                 f"({setting(filters)})", fontsize=10)
+    ax.set_title(
+        "Quality-filter retention per true cluster (mean over generations; bars: std across seeds) "
+        f"({setting(filters)})",
+        fontsize=10,
+    )
     ax.legend(frameon=False, fontsize=8.5, loc="upper left", bbox_to_anchor=(1.01, 1))
     ax.grid(axis="y", alpha=0.3)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -613,16 +892,38 @@ def figure_tradeoff(conditions, config, out):
             G = int(runs[0]["metrics"]["generation"][-1])
             q = stack(runs, col)[:, -1]
             for k in rare:
-                late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / config.weights[k]
-                ax.errorbar(late + offsets[name], np.mean(q), yerr=np.std(q), color=color, marker=markers[k], ms=7,
-                            mec="black", mew=0.5, lw=0.8, capsize=2, label=label if k == rare[0] else None, zorder=3)
+                late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1 :].mean(axis=1)) / config.weights[k]
+                ax.errorbar(
+                    late + offsets[name],
+                    np.mean(q),
+                    yerr=np.std(q),
+                    color=color,
+                    marker=markers[k],
+                    ms=7,
+                    mec="black",
+                    mew=0.5,
+                    lw=0.8,
+                    capsize=2,
+                    label=label if k == rare[0] else None,
+                    zorder=3,
+                )
         floor = np.mean([quality_floor(runs, col) for runs in measured.values()])
         ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)))
-        ax.annotate(f"real data ({floor:.2f})", (0.3, floor), xycoords=("axes fraction", "data"), ha="left",
-                    va="bottom", fontsize=9, xytext=(0, 2), textcoords="offset points")
+        ax.annotate(
+            f"real data ({floor:.2f})",
+            (0.3, floor),
+            xycoords=("axes fraction", "data"),
+            ha="left",
+            va="bottom",
+            fontsize=9,
+            xytext=(0, 2),
+            textcoords="offset points",
+        )
         ax.axvline(1.0, color="gray", lw=0.8)
-        ax.set_xlabel(f"late share / true weight (generations {G // 2 + 1}-{G}, mean per seed, median across seeds;\n"
-                      "points shifted horizontally per condition for visibility)")
+        ax.set_xlabel(
+            f"late share / true weight (generations {G // 2 + 1}-{G}, mean per seed, median across seeds;\n"
+            "points shifted horizontally per condition for visibility)"
+        )
         ax.set_ylabel(f"final {label_q}\n(generation {G}, mean ± std across seeds)")
         ax.set_xlim(-0.08, 1.08)
         ax.grid(alpha=0.3)
@@ -630,12 +931,20 @@ def figure_tradeoff(conditions, config, out):
     axes[0].set_title("true log-likelihood vs rare-data preservation", fontsize=10)
     axes[1].set_title("coverage vs rare-data preservation", fontsize=10)
     handles, labels = axes[0].get_legend_handles_labels()
-    shape = [plt.Line2D([], [], color="gray", marker=markers[k], ls="", mec="black", mew=0.5,
-                        label=cluster_title(config, k)) for k in rare]
+    shape = [
+        plt.Line2D([], [], color="gray", marker=markers[k], ls="", mec="black", mew=0.5, label=cluster_title(config, k))
+        for k in rare
+    ]
     fig.suptitle(f"Quality vs rare-data preservation ({setting(measured)})")
     fig.tight_layout(rect=(0, 0.14, 1, 1), w_pad=3)
-    fig.legend(handles + shape, labels + [h.get_label() for h in shape], loc="lower center",
-               ncol=(len(labels) + len(shape) + 2) // 3, frameon=False, fontsize=8.5)
+    fig.legend(
+        handles + shape,
+        labels + [h.get_label() for h in shape],
+        loc="lower center",
+        ncol=(len(labels) + len(shape) + 2) // 3,
+        frameon=False,
+        fontsize=8.5,
+    )
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
 
@@ -652,8 +961,14 @@ def figure_density_coverage(conditions, out):
             label, color, ls = style(name)
             v = stack(runs, col)
             ok = ~np.all(np.isnan(v), axis=0)
-            ax.plot(runs[0]["metrics"]["generation"][ok], np.nanmedian(v[:, ok], axis=0), color=color, ls=ls, lw=1.6,
-                    label=label)
+            ax.plot(
+                runs[0]["metrics"]["generation"][ok],
+                np.nanmedian(v[:, ok], axis=0),
+                color=color,
+                ls=ls,
+                lw=1.6,
+                label=label,
+            )
         floor = np.mean([quality_floor(runs, col) for runs in measured.values()])
         ax.axhline(floor, color="black", lw=1, ls=(0, (1, 3)), label=f"fresh real data ({floor:.3f})")
         ax.set_xlabel("generation")
@@ -680,8 +995,10 @@ def filter_retention_table(table, out):
         for name, ret in table.items():
             writer.writerow([name] + [f"{ret[c][0]:.3f}" for c in cats])
     print("Filter retention (share of candidates kept, per true cluster; last column: off-distribution):")
-    print("condition".ljust(32) + "".join(c.replace("cluster ", "c").replace("off-distribution", "off").ljust(8)
-                                          for c in cats))
+    print(
+        "condition".ljust(32)
+        + "".join(c.replace("cluster ", "c").replace("off-distribution", "off").ljust(8) for c in cats)
+    )
     for name, ret in table.items():
         print(name.ljust(32) + "".join(f"{ret[c][0]:.3f}".ljust(8) for c in cats))
 
@@ -702,8 +1019,10 @@ def noise_floor_table(conditions, out):
 
 def main_exp4(conditions, config, args, hl, ex, rarest_two):
     """Experiment 4 figures and tables."""
-    note = ("1% cluster: the six filter-only curves fall at generation 1 (keep 0.9 to 0.05, the others to 0) and "
-            "overlap; 3% cluster: five overlap at 0 (all but keep 0.9).")
+    note = (
+        "1% cluster: the six filter-only curves fall at generation 1 (keep 0.9 to 0.05, the others to 0) and "
+        "overlap; 3% cluster: five overlap at 0 (all but keep 0.9)."
+    )
     figure_a(conditions, config, args.figures / "fig_a_survival.png", ex, rarest_two, note=note)
     figure_a(conditions, config, args.figures / "fig_a_presence.png", ex, rarest_two, presence=True, note=note)
     figure_b(conditions, config, args.figures / "fig_b_shares.png", hl)
@@ -715,8 +1034,9 @@ def main_exp4(conditions, config, args, hl, ex, rarest_two):
     summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True)
     filter_retention_table(table, args.results / "retention.csv")
     noise_floor_table(conditions, args.results / "noise_floor.csv")
-    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'retention.csv'} and "
-          f"{args.results / 'noise_floor.csv'}")
+    print(
+        f"Saved {args.results / 'summary.csv'}, {args.results / 'retention.csv'} and {args.results / 'noise_floor.csv'}"
+    )
 
 
 def rare_by_weight(config):
@@ -734,14 +1054,16 @@ def figure_anchoring(conditions, config, out):
         return
     rare = rare_by_weight(config)
     fig, axes = plt.subplots(2, len(rare), figsize=(5.2 * len(rare), 7.6), sharex=True)
-    for row, (prefix, what) in enumerate((("retrieved_comp", "retrieved bank points"),
-                                          ("anchored_comp", "anchored training points"))):
+    for row, (prefix, what) in enumerate(
+        (("retrieved_comp", "retrieved bank points"), ("anchored_comp", "anchored training points"))
+    ):
         for ax, k in zip(axes[row], rare):
             for name, runs in anchored.items():
                 label, color, ls = style(name)
                 v = stack(runs, f"{prefix}_{k}")[:, 1:] / config.weights[k]
-                ax.plot(runs[0]["metrics"]["generation"][1:], np.median(v, axis=0), color=color, ls=ls, lw=1.6,
-                        label=label)
+                ax.plot(
+                    runs[0]["metrics"]["generation"][1:], np.median(v, axis=0), color=color, ls=ls, lw=1.6, label=label
+                )
             ax.axhline(1.0, color="gray", lw=0.8)
             ax.set_title(f"{cluster_title(config, k)}: {what}", fontsize=10)
             ax.set_ylim(bottom=0)
@@ -751,9 +1073,12 @@ def figure_anchoring(conditions, config, out):
     for ax in axes[-1]:
         ax.set_xlabel("generation")
     handles, labels = axes[0][0].get_legend_handles_labels()
-    fig.suptitle(f"What retrieval brings into the training set ({setting(anchored)})\nUniform: bank points drawn "
-                 "uniformly; query: bank point nearest to a model sample. 1.0 = as common as in reality; above 1 = "
-                 "over-represented (shaded above 1.5).", fontsize=11)
+    fig.suptitle(
+        f"What retrieval brings into the training set ({setting(anchored)})\nUniform: bank points drawn "
+        "uniformly; query: bank point nearest to a model sample. 1.0 = as common as in reality; above 1 = "
+        "over-represented (shaded above 1.5).",
+        fontsize=11,
+    )
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False, fontsize=9)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -795,8 +1120,11 @@ def figure_extinction(conditions, config, out, hl, ex):
     for ax in axes:
         ax.grid(axis="x", alpha=0.3)
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.suptitle(f"Half-life and extinction of the rare clusters ({setting(conditions)}); half-life: share / true "
-                 f"weight <= {hl:g}", fontsize=11)
+    fig.suptitle(
+        f"Half-life and extinction of the rare clusters ({setting(conditions)}); half-life: share / true "
+        f"weight <= {hl:g}",
+        fontsize=11,
+    )
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.legend(handles, labels, loc="lower center", ncol=len(labels), frameon=False)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -811,7 +1139,7 @@ RESULTS_ROOT = "results"
 def at_root(folder):
     """A default condition folder ("results/...") under RESULTS_ROOT, relative to the repository root."""
     folder = str(folder)
-    return Path(RESULTS_ROOT + folder[len("results"):] if folder.startswith("results/") else folder)
+    return Path(RESULTS_ROOT + folder[len("results") :] if folder.startswith("results/") else folder)
 
 
 def load_reference_points(config):
@@ -845,7 +1173,7 @@ def figure_real_data(conditions, config, out, metric="log_dev"):
         if metric == "log_dev":
             late = float(np.median(log_deviation(runs, k, w, G)))
         else:
-            late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1)) / w
+            late = np.median(stack(runs, f"share_{k}")[:, G // 2 + 1 :].mean(axis=1)) / w
         new, _ = reused_and_new_real(name, runs)
         return float(runs[0]["metrics"]["real_samples_used"][0]) + new, late
 
@@ -878,10 +1206,16 @@ def figure_real_data(conditions, config, out, metric="log_dev"):
         lo, hi = min(v for _, v in at_start), max(v for _, v in at_start)
         what = "log deviation" if metric == "log_dev" else "late share"
         values = f"{lo:.2f}" if f"{lo:.2f}" == f"{hi:.2f}" else f"{lo:.2f}-{hi:.2f}"
-        ax.annotate(f"left of 1,000: {len(at_start)} Exp 3/4 conditions without new real data\n"
-                    f"(Exp 3 x = 0 and the Exp 4 filters), {what} {values}", (x0 * 0.82, hi),
-                    textcoords="offset points", xytext=(-10, -30 if metric == "log_dev" else 22),
-                    fontsize=7, color="#555555", ha="left")
+        ax.annotate(
+            f"left of 1,000: {len(at_start)} Exp 3/4 conditions without new real data\n"
+            f"(Exp 3 x = 0 and the Exp 4 filters), {what} {values}",
+            (x0 * 0.82, hi),
+            textcoords="offset points",
+            xytext=(-10, -30 if metric == "log_dev" else 22),
+            fontsize=7,
+            color="#555555",
+            ha="left",
+        )
     ax.scatter([], [], color="white", marker="s", edgecolor="#555555", label="Experiment 3 (fresh real injection x)")
     ax.scatter([], [], color="white", marker="^", edgecolor="#555555", label="Experiment 4 (quality filtering)")
     ax.set_xscale("log")
@@ -892,18 +1226,26 @@ def figure_real_data(conditions, config, out, metric="log_dev"):
             ax.axhline(ref, color="black", lw=1, ls=":", label=f"no prevention ({ref:.2f}; 6.91 = cluster absent)")
     else:
         ax.axhline(1.0, color="gray", lw=0.8)
-    ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points\n"
-                  "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000,"
-                  " spread sideways)")
+    ax.set_xlabel(
+        "total real points used per run (log scale): 1,000 at generation 0 + new real points\n"
+        "(reused points, e.g. the retrieval bank, are not new; all retrieval and reuse conditions sit at 1,000,"
+        " spread sideways)"
+    )
     if metric == "log_dev":
-        ax.set_ylabel(f"log deviation of the {cluster_title(config, k)}: median |log(share / true weight)|,\n"
-                      "generations 51-100, median across seeds (0 = exact, lower = better)")
+        ax.set_ylabel(
+            f"log deviation of the {cluster_title(config, k)}: median |log(share / true weight)|,\n"
+            "generations 51-100, median across seeds (0 = exact, lower = better)"
+        )
         ax.set_ylim(-0.15, 7.4)
     else:
-        ax.set_ylabel(f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)")
+        ax.set_ylabel(
+            f"late share / true weight of the {cluster_title(config, k)}\n(generations 51-100, median across seeds)"
+        )
         ax.set_ylim(-0.05, Y_CAP + 0.15)
     ax.grid(alpha=0.3)
-    ax.set_title(f"Rare-data preservation vs real data used, Experiments 3, 4 and 6 ({setting(conditions)})", fontsize=10)
+    ax.set_title(
+        f"Rare-data preservation vs real data used, Experiments 3, 4 and 6 ({setting(conditions)})", fontsize=10
+    )
     ax.legend(frameon=False, fontsize=8, loc="upper left", bbox_to_anchor=(1.01, 1))
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -925,7 +1267,7 @@ def anchoring_table(conditions, folders, config, out):
             row[f"bank_count_{k}"] = f"{np.median(c):g} [{c.min()}-{c.max()}]"
         for prefix in ("retrieved_comp", "anchored_comp"):
             for k in rare:
-                v = stack(runs, f"{prefix}_{k}")[:, G // 2 + 1:].mean(axis=1) / config.weights[k]
+                v = stack(runs, f"{prefix}_{k}")[:, G // 2 + 1 :].mean(axis=1) / config.weights[k]
                 row[f"late_{prefix}_{k}"] = f"{np.median(v):.2f}"
         row["n_distinct_bank"] = f"{np.mean(stack(runs, 'n_distinct_bank')[:, 1:]):.0f}"
         rows.append(row)
@@ -935,8 +1277,10 @@ def anchoring_table(conditions, folders, config, out):
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print("Anchoring: bank points per rare cluster (median [min-max] over seeds); late (generations "
-          f"{G // 2 + 1}-{G}) share / true weight of retrieved bank points and anchored points (median over seeds)")
+    print(
+        "Anchoring: bank points per rare cluster (median [min-max] over seeds); late (generations "
+        f"{G // 2 + 1}-{G}) share / true weight of retrieved bank points and anchored points (median over seeds)"
+    )
     widths = {k: max(len(k), *(len(str(r[k])) for r in rows)) for k in rows[0]}
     print("  ".join(k.ljust(widths[k]) for k in widths))
     for r in rows:
@@ -958,8 +1302,9 @@ def main_exp6(conditions, folders, config, args, hl, ex, rarest_two):
     summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True)
     anchoring_table(conditions, folders, config, args.results / "anchoring.csv")
     noise_floor_table(conditions, args.results / "noise_floor.csv")
-    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'anchoring.csv'} and "
-          f"{args.results / 'noise_floor.csv'}")
+    print(
+        f"Saved {args.results / 'summary.csv'}, {args.results / 'anchoring.csv'} and {args.results / 'noise_floor.csv'}"
+    )
 
 
 def acceptance_summary(runs, config, generation=None):
@@ -973,8 +1318,11 @@ def acceptance_summary(runs, config, generation=None):
         v = stack(runs, col)
         per_seed = v[:, generation] if generation is not None else np.nanmean(v[:, 1:], axis=1)
         per_seed = per_seed[~np.isnan(per_seed)]
-        out[cat] = ((float(np.median(per_seed)), float(np.percentile(per_seed, 25)), float(np.percentile(per_seed, 75)))
-                    if len(per_seed) else (np.nan, np.nan, np.nan))
+        out[cat] = (
+            (float(np.median(per_seed)), float(np.percentile(per_seed, 25)), float(np.percentile(per_seed, 75)))
+            if len(per_seed)
+            else (np.nan, np.nan, np.nan)
+        )
     return out
 
 
@@ -986,8 +1334,10 @@ def figure_acceptance(conditions, config, out):
     if not verified:
         print("skip acceptance figure: no verification conditions")
         return {}
-    tables = {"all generations": {n: acceptance_summary(r, config) for n, r in verified.items()},
-              "generation 1": {n: acceptance_summary(r, config, generation=1) for n, r in verified.items()}}
+    tables = {
+        "all generations": {n: acceptance_summary(r, config) for n, r in verified.items()},
+        "generation 1": {n: acceptance_summary(r, config, generation=1) for n, r in verified.items()},
+    }
     cats = list(next(iter(tables["all generations"].values())))
     x = np.arange(len(cats))
     width = 0.8 / len(verified)
@@ -997,19 +1347,34 @@ def figure_acceptance(conditions, config, out):
             label, color, _ = style(name)
             med = np.array([acc[c][0] for c in cats])
             err = np.array([[acc[c][0] - acc[c][1] for c in cats], [acc[c][2] - acc[c][0] for c in cats]])
-            ax.bar(x - 0.4 + width * (i + 0.5), med, width, yerr=err, color=color, label=label, capsize=2,
-                   error_kw={"lw": 0.8})
+            ax.bar(
+                x - 0.4 + width * (i + 0.5),
+                med,
+                width,
+                yerr=err,
+                color=color,
+                label=label,
+                capsize=2,
+                error_kw={"lw": 0.8},
+            )
         ax.axvline(len(cats) - 2.5, color="gray", lw=0.8)
         ax.set_ylabel(f"share of candidates accepted\n({when})")
         ax.set_ylim(0, 1.05)
         ax.grid(axis="y", alpha=0.3)
-    names = [f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
-             if c.startswith("cluster") else c.replace("-", "-\n") for c in cats]
+    names = [
+        f"{c}\n(w={config.weights[int(c.split()[1])]:.3g}{', rare' if int(c.split()[1]) in config.rare_idx else ''})"
+        if c.startswith("cluster")
+        else c.replace("-", "-\n")
+        for c in cats
+    ]
     axes[1].set_xticks(x)
     axes[1].set_xticklabels(names)
-    axes[0].set_title("Verification acceptance per true cluster (bars: median across seeds, whiskers: 25-75%; top: "
-                      "mean over the generations in which the cluster had candidates, bottom: generation 1) "
-                      f"({setting(verified)})", fontsize=10)
+    axes[0].set_title(
+        "Verification acceptance per true cluster (bars: median across seeds, whiskers: 25-75%; top: "
+        "mean over the generations in which the cluster had candidates, bottom: generation 1) "
+        f"({setting(verified)})",
+        fontsize=10,
+    )
     axes[0].legend(frameon=False, fontsize=8.5, loc="upper left", bbox_to_anchor=(1.01, 1))
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -1029,8 +1394,10 @@ def acceptance_table(tables, out):
                 writer.writerow([name, when] + [f"{acc[c][0]:.3f}" for c in cats])
     for when, table in tables.items():
         print(f"Acceptance per true cluster ({when}; median across seeds; last columns: off-distribution, overall):")
-        print("condition".ljust(48) + "".join(c.replace("cluster ", "c").replace("off-distribution", "off")[:7].ljust(8)
-                                              for c in cats))
+        print(
+            "condition".ljust(48)
+            + "".join(c.replace("cluster ", "c").replace("off-distribution", "off")[:7].ljust(8) for c in cats)
+        )
         for name, acc in table.items():
             print(name.ljust(48) + "".join(f"{acc[c][0]:.3f}".ljust(8) for c in cats))
 
@@ -1040,9 +1407,12 @@ def figure_verifier_coverage(conditions, folders, config, out, ex):
     extinct drawn at G + 5) and generation-1 acceptance (bottom) of the rarest cluster against the number of its points in the original training set
     (= summed over the verifiers' disjoint parts; left) and against the number of verifiers with a fitted mean within
     3 true std of it (right)."""
-    fixed = {name: runs for name, runs in conditions.items()
-             if (folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").exists()
-             and "verifier_counts" in json.loads((folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").read_text())}
+    fixed = {
+        name: runs
+        for name, runs in conditions.items()
+        if (folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").exists()
+        and "verifier_counts" in json.loads((folders[name] / f"seed{runs[0]['seed']}" / "run_info.json").read_text())
+    }
     if not fixed:
         print("skip verifier coverage figure: no fixed-verifier conditions")
         return
@@ -1056,14 +1426,22 @@ def figure_verifier_coverage(conditions, folders, config, out, ex):
         infos = [json.loads((folders[name] / f"seed{r['seed']}" / "run_info.json").read_text()) for r in runs]
         points = np.array([sum(part[k] for part in i["verifier_counts"]) for i in infos])
         covering = np.array([sum(c[k] for c in i["verifier_covers"]) for i in infos])
-        late = stack(runs, f"share_{k}")[:, G // 2 + 1:].mean(axis=1) / w
+        late = stack(runs, f"share_{k}")[:, G // 2 + 1 :].mean(axis=1) / w
         ext = np.array([extinction(r["metrics"][f"share_{k}"], ex) for r in runs], dtype=object)
         ext = np.array([G + 5 if e is None else e for e in ext], dtype=float)
         accept1 = stack(runs, f"accept_rate_{k}")[:, 1]
         for col, xv in enumerate((points, covering)):
             for row, yv in enumerate((late, ext, accept1)):
-                axes[row][col].scatter(xv + offsets[name], yv, color=color, s=28, edgecolor="black", lw=0.4,
-                                       label=label if (row, col) == (0, 0) else None, zorder=3)
+                axes[row][col].scatter(
+                    xv + offsets[name],
+                    yv,
+                    color=color,
+                    s=28,
+                    edgecolor="black",
+                    lw=0.4,
+                    label=label if (row, col) == (0, 0) else None,
+                    zorder=3,
+                )
     axes[0][0].set_ylabel(f"late share / true weight\n(generations {G // 2 + 1}-{G}, mean per seed)")
     axes[1][0].set_ylabel(f"extinction generation (share < {ex:g};\nnever extinct drawn at {G + 5})")
     axes[2][0].set_ylabel(f"share of the {w:.0%} cluster's candidates\naccepted in generation 1")
@@ -1073,8 +1451,11 @@ def figure_verifier_coverage(conditions, folders, config, out, ex):
         ax.grid(alpha=0.3)
     for ax in axes[1]:
         ax.axhline(G + 5, color="gray", lw=0.8, ls=":")
-    fig.suptitle(f"What fixed verifiers know about the {w:.0%} cluster, one point per seed ({setting(fixed)}); points "
-                 "shifted horizontally per condition", fontsize=11)
+    fig.suptitle(
+        f"What fixed verifiers know about the {w:.0%} cluster, one point per seed ({setting(fixed)}); points "
+        "shifted horizontally per condition",
+        fontsize=11,
+    )
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     handles, labels = axes[0][0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=3, frameon=False, fontsize=9)
@@ -1095,41 +1476,63 @@ def main_exp5(conditions, folders, config, args, hl, ex, rarest_two):
     figure_c(conditions, args.figures / "fig_e_wasserstein.png", train_floor=True)
     figure_verifier_coverage(conditions, folders, config, args.figures / "fig_f_verifier_coverage.png", ex)
     print(f"Saved figures to {args.figures}")
-    summary_table(conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True,
-                  median_equilibrium=True)
+    summary_table(
+        conditions, config, hl, ex, args.results / "summary.csv", quality=True, bank=True, median_equilibrium=True
+    )
     acceptance_table(tables, args.results / "acceptance.csv")
     noise_floor_table(conditions, args.results / "noise_floor.csv")
-    print(f"Saved {args.results / 'summary.csv'}, {args.results / 'acceptance.csv'} and "
-          f"{args.results / 'noise_floor.csv'}")
+    print(
+        f"Saved {args.results / 'summary.csv'}, {args.results / 'acceptance.csv'} and "
+        f"{args.results / 'noise_floor.csv'}"
+    )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--experiment", choices=("exp2", "exp4", "exp5", "exp6"), default="exp2",
-                        help="default conditions and folders: exp2 (provenance), exp4 (quality filtering), exp5 "
-                             "(multi-agent verification) or exp6 (retrieval anchoring)")
-    parser.add_argument("--conditions", nargs="+", default=None, metavar="NAME=FOLDER",
-                        help="conditions to compare (default: the experiment's conditions that have results)")
+    parser.add_argument(
+        "--experiment",
+        choices=("exp2", "exp4", "exp5", "exp6"),
+        default="exp2",
+        help="default conditions and folders: exp2 (provenance), exp4 (quality filtering), exp5 "
+        "(multi-agent verification) or exp6 (retrieval anchoring)",
+    )
+    parser.add_argument(
+        "--conditions",
+        nargs="+",
+        default=None,
+        metavar="NAME=FOLDER",
+        help="conditions to compare (default: the experiment's conditions that have results)",
+    )
     parser.add_argument("--results", type=Path, default=None, help="where summary.csv and retention.csv go")
-    parser.add_argument("--figures", type=Path, default=None, help="default: figures_final/exp2_provenance or exp4_quality")
+    parser.add_argument(
+        "--figures", type=Path, default=None, help="default: figures_final/exp2_provenance or exp4_quality"
+    )
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD)
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD)
-    parser.add_argument("--root", default="results_final",
-                        help="results root that replaces results/ in the default condition folders, the reference "
-                             "points and the default --results (e.g. results_final)")
+    parser.add_argument(
+        "--root",
+        default="results_final",
+        help="results root that replaces results/ in the default condition folders, the reference "
+        "points and the default --results (e.g. results_final)",
+    )
     parser.add_argument("--figures-root", default="figures_final", help="figures root for the default --figures")
     args = parser.parse_args()
     global RESULTS_ROOT
     RESULTS_ROOT = args.root
-    results, folder, default = {"exp2": (RESULTS, "exp2_provenance", CONDITIONS),
-                                "exp4": (EXP4_RESULTS, "exp4_quality", EXP4_CONDITIONS),
-                                "exp5": (EXP5_RESULTS, "exp5_verification", EXP5_CONDITIONS),
-                                "exp6": (EXP6_RESULTS, "exp6_retrieval", EXP6_CONDITIONS)}[args.experiment]
+    results, folder, default = {
+        "exp2": (RESULTS, "exp2_provenance", CONDITIONS),
+        "exp4": (EXP4_RESULTS, "exp4_quality", EXP4_CONDITIONS),
+        "exp5": (EXP5_RESULTS, "exp5_verification", EXP5_CONDITIONS),
+        "exp6": (EXP6_RESULTS, "exp6_retrieval", EXP6_CONDITIONS),
+    }[args.experiment]
     args.results = args.results or ROOT / at_root(results.relative_to(ROOT))
     args.figures = args.figures or ROOT / args.figures_root / folder
 
-    pairs = ([(c.split("=", 1)[0], Path(c.split("=", 1)[1])) for c in args.conditions] if args.conditions
-             else [(name, at_root(folder)) for name, folder, *_ in default])
+    pairs = (
+        [(c.split("=", 1)[0], Path(c.split("=", 1)[1])) for c in args.conditions]
+        if args.conditions
+        else [(name, at_root(folder)) for name, folder, *_ in default]
+    )
     conditions = load_conditions(pairs)
     config = GMMConfig.from_dict(next(iter(conditions.values()))[0]["samples"])
     hl, ex = args.half_life_threshold, args.extinction_threshold

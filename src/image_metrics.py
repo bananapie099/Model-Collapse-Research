@@ -32,8 +32,12 @@ def class_shares(labels, config):
         return np.nan, np.nan, np.full(K, np.nan), np.nan
     on = labels[labels != OFF_DISTRIBUTION]
     per_class = np.bincount(on, minlength=K) / labels.size
-    return (float(per_class[list(config.rare_idx)].sum()), float(per_class[list(config.typical_idx)].sum()),
-            per_class, 1.0 - on.size / labels.size)
+    return (
+        float(per_class[list(config.rare_idx)].sum()),
+        float(per_class[list(config.typical_idx)].sum()),
+        per_class,
+        1.0 - on.size / labels.size,
+    )
 
 
 def gaussian_stats(feats):

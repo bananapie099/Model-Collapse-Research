@@ -43,8 +43,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import MaxNLocator  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -116,6 +116,7 @@ def col_or_nan(runs, col):
 
 # ------------------------------------------------------------------------------------------------ tables
 
+
 def acceptance_table(conds, out):
     """acceptance.csv: per condition and class, generation 1 and the mean over all generations (median over seeds)."""
     rows = []
@@ -129,12 +130,19 @@ def acceptance_table(conds, out):
             v = col_or_nan(runs, col)[:, 1:]
             with np.errstate(all="ignore"):
                 per_seed_mean = np.nanmean(v, axis=1)
-            rows.append({"condition": key, "folder": runs[0]["dir"].parent.name,
-                         "class": c, "name": CLASS_NAMES[c] if isinstance(c, int) else c,
-                         "generation_1": f"{np.nanmedian(v[:, 0]):.3f}" if np.any(np.isfinite(v[:, 0])) else "",
-                         "all_generations": (f"{np.nanmedian(per_seed_mean):.3f}" if np.any(np.isfinite(per_seed_mean))
-                                             else ""),
-                         "seeds": len(runs)})
+            rows.append(
+                {
+                    "condition": key,
+                    "folder": runs[0]["dir"].parent.name,
+                    "class": c,
+                    "name": CLASS_NAMES[c] if isinstance(c, int) else c,
+                    "generation_1": f"{np.nanmedian(v[:, 0]):.3f}" if np.any(np.isfinite(v[:, 0])) else "",
+                    "all_generations": (
+                        f"{np.nanmedian(per_seed_mean):.3f}" if np.any(np.isfinite(per_seed_mean)) else ""
+                    ),
+                    "seeds": len(runs),
+                }
+            )
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -149,8 +157,11 @@ def summary_table(conds, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRE
         late_from = G // 2 + 1
         final = {c: np.median(stack(runs, c)[:, -1]) for c in ("fid", "coverage", "density", "mean_confidence")}
         new_real = np.median(stack(runs, "new_real_used")[:, -1])
-        reused = np.median(np.nansum(col_or_nan(runs, "reused_real_verifiers")[:, 1:2], axis=1)) if key in VERIFICATION \
+        reused = (
+            np.median(np.nansum(col_or_nan(runs, "reused_real_verifiers")[:, 1:2], axis=1))
+            if key in VERIFICATION
             else np.median(stack(runs, "reused_real_used")[:, -1])
+        )
         cand = np.median(np.nansum(col_or_nan(runs, "n_candidates")[:, 1:], axis=1))
         cap = int(np.nansum(col_or_nan(runs, "cap_reached")[:, 1:]))
         for k in rare_panels(config) + ["typical"]:
@@ -162,26 +173,34 @@ def summary_table(conds, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRE
             eq = quartiles(equilibrium(runs, k, config))
             with np.errstate(divide="ignore", invalid="ignore"):
                 rel = share / share[:, :1]
-            rows.append({
-                "condition": key, "label": STYLE[key][0], "class": k,
-                "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
-                "true_weight": f"{config.weights[list(config.typical_idx)].sum() if k == 'typical' else config.weights[k]:g}",
-                "seeds": len(runs),
-                "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
-                "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
-                "never_extinct": f"{sum(f is None for f in firsts)}/{len(runs)}",
-                "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
-                f"late_share_gen{late_from}_{G}": f"{np.median(v[:, late_from:].mean(axis=1)):.2f}",
-                f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
-                f"log_dev_gen{late_from}_{G}": f"{np.median(log_deviation(runs, k, config)):.2f}",
-                f"equilibrium_last{EQUILIBRIUM_WINDOW}": f"{eq[1]:.2f}",
-                "equilibrium_q25": f"{eq[0]:.2f}", "equilibrium_q75": f"{eq[2]:.2f}",
-                "new_real_used": f"{new_real:.0f}", "reused_real": f"{reused:.0f}",
-                "candidates_drawn": f"{cand:.0f}" if key in VERIFICATION else "",
-                "cap_reached_generations": cap if key in VERIFICATION else "",
-                "final_fid": f"{final['fid']:.2f}", "final_coverage": f"{final['coverage']:.3f}",
-                "final_density": f"{final['density']:.3f}", "final_confidence": f"{final['mean_confidence']:.3f}",
-            })
+            rows.append(
+                {
+                    "condition": key,
+                    "label": STYLE[key][0],
+                    "class": k,
+                    "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
+                    "true_weight": f"{config.weights[list(config.typical_idx)].sum() if k == 'typical' else config.weights[k]:g}",
+                    "seeds": len(runs),
+                    "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
+                    "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
+                    "never_extinct": f"{sum(f is None for f in firsts)}/{len(runs)}",
+                    "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
+                    f"late_share_gen{late_from}_{G}": f"{np.median(v[:, late_from:].mean(axis=1)):.2f}",
+                    f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
+                    f"log_dev_gen{late_from}_{G}": f"{np.median(log_deviation(runs, k, config)):.2f}",
+                    f"equilibrium_last{EQUILIBRIUM_WINDOW}": f"{eq[1]:.2f}",
+                    "equilibrium_q25": f"{eq[0]:.2f}",
+                    "equilibrium_q75": f"{eq[2]:.2f}",
+                    "new_real_used": f"{new_real:.0f}",
+                    "reused_real": f"{reused:.0f}",
+                    "candidates_drawn": f"{cand:.0f}" if key in VERIFICATION else "",
+                    "cap_reached_generations": cap if key in VERIFICATION else "",
+                    "final_fid": f"{final['fid']:.2f}",
+                    "final_coverage": f"{final['coverage']:.3f}",
+                    "final_density": f"{final['density']:.3f}",
+                    "final_confidence": f"{final['mean_confidence']:.3f}",
+                }
+            )
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
@@ -194,6 +213,7 @@ def summary_table(conds, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRE
 
 
 # ------------------------------------------------------------------------------------------------ figures
+
 
 def _finish(fig, out):
     fig.tight_layout()
@@ -208,8 +228,9 @@ def _legend_below(fig, axes, ncol=4):
 
 def figure_survival(conds, config, out, ex=EXTINCTION_THRESHOLD):
     classes = [k for k in rare_panels(config) if config.weights[k] <= 0.03]  # Bag, Trouser
-    fig, axes = plt.subplots(2, len(classes), figsize=(5.2 * len(classes), 7.2), sharex=True, sharey=True,
-                             squeeze=False)
+    fig, axes = plt.subplots(
+        2, len(classes), figsize=(5.2 * len(classes), 7.2), sharex=True, sharey=True, squeeze=False
+    )
     for j, k in enumerate(classes):
         for i, (key, runs) in enumerate(conds.items()):
             label, color, ls = STYLE[key]
@@ -232,8 +253,11 @@ def figure_survival(conds, config, out, ex=EXTINCTION_THRESHOLD):
         ax.grid(alpha=0.25)
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     _legend_below(fig, axes, ncol=3)
-    fig.suptitle(f"Multi-agent verification: survival and presence of the rarest classes (extinct / absent: share < "
-                 f"{ex:g}; {setting(conds)})", fontsize=10)
+    fig.suptitle(
+        f"Multi-agent verification: survival and presence of the rarest classes (extinct / absent: share < "
+        f"{ex:g}; {setting(conds)})",
+        fontsize=10,
+    )
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -248,7 +272,7 @@ def figure_shares(conds, config, reference, out):
             v = norm(runs, k, config)
             ax.plot(np.arange(v.shape[1]), np.median(v, axis=0), color=color, ls=ls, lw=1.8, label=label)
         ref = reference["share_over_weight"][k]
-        ax.axhline(ref, color=REF_COLOR, ls=":", lw=1.2, label=f"perfect model reference")
+        ax.axhline(ref, color=REF_COLOR, ls=":", lw=1.2, label="perfect model reference")
         ax.set_title(class_title(config, k), fontsize=10)
         ax.set_xlabel("generation")
         ax.xaxis.set_major_locator(MaxNLocator(integer=True))
@@ -268,9 +292,14 @@ def figure_acceptance(conds, out):
     names = [CLASS_NAMES[c] if c != OFF else "off distribution" for c in classes]
     fig, axes = plt.subplots(3, 1, figsize=(11, 10.5))
     width = 0.8 / max(len(keys), 1)
-    for ax, gen1, title in ((axes[0], True, "generation 1 (first verification, samples of the first VAE)"),
-                            (axes[1], False, "mean over all generations (per seed, generations with candidates of "
-                                             "the class; median over seeds)")):
+    for ax, gen1, title in (
+        (axes[0], True, "generation 1 (first verification, samples of the first VAE)"),
+        (
+            axes[1],
+            False,
+            "mean over all generations (per seed, generations with candidates of the class; median over seeds)",
+        ),
+    ):
         for i, key in enumerate(keys):
             label, color, ls = STYLE[key]
             vals = []
@@ -279,8 +308,17 @@ def figure_acceptance(conds, out):
                 with np.errstate(all="ignore"):
                     vals.append(np.nanmedian(v[:, 0]) if gen1 else np.nanmedian(np.nanmean(v, axis=1)))
             pos = np.arange(len(classes)) + (i - (len(keys) - 1) / 2) * width
-            ax.bar(pos, vals, width * 0.9, color=color, alpha=0.85 if ls == "-" else 0.45,
-                   hatch="//" if ls != "-" else None, edgecolor="white", lw=0.5, label=label)
+            ax.bar(
+                pos,
+                vals,
+                width * 0.9,
+                color=color,
+                alpha=0.85 if ls == "-" else 0.45,
+                hatch="//" if ls != "-" else None,
+                edgecolor="white",
+                lw=0.5,
+                label=label,
+            )
         ax.set_xticks(range(len(classes)))
         ax.set_xticklabels(names, fontsize=8)
         for t, c in zip(ax.get_xticklabels(), classes):
@@ -294,16 +332,18 @@ def figure_acceptance(conds, out):
         label, color, ls = STYLE[key]
         v = col_or_nan(conds[key], "accept_rate")
         g = np.arange(v.shape[1])
-        axes[2].plot(g[1:], np.nanmedian(v[:, 1:], axis=0), color=color, ls=ls, lw=1.8, marker="o", ms=3,
-                     label=label)
+        axes[2].plot(g[1:], np.nanmedian(v[:, 1:], axis=0), color=color, ls=ls, lw=1.8, marker="o", ms=3, label=label)
     axes[2].set_xlabel("generation (whose training set was verified)")
     axes[2].set_ylabel("overall acceptance (median over seeds)")
     axes[2].xaxis.set_major_locator(MaxNLocator(integer=True))
     axes[2].set_title("overall acceptance over generations", fontsize=10)
     axes[2].grid(alpha=0.25)
     _legend_below(fig, axes, ncol=len(keys))
-    fig.suptitle(f"Multi-agent verification: acceptance per class\n(classes as labelled by the evaluation classifier; "
-                 f"rare classes in bold; {setting(conds)})", fontsize=10)
+    fig.suptitle(
+        f"Multi-agent verification: acceptance per class\n(classes as labelled by the evaluation classifier; "
+        f"rare classes in bold; {setting(conds)})",
+        fontsize=10,
+    )
     fig.tight_layout(rect=(0, 0.04, 1, 1))
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -313,24 +353,29 @@ def figure_quality_vs_rare(conds, config, out):
     late = {}
     for key, runs in conds.items():
         G = int(runs[0]["metrics"]["generation"][-1])
-        late[key] = {k: float(np.median(norm(runs, k, config)[:, G // 2 + 1:].mean(axis=1))) for k in (1, 8)}
+        late[key] = {k: float(np.median(norm(runs, k, config)[:, G // 2 + 1 :].mean(axis=1))) for k in (1, 8)}
     fig, axes = plt.subplots(2, 2, figsize=(10, 8))
-    for i, (col, ylabel) in enumerate((("coverage", "final coverage"),
-                                       ("mean_confidence", "final mean classifier confidence"))):
+    for i, (col, ylabel) in enumerate(
+        (("coverage", "final coverage"), ("mean_confidence", "final mean classifier confidence"))
+    ):
         for j, k in enumerate((1, 8)):
             ax = axes[i, j]
             for key, runs in conds.items():
                 label, color, ls = STYLE[key]
                 y = float(np.median(stack(runs, col)[:, -1]))
                 marker = ("D" if key == "majority_real" else "o") if key in VERIFICATION else "s"
-                ax.scatter(late[key][k], y, s=70, color=color, marker=marker,
-                           edgecolor="white", lw=1.5, zorder=3, label=label)
+                ax.scatter(
+                    late[key][k], y, s=70, color=color, marker=marker, edgecolor="white", lw=1.5, zorder=3, label=label
+                )
             ax.set_xlabel(f"late share / true weight of {CLASS_NAMES[k]} (generations 11-20, median)")
             ax.set_ylabel(ylabel + " (median)")
             ax.grid(alpha=0.25)
     _legend_below(fig, axes, ncol=3)
-    fig.suptitle(f"Quality against rare classes, one point per condition (circles and diamond: verification, squares: "
-                 f"baselines)\n{setting(conds)}", fontsize=10)
+    fig.suptitle(
+        f"Quality against rare classes, one point per condition (circles and diamond: verification, squares: "
+        f"baselines)\n{setting(conds)}",
+        fontsize=10,
+    )
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -346,7 +391,10 @@ def figure_fid(conds, out):
         if key in VERIFICATION:
             ax.fill_between(g, q25, q75, color=color, alpha=0.15, lw=0)
         ax.plot(g, med, color=color, ls=ls, lw=1.8, label=label)
-    for name, ls, text in (("fresh_fid", ":", "10,000 fresh real images"), ("train_fid", "-.", "generation-0 training set")):
+    for name, ls, text in (
+        ("fresh_fid", ":", "10,000 fresh real images"),
+        ("train_fid", "-.", "generation-0 training set"),
+    ):
         if name in floors:
             ax.axhline(floors[name], color=REF_COLOR, ls=ls, lw=1.2, label=f"noise floor: {text} ({floors[name]:.2f})")
     ax.set_xlabel("generation")
@@ -355,8 +403,9 @@ def figure_fid(conds, out):
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     ax.legend(fontsize=7.5, frameon=False, loc="upper left")
-    ax.set_title(f"Multi-agent verification: FID (median, verification shaded 25% to 75%)\n{setting(conds)}",
-                 fontsize=10)
+    ax.set_title(
+        f"Multi-agent verification: FID (median, verification shaded 25% to 75%)\n{setting(conds)}", fontsize=10
+    )
     _finish(fig, out)
 
 
@@ -374,8 +423,10 @@ def figure_verifier_knowledge(conds, out, k=1):
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.3), sharey=True)
     if pts:
         p = np.array(pts, dtype=float)
-        for ax, col, xlabel in ((axes[0], 2, f"verifier accuracy on real\n{CLASS_NAMES[k]} test images"),
-                                (axes[1], 3, f"{CLASS_NAMES[k]} images in the verifier's part\n(training + held out)")):
+        for ax, col, xlabel in (
+            (axes[0], 2, f"verifier accuracy on real\n{CLASS_NAMES[k]} test images"),
+            (axes[1], 3, f"{CLASS_NAMES[k]} images in the verifier's part\n(training + held out)"),
+        ):
             sc = ax.scatter(p[:, col], p[:, 4], c=p[:, 0], cmap="viridis", s=60, edgecolor="white", lw=1, zorder=3)
             ax.set_xlabel(xlabel)
             ax.grid(alpha=0.25)
@@ -392,30 +443,47 @@ def figure_rejected(conds, config, out, seed=0, generations=(1, 10)):
     path = run["dir"] / "verification_examples.npz" if run else None
     ex = np.load(path) if path and path.exists() else {}
     rare = rare_panels(config)
-    fig, axes = plt.subplots(len(rare), 2 * len(generations), figsize=(3.0 * 2 * len(generations), 3.3 * len(rare)),
-                             squeeze=False)
+    fig, axes = plt.subplots(
+        len(rare), 2 * len(generations), figsize=(3.0 * 2 * len(generations), 3.3 * len(rare)), squeeze=False
+    )
     for i, k in enumerate(rare):
         for j, g in enumerate(generations):
             for h, name in enumerate(("accepted", "rejected")):
                 imgs = ex[f"gen{g}_class{k}_{name}"] if f"gen{g}_class{k}_{name}" in ex else []
-                draw_tile(axes[i, 2 * j + h], imgs[:32], ncol=8, title=f"generation {g}, {name} ({min(len(imgs), 32)} shown)",
-                          empty="none")
+                draw_tile(
+                    axes[i, 2 * j + h],
+                    imgs[:32],
+                    ncol=8,
+                    title=f"generation {g}, {name} ({min(len(imgs), 32)} shown)",
+                    empty="none",
+                )
         axes[i, 0].set_ylabel(class_title(config, k), fontsize=10)
         axes[i, 0].yaxis.label.set_visible(True)
-    fig.suptitle(f"Candidates the evaluation classifier labels as each rare class: accepted and rejected by the "
-                 f"committee ({STYLE[key][0]}, seed {seed}; at most 32 shown)", fontsize=10)
+    fig.suptitle(
+        f"Candidates the evaluation classifier labels as each rare class: accepted and rejected by the "
+        f"committee ({STYLE[key][0]}, seed {seed}; at most 32 shown)",
+        fontsize=10,
+    )
     _finish(fig, out)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)
-    parser.add_argument("--verification-results", type=Path, default=None,
-                        help="folder with the verification conditions (default: <results>/verification)")
+    parser.add_argument(
+        "--verification-results",
+        type=Path,
+        default=None,
+        help="folder with the verification conditions (default: <results>/verification)",
+    )
     parser.add_argument("--figures", type=Path, default=FIGURES)
     parser.add_argument("--classifier", type=Path, default=RESULTS / "classifier")
-    parser.add_argument("--tables", type=Path, default=None, help="where summary.csv and acceptance.csv go "
-                        "(default: the verification results folder)")
+    parser.add_argument(
+        "--tables",
+        type=Path,
+        default=None,
+        help="where summary.csv and acceptance.csv go (default: the verification results folder)",
+    )
     args = parser.parse_args(argv)
     conds = load_conditions(args.results, args.verification_results)
     if not any(k in conds for k in VERIFICATION):
@@ -423,7 +491,7 @@ def main(argv=None):
     G = min(int(runs[0]["metrics"]["generation"][-1]) for k, runs in conds.items() if k in VERIFICATION)
     for key in list(conds):  # cut the baselines to the verification runs' length (pilots)
         for r in conds[key]:
-            r["metrics"] = {c: v[:G + 1] for c, v in r["metrics"].items()}
+            r["metrics"] = {c: v[: G + 1] for c, v in r["metrics"].items()}
     for key, runs in conds.items():
         print(f"{key}: {len(runs)} seeds from {runs[0]['dir'].parent}")
     config = FMNISTConfig.from_dict(next(iter(conds.values()))[0]["info"]["config"])

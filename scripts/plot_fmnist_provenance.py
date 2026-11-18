@@ -31,8 +31,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import MaxNLocator  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -66,9 +66,11 @@ SAMPLE_GENERATIONS = (0, 10, 20)
 # other figures are not used here (this figure shows classes, not conditions).
 CLASS_COLORS = {1: "#2a78d6", 8: "#eb6834", 9: "#eda100"}
 TYPICAL_COLOR = "#9a9a9a"
-ACC_STYLES = (("det_acc", "all pool images", "#1baf7a", "-"),
-              ("det_acc_real", "real images labelled real", "#2a78d6", "-"),
-              ("det_acc_synthetic", "VAE images labelled synthetic", "#eb6834", "-"))
+ACC_STYLES = (
+    ("det_acc", "all pool images", "#1baf7a", "-"),
+    ("det_acc_real", "real images labelled real", "#2a78d6", "-"),
+    ("det_acc_synthetic", "VAE images labelled synthetic", "#eb6834", "-"),
+)
 
 
 def rows_from(runs):
@@ -114,9 +116,14 @@ def figure_train_real_share(runs, out):
     color = style(CONDITION)[1]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     for ax, col, ylabel, title in (
-            (axes[0], "train_real_share", "share of real images in the training set",
-             "Real share of the next training set (10,000 images)"),
-            (axes[1], "topped_up", "images", "Top-up images (pool images labelled synthetic added to reach 10,000)")):
+        (
+            axes[0],
+            "train_real_share",
+            "share of real images in the training set",
+            "Real share of the next training set (10,000 images)",
+        ),
+        (axes[1], "topped_up", "images", "Top-up images (pool images labelled synthetic added to reach 10,000)"),
+    ):
         v = stack(runs, col)[:, 1:]
         for r, row in zip(runs, v):
             ax.plot(g, row, color=color, lw=0.7, alpha=0.4)
@@ -142,13 +149,17 @@ def figure_train_real_share(runs, out):
 def figure_fid_coverage(conditions, out, coverage_legend=None):
     """coverage_legend: optional legend keyword arguments for the coverage panel (default: lower left)."""
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
-    for ax, col, ylabel in ((axes[0], "fid", "FID on classifier features (lower = closer to real)"),
-                            (axes[1], "coverage", "coverage (real images with a sample nearby)")):
+    for ax, col, ylabel in (
+        (axes[0], "fid", "FID on classifier features (lower = closer to real)"),
+        (axes[1], "coverage", "coverage (real images with a sample nearby)"),
+    ):
         for name, runs in conditions.items():
             label, color, ls = style(name)
             band(ax, runs, col, color, ls, label)
-        floors = ((f"fresh_{col}", "--", "noise floor: 10,000 fresh real images"),
-                  (f"train_{col}", ":", "noise floor: generation-0 training set"))
+        floors = (
+            (f"fresh_{col}", "--", "noise floor: 10,000 fresh real images"),
+            (f"train_{col}", ":", "noise floor: generation-0 training set"),
+        )
         for key, ls, text in floors:
             v = floor_value(conditions, key)
             if v is not None:
@@ -162,20 +173,26 @@ def figure_fid_coverage(conditions, out, coverage_legend=None):
             ax.legend(fontsize=7, frameon=False, **coverage_legend)
         else:
             ax.legend(fontsize=7, frameon=False, loc="center left" if col == "fid" else "lower left")
-    fig.suptitle(f"FID and coverage of 10,000 evaluation images vs the held-out test set ({setting(conditions)})",
-                 fontsize=10)
+    fig.suptitle(
+        f"FID and coverage of 10,000 evaluation images vs the held-out test set ({setting(conditions)})", fontsize=10
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
 
 
-def figure_samples(runs, out, generations=SAMPLE_GENERATIONS,
-                   title="Provenance filter (trained detector): evaluation images (first 64 of 10,000)"):
+def figure_samples(
+    runs,
+    out,
+    generations=SAMPLE_GENERATIONS,
+    title="Provenance filter (trained detector): evaluation images (first 64 of 10,000)",
+):
     runs = [r for r in runs if load_samples(r) is not None]
     if not runs:
         return
-    fig, axes = plt.subplots(len(runs), len(generations), figsize=(3.0 * len(generations), 3.15 * len(runs)),
-                             squeeze=False)
+    fig, axes = plt.subplots(
+        len(runs), len(generations), figsize=(3.0 * len(generations), 3.15 * len(runs)), squeeze=False
+    )
     for i, run in enumerate(runs):
         s = load_samples(run)
         for j, g in enumerate(generations):
@@ -189,10 +206,21 @@ def figure_samples(runs, out, generations=SAMPLE_GENERATIONS,
 
 
 def detector_summary(runs, config, out):
-    cols = ["det_acc", "det_acc_real", "det_acc_synthetic", "train_real_share", "survivors", "topped_up",
-            "topped_up_synthetic", *[f"retain_real_{k}" for k in range(config.n_components)],
-            *[f"removed_synthetic_{k}" for k in range(config.n_components)], "removed_synthetic_off",
-            "det_train_time_s", "strategy_time_s", "train_time_s"]
+    cols = [
+        "det_acc",
+        "det_acc_real",
+        "det_acc_synthetic",
+        "train_real_share",
+        "survivors",
+        "topped_up",
+        "topped_up_synthetic",
+        *[f"retain_real_{k}" for k in range(config.n_components)],
+        *[f"removed_synthetic_{k}" for k in range(config.n_components)],
+        "removed_synthetic_off",
+        "det_train_time_s",
+        "strategy_time_s",
+        "train_time_s",
+    ]
     cols = [c for c in cols if c in runs[0]["metrics"]]
     rows = []
     for i, g in enumerate(runs[0]["metrics"]["generation"]):
@@ -231,8 +259,10 @@ def main():
     conditions[CONDITION] = runs
     config = FMNISTConfig.from_dict(runs[0]["info"]["config"])
     clf = json.loads((args.classifier / "classifier.json").read_text())
-    reference = {"share_over_weight": np.asarray(clf["reference_share_over_weight"]),
-                 "typical_share": clf["reference_typical_share"]}
+    reference = {
+        "share_over_weight": np.asarray(clf["reference_share_over_weight"]),
+        "typical_share": clf["reference_typical_share"],
+    }
     args.figures.mkdir(parents=True, exist_ok=True)
     figure_shares(conditions, config, reference, args.figures / "fig_a_shares.png")
     figure_survival(conditions, config, args.figures / "fig_b_survival.png")
@@ -244,8 +274,7 @@ def main():
         figure_rare_grids({CONDITION: runs}, config, args.figures / "fig_g_rare_grids.png", seed=runs[0]["seed"])
     detector_summary(runs, config, args.results / CONDITION / "detector_summary.csv")
     if not args.no_summary:
-        everything = {name: r for name, *_ in CONDITIONS + STRATEGY_CONDITIONS
-                      if (r := load_runs(args.results / name))}
+        everything = {name: r for name, *_ in CONDITIONS + STRATEGY_CONDITIONS if (r := load_runs(args.results / name))}
         summary_table(everything, config, args.results / "summary.csv")
     print(f"Saved figures to {args.figures}")
 

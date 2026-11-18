@@ -34,8 +34,16 @@ from src.image_strategies import (  # noqa: E402
 from src.strategies import no_prevention  # noqa: E402
 
 N, N_DET, PER_CLASS = 200, 50, 80
-SKIP = {"train_time_s", "eval_time_s", "det_train_time_s", "strategy_time_s", "scorer_train_time_s", "sample_time_s",
-        "score_time_s", "anchor_time_s"}
+SKIP = {
+    "train_time_s",
+    "eval_time_s",
+    "det_train_time_s",
+    "strategy_time_s",
+    "scorer_train_time_s",
+    "sample_time_s",
+    "score_time_s",
+    "anchor_time_s",
+}
 
 
 def fake_setup(seed=0):
@@ -64,11 +72,30 @@ def run(setup, strategy_name, G=2, checkpoint=None, progress=None, strategy=None
     x_train = to_float(images[split["gen0"]])
     real = FMNISTRealData.from_seed(x_train, images, split["pool"], seed)
     if strategy is None:
-        strategy = no_prevention if strategy_name == "no_prevention" else ProvenanceTrained(
-            seed, clf, 0.0, 0.5, n_detector=N_DET, settings={"epochs": 1})
-    out = run_image_loop(x_train, ref, make_config(), G, N, stream(seed, LOOP_SPAWN_KEY), stream(seed, EVAL_SPAWN_KEY),
-                         real, strategy, clf, threshold=0.0, epochs=1, n_eval=100, n_floor=100,
-                         save_generations=tuple(range(G + 1)), progress=progress, checkpoint=checkpoint)
+        strategy = (
+            no_prevention
+            if strategy_name == "no_prevention"
+            else ProvenanceTrained(seed, clf, 0.0, 0.5, n_detector=N_DET, settings={"epochs": 1})
+        )
+    out = run_image_loop(
+        x_train,
+        ref,
+        make_config(),
+        G,
+        N,
+        stream(seed, LOOP_SPAWN_KEY),
+        stream(seed, EVAL_SPAWN_KEY),
+        real,
+        strategy,
+        clf,
+        threshold=0.0,
+        epochs=1,
+        n_eval=100,
+        n_floor=100,
+        save_generations=tuple(range(G + 1)),
+        progress=progress,
+        checkpoint=checkpoint,
+    )
     return out, real, strategy
 
 
@@ -80,6 +107,7 @@ def same_row(a, b, keys=None):
 
 
 # ------------------------------------------------------------------------------------------------ real data
+
 
 def test_fresh_labelled_same_images_as_fresh():
     images = (np.random.default_rng(0).random((10 * 300, 28, 28)) * 255).astype(np.uint8)
@@ -148,6 +176,7 @@ def test_reserved_set_disjoint_on_the_real_splits():
 
 # ------------------------------------------------------------------------------------------------ selection
 
+
 def test_select_size_and_top_up():
     rng = np.random.default_rng(0)
     p = rng.random(2 * N)
@@ -164,6 +193,7 @@ def test_select_size_and_top_up():
 
 
 # ------------------------------------------------------------------------------------------------ the loop
+
 
 def test_generation0_identical_to_no_prevention_and_loop_stream_untouched():
     setup = fake_setup()
@@ -188,8 +218,17 @@ def test_training_set_size_logs_and_disjoint_detector_set():
             used_before = list(real.used)
             n_drawn = real.n_drawn
             x, n_real, log = super().__call__(model, synthetic, real, rng)
-            calls.append({"x": x, "n_real": n_real, "log": log, "used_before": used_before, "n_drawn": n_drawn,
-                          "queue": [q.copy() for q in real.queue], "used_after": list(real.used)})
+            calls.append(
+                {
+                    "x": x,
+                    "n_real": n_real,
+                    "log": log,
+                    "used_before": used_before,
+                    "n_drawn": n_drawn,
+                    "queue": [q.copy() for q in real.queue],
+                    "used_after": list(real.used),
+                }
+            )
             return x, n_real, log
 
     strategy = Spy(0, clf, 0.0, 0.5, n_detector=N_DET, settings={"epochs": 1})
@@ -198,8 +237,8 @@ def test_training_set_size_logs_and_disjoint_detector_set():
     # The reserved set: n_detector images with the true proportions, from the fresh pool.
     assert len(reserved) == N_DET
     assert np.array_equal(np.bincount(labels[strategy.reserved], minlength=10), class_counts(N_DET))
-    assert not reserved & set(split["gen0"])                        # never in the generation-0 set
-    assert not reserved & set(np.concatenate(real.pool))            # removed from the pool (also for replacement)
+    assert not reserved & set(split["gen0"])  # never in the generation-0 set
+    assert not reserved & set(np.concatenate(real.pool))  # removed from the pool (also for replacement)
     pool_ids = {im.tobytes() for im in images[strategy.reserved]}
     for c in calls:
         assert len(c["x"]) == N
@@ -251,10 +290,18 @@ def test_resume_gives_identical_results():
 
 # ------------------------------------------------------------------------------------------------ quality filtering
 
+
 def quality(setup, seed=0, scorer_path=None, cls=QualityConfidence):
     images, labels, split, clf, ref = setup
-    return cls(seed, clf, 0.0, 0.5, scorer_path=scorer_path, settings={"epochs": 1},
-               data=(images, labels, images[split["test"]], labels[split["test"]]))
+    return cls(
+        seed,
+        clf,
+        0.0,
+        0.5,
+        scorer_path=scorer_path,
+        settings={"epochs": 1},
+        data=(images, labels, images[split["test"]], labels[split["test"]]),
+    )
 
 
 def test_top_scores_keeps_the_highest():
@@ -292,13 +339,14 @@ def test_quality_keeps_the_n_highest_scores():
             return x, n_real, log
 
     from src.classifier import predict
+
     (metrics, _, _), _, strategy = run(setup, "quality", G=3, strategy=quality(setup, cls=Spy))
     assert len(calls) == 3
     for x, n_real, log, candidates, scores in calls:
         assert len(x) == N and n_real == 0 and log["train_size"] == N and log["n_candidates"] == 2 * N
         kept = np.zeros(len(scores), bool)
         kept[np.argsort(-scores, kind="stable")[:N]] = True
-        assert np.array_equal(x, candidates[kept])                  # the N highest scores, in candidate order
+        assert np.array_equal(x, candidates[kept])  # the N highest scores, in candidate order
         assert scores[kept].min() >= scores[~kept].max()
         assert log["score_threshold"] == scores[kept].min()
         assert log["score_mean_kept"] >= log["score_mean_dropped"]
@@ -336,18 +384,27 @@ def test_quality_resume_gives_identical_results_and_loads_the_scorer():
         if row["generation"] == 2:
             raise Stop
 
-    (full, full_saved, full_floors), _, _ = run(setup, "quality", G=3, seed=1,
-                                                strategy=quality(setup, 1, tmp / "a" / "scorer.pt"))
+    (full, full_saved, full_floors), _, _ = run(
+        setup, "quality", G=3, seed=1, strategy=quality(setup, 1, tmp / "a" / "scorer.pt")
+    )
     ckpt = tmp / "checkpoint.pkl"
     try:
-        run(setup, "quality", G=3, seed=1, checkpoint=ckpt, progress=stop_at_2,
-            strategy=quality(setup, 1, tmp / "b" / "scorer.pt"))
+        run(
+            setup,
+            "quality",
+            G=3,
+            seed=1,
+            checkpoint=ckpt,
+            progress=stop_at_2,
+            strategy=quality(setup, 1, tmp / "b" / "scorer.pt"),
+        )
     except Stop:
         pass
     assert ckpt.exists() and (tmp / "b" / "scorer.pt").exists()
     resumed_strategy = quality(setup, 1, tmp / "b" / "scorer.pt")
-    (resumed, res_saved, res_floors), _, _ = run(setup, "quality", G=3, seed=1, checkpoint=ckpt,
-                                                 strategy=resumed_strategy)
+    (resumed, res_saved, res_floors), _, _ = run(
+        setup, "quality", G=3, seed=1, checkpoint=ckpt, strategy=resumed_strategy
+    )
     assert resumed_strategy.scorer_info["loaded"]  # loaded from scorer.pt, not retrained
     assert len(full) == len(resumed) == 4
     for a, b in zip(full, resumed):
@@ -355,6 +412,7 @@ def test_quality_resume_gives_identical_results_and_loads_the_scorer():
         same_row(a, b)
     assert all(np.array_equal(full_saved[k], res_saved[k]) for k in full_saved)
     assert full_floors == res_floors
+
 
 if __name__ == "__main__":
     for name, fn in list(globals().items()):
@@ -380,6 +438,7 @@ def reuse(setup, seed=0, cls=RealReuse):
 
 def spy(base):
     """Subclass of base that records (inputs, outputs, stream state before the call) of every call."""
+
     class Spy(base):
         calls = []
 
@@ -387,9 +446,19 @@ def spy(base):
             before = np.random.Generator(np.random.PCG64())
             before.bit_generator.state = self.retrieval_rng.bit_generator.state
             x, n_real, log = super().__call__(model, synthetic, real, rng)
-            Spy.calls.append({"model": model, "synthetic": synthetic, "bank": real.original, "x": x, "n_real": n_real,
-                              "log": log, "before": before})
+            Spy.calls.append(
+                {
+                    "model": model,
+                    "synthetic": synthetic,
+                    "bank": real.original,
+                    "x": x,
+                    "n_real": n_real,
+                    "log": log,
+                    "before": before,
+                }
+            )
             return x, n_real, log
+
     return Spy
 
 
@@ -421,7 +490,7 @@ def test_retrieval_training_set_size_and_parts():
         idx = rng.integers(len(c["bank"]), size=N_ANCHOR)  # replay the retrieval stream
         assert log["n_distinct_bank"] == len(np.unique(idx))
         anchored = anchor_images(c["model"], c["bank"][idx], 0.5, rng)
-        expected = np.concatenate([c["synthetic"][:N - N_ANCHOR], anchored])[rng.permutation(N)]
+        expected = np.concatenate([c["synthetic"][: N - N_ANCHOR], anchored])[rng.permutation(N)]
         assert np.array_equal(x, expected)  # exactly N - N_ANCHOR plain images and N_ANCHOR anchored images
         for k in range(10):
             assert np.isnan(log[f"anchor_fidelity_{k}"]) or 0 <= log[f"anchor_fidelity_{k}"] <= 1
@@ -482,7 +551,7 @@ def test_reuse_draws_without_replacement_within_a_generation():
         rng = c["before"]
         idx = rng.choice(len(c["bank"]), size=N_ANCHOR, replace=False)
         assert len(np.unique(idx)) == N_ANCHOR and c["log"]["n_distinct_bank"] == N_ANCHOR
-        expected = np.concatenate([c["synthetic"][:N - N_ANCHOR], c["bank"][idx]])[rng.permutation(N)]
+        expected = np.concatenate([c["synthetic"][: N - N_ANCHOR], c["bank"][idx]])[rng.permutation(N)]
         assert np.array_equal(c["x"], expected) and c["n_real"] == N_ANCHOR
         subsets.append(set(idx.tolist()))
     assert subsets[0] != subsets[1]  # a new subset each generation
@@ -506,8 +575,9 @@ def test_retrieval_and_reuse_resume_give_identical_results():
         except Stop:
             pass
         assert ckpt.exists()
-        (resumed, res_saved, res_floors), _, res_strategy = run(setup, "x", G=3, seed=1, checkpoint=ckpt,
-                                                                strategy=make())
+        (resumed, res_saved, res_floors), _, res_strategy = run(
+            setup, "x", G=3, seed=1, checkpoint=ckpt, strategy=make()
+        )
         assert len(full) == len(resumed) == 4
         for a, b in zip(full, resumed):
             same_row(a, b)

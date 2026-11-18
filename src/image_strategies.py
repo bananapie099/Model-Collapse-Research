@@ -16,8 +16,17 @@ from pathlib import Path
 import numpy as np
 
 from src.classifier import CLASSIFIER_SETTINGS, FashionCNN, predict, train_classifier
-from src.fmnist_data import (CANDIDATE_SPAWN_KEY, DETECTOR_SPAWN_KEY, FILTER_SPAWN_KEY, RETRIEVAL_SPAWN_KEY,
-                             SCORER_SPAWN_KEY, class_counts, stream, to_float, to_uint8)
+from src.fmnist_data import (
+    CANDIDATE_SPAWN_KEY,
+    DETECTOR_SPAWN_KEY,
+    FILTER_SPAWN_KEY,
+    RETRIEVAL_SPAWN_KEY,
+    SCORER_SPAWN_KEY,
+    class_counts,
+    stream,
+    to_float,
+    to_uint8,
+)
 from src.image_metrics import OFF_DISTRIBUTION, label_images
 from src.strategies import _split
 from src.vae import sample_vae
@@ -44,7 +53,7 @@ def select(p_real, judged_real, n, rng):
     if len(survivors) >= n:
         return rng.choice(survivors, size=n, replace=False), np.zeros(0, dtype=np.int64)
     rest = np.flatnonzero(~judged_real)
-    top = rest[np.argsort(-p_real[rest], kind="stable")[:n - len(survivors)]]
+    top = rest[np.argsort(-p_real[rest], kind="stable")[: n - len(survivors)]]
     keep = np.concatenate([survivors, top])
     return keep[rng.permutation(len(keep))], top
 
@@ -92,8 +101,11 @@ class ProvenanceTrained:
     # -------------------------------------------------------------------------------- state (checkpoints)
 
     def get_state(self):
-        return {"det_rng": self.det_rng.bit_generator.state, "filter_rng": self.filter_rng.bit_generator.state,
-                "reserved": None if self.reserved is None else self.reserved.copy()}
+        return {
+            "det_rng": self.det_rng.bit_generator.state,
+            "filter_rng": self.filter_rng.bit_generator.state,
+            "reserved": None if self.reserved is None else self.reserved.copy(),
+        }
 
     def set_state(self, state):
         self.det_rng.bit_generator.state = state["det_rng"]
@@ -123,8 +135,9 @@ class ProvenanceTrained:
         x = np.concatenate([x_real, x_syn])
         y = np.r_[np.ones(len(x_real), np.int64), np.zeros(len(x_syn), np.int64)]
         t0 = time.time()
-        det = train_classifier(x, y, self.dev or next(model.parameters()).device, seed=seed, settings=self.settings,
-                               log=_quiet)
+        det = train_classifier(
+            x, y, self.dev or next(model.parameters()).device, seed=seed, settings=self.settings, log=_quiet
+        )
         return det, seed, {"det_train_time_s": time.time() - t0, "det_final_loss": float(det.final_loss)}
 
     # -------------------------------------------------------------------------------- strategy
@@ -151,15 +164,21 @@ class ProvenanceTrained:
         keep, top = select(p_real, judged_real, n, self.filter_rng)
         n_real = int(is_real[keep].sum())
 
-        log = {"r": self.r, "pool_real": n_real_pool, "pool_synthetic": n_syn_pool,
-               "survivors": int(judged_real.sum()), "train_size": len(keep),
-               "train_real_share": n_real / max(len(keep), 1),
-               "topped_up": len(top), "topped_up_synthetic": int((~is_real[top]).sum()),
-               "det_acc": float(np.mean(judged_real == is_real)),
-               "det_acc_real": float(judged_real[is_real].mean()) if n_real_pool else np.nan,
-               "det_acc_synthetic": float((~judged_real[~is_real]).mean()) if n_syn_pool else np.nan,
-               "p_real_mean_real": float(p_real[is_real].mean()) if n_real_pool else np.nan,
-               "p_real_mean_synthetic": float(p_real[~is_real].mean()) if n_syn_pool else np.nan}
+        log = {
+            "r": self.r,
+            "pool_real": n_real_pool,
+            "pool_synthetic": n_syn_pool,
+            "survivors": int(judged_real.sum()),
+            "train_size": len(keep),
+            "train_real_share": n_real / max(len(keep), 1),
+            "topped_up": len(top),
+            "topped_up_synthetic": int((~is_real[top]).sum()),
+            "det_acc": float(np.mean(judged_real == is_real)),
+            "det_acc_real": float(judged_real[is_real].mean()) if n_real_pool else np.nan,
+            "det_acc_synthetic": float((~judged_real[~is_real]).mean()) if n_syn_pool else np.nan,
+            "p_real_mean_real": float(p_real[is_real].mean()) if n_real_pool else np.nan,
+            "p_real_mean_synthetic": float(p_real[~is_real].mean()) if n_syn_pool else np.nan,
+        }
         kept_real = judged_real[:n_real_pool]
         for k in range(len(real.weights)):
             in_k = y_real == k
@@ -172,9 +191,15 @@ class ProvenanceTrained:
                 name = "off" if k == OFF_DISTRIBUTION else k
                 log[f"pool_synthetic_share_{name}"] = float(in_k.mean())
                 log[f"removed_synthetic_{name}"] = float(removed[in_k].mean()) if in_k.any() else np.nan
-        log.update({"detector_real_used": len(self.reserved), "detector_seed": det_seed,
-                    "fresh_drawn": getattr(real, "n_drawn", np.nan), **det_log,
-                    "strategy_time_s": time.time() - t0})
+        log.update(
+            {
+                "detector_real_used": len(self.reserved),
+                "detector_seed": det_seed,
+                "fresh_drawn": getattr(real, "n_drawn", np.nan),
+                **det_log,
+                "strategy_time_s": time.time() - t0,
+            }
+        )
         return points[keep], n_real, log
 
 
@@ -184,6 +209,7 @@ def provenance_trained(seed, clf=None, threshold=None, r=0.5, **kwargs):
 
 
 # ------------------------------------------------------------------------------------------------ quality filtering
+
 
 def top_scores(scores, n):
     """Boolean mask of the n highest scores (ties: lower index first), and the score threshold (the n-th highest)."""
@@ -195,6 +221,7 @@ def top_scores(scores, n):
 
 def _corr(a, b):
     from scipy.stats import spearmanr
+
     return float(np.corrcoef(a, b)[0, 1]), float(spearmanr(a, b).statistic)
 
 
@@ -222,8 +249,7 @@ class QualityConfidence:
     data: (x_train uint8, y_train, x_test uint8, y_test) of the official splits, default load_fashion_mnist().
     """
 
-    def __init__(self, seed, clf=None, threshold=None, keep=0.5, scorer_path=None, data=None, settings=None,
-                 dev=None):
+    def __init__(self, seed, clf=None, threshold=None, keep=0.5, scorer_path=None, data=None, settings=None, dev=None):
         if not 0 < keep <= 1:
             raise ValueError(f"keep must be in (0, 1], got {keep}")
         self.seed, self.keep = seed, keep
@@ -252,6 +278,7 @@ class QualityConfidence:
     def data(self):
         if self._data is None:
             from src.fmnist_data import load_fashion_mnist
+
             self._data = load_fashion_mnist()
         return self._data
 
@@ -261,6 +288,7 @@ class QualityConfidence:
     def load_scorer(self, dev):
         """The saved scorer of this seed, or None (no file, or a file of another seed)."""
         import torch
+
         if self.scorer_path is None or not self.scorer_path.exists() or not self._json_path().exists():
             return None
         info = json.loads(self._json_path().read_text())
@@ -274,6 +302,7 @@ class QualityConfidence:
     def train_scorer(self, dev):
         """Train the scorer on the official train split, test it on the official test split, save it."""
         import torch
+
         xtr, ytr, xte, yte = self.data()
         t0 = time.time()
         model = train_classifier(to_float(xtr), ytr, dev, seed=self.scorer_seed, settings=self.settings, log=_quiet)
@@ -281,9 +310,16 @@ class QualityConfidence:
         pred = predict(model, to_float(xte))[0].argmax(1)
         yte = np.asarray(yte)
         per_class = [float(np.mean(pred[yte == k] == k)) for k in range(10)]
-        info = {"seed": self.scorer_seed, "spawn_key": list(SCORER_SPAWN_KEY), "settings": self.settings,
-                "n_train": int(len(xtr)), "test_accuracy": float(np.mean(pred == yte)),
-                "per_class_accuracy": per_class, "train_time_s": train_time, "final_loss": float(model.final_loss)}
+        info = {
+            "seed": self.scorer_seed,
+            "spawn_key": list(SCORER_SPAWN_KEY),
+            "settings": self.settings,
+            "n_train": int(len(xtr)),
+            "test_accuracy": float(np.mean(pred == yte)),
+            "per_class_accuracy": per_class,
+            "train_time_s": train_time,
+            "final_loss": float(model.final_loss),
+        }
         if self.scorer_path is not None:
             self.scorer_path.parent.mkdir(parents=True, exist_ok=True)
             torch.save(model.state_dict(), self.scorer_path)
@@ -316,11 +352,17 @@ class QualityConfidence:
         t_score = time.time() - t2
         kept, score_threshold = top_scores(scores, n)
 
-        log = {"keep": self.keep, "n_candidates": len(candidates), "train_size": int(kept.sum()),
-               "score_threshold": score_threshold, "score_mean_kept": float(scores[kept].mean()),
-               "score_mean_dropped": float(scores[~kept].mean()) if (~kept).any() else np.nan,
-               "score_mean_all": float(scores.mean()),
-               "scorer_test_accuracy": self.scorer_info["test_accuracy"], "scorer_seed": self.scorer_seed}
+        log = {
+            "keep": self.keep,
+            "n_candidates": len(candidates),
+            "train_size": int(kept.sum()),
+            "score_threshold": score_threshold,
+            "score_mean_kept": float(scores[kept].mean()),
+            "score_mean_dropped": float(scores[~kept].mean()) if (~kept).any() else np.nan,
+            "score_mean_all": float(scores.mean()),
+            "scorer_test_accuracy": self.scorer_info["test_accuracy"],
+            "scorer_seed": self.scorer_seed,
+        }
         if self.clf is not None:  # reporting only: classes by the evaluation classifier
             eval_probs = predict(self.clf, candidates)[0]
             eval_conf = eval_probs.max(1)
@@ -334,12 +376,23 @@ class QualityConfidence:
                 log[f"train_share_{name}"] = float(np.mean(labels[kept] == k))
             # How independent is the judge: the two confidences on the loop's n images (generation g's VAE images).
             pearson, spearman = _corr(scores[:n], eval_conf[:n])
-            log.update({"scorer_eval_corr": pearson, "scorer_eval_spearman": spearman,
-                        "scorer_eval_label_agreement": float(np.mean(probs[:n].argmax(1) == eval_probs[:n].argmax(1))),
-                        "eval_conf_mean_kept": float(eval_conf[kept].mean()),
-                        "eval_conf_mean_dropped": float(eval_conf[~kept].mean()) if (~kept).any() else np.nan})
-        log.update({"scorer_train_time_s": t_scorer, "sample_time_s": t_sample, "score_time_s": t_score,
-                    "strategy_time_s": time.time() - t0})
+            log.update(
+                {
+                    "scorer_eval_corr": pearson,
+                    "scorer_eval_spearman": spearman,
+                    "scorer_eval_label_agreement": float(np.mean(probs[:n].argmax(1) == eval_probs[:n].argmax(1))),
+                    "eval_conf_mean_kept": float(eval_conf[kept].mean()),
+                    "eval_conf_mean_dropped": float(eval_conf[~kept].mean()) if (~kept).any() else np.nan,
+                }
+            )
+        log.update(
+            {
+                "scorer_train_time_s": t_scorer,
+                "sample_time_s": t_sample,
+                "score_time_s": t_score,
+                "strategy_time_s": time.time() - t0,
+            }
+        )
         return candidates[kept], 0, log
 
 
@@ -359,13 +412,14 @@ def anchor_images(model, x, s, rng, batch=2_000):
     from the numpy Generator rng (always drawn, also for s = 0), and decode z to mean pixel values (as sample_vae).
     Returns float32 (n, 1, 28, 28) in [0, 1]."""
     import torch
+
     eps = rng.standard_normal((len(x), model.latent_dim)).astype(np.float32)
     dev = next(model.parameters()).device
     out = []
     with torch.no_grad():
         for i in range(0, len(x), batch):
-            mu, logvar = model.encode(torch.as_tensor(np.asarray(x[i:i + batch], np.float32), device=dev))
-            z = mu + s * torch.exp(0.5 * logvar) * torch.as_tensor(eps[i:i + batch], device=dev)
+            mu, logvar = model.encode(torch.as_tensor(np.asarray(x[i : i + batch], np.float32), device=dev))
+            z = mu + s * torch.exp(0.5 * logvar) * torch.as_tensor(eps[i : i + batch], device=dev)
             out.append(model.decode(z).cpu().numpy())
     return np.concatenate(out) if out else np.zeros((0, 1, 28, 28), np.float32)
 
@@ -403,8 +457,15 @@ class _BankStrategy:
     def _common_log(self, idx, n_bank, train):
         K = 10
         retrieved = self.bank_labels[idx]
-        log = {"frac": self.frac, "n_anchor": len(idx), "train_size": len(train), "n_bank": n_bank,
-               "n_distinct_bank": int(len(np.unique(idx))), "reused_real": len(idx), "new_real": 0}
+        log = {
+            "frac": self.frac,
+            "n_anchor": len(idx),
+            "train_size": len(train),
+            "n_bank": n_bank,
+            "n_distinct_bank": int(len(np.unique(idx))),
+            "reused_real": len(idx),
+            "new_real": 0,
+        }
         log.update({f"retrieved_{k}": float(np.mean(retrieved == k)) if len(idx) else np.nan for k in range(K)})
         if self.clf is not None:  # classes of the training set by the evaluation classifier (reporting only)
             labels = self._labels(train)
@@ -476,8 +537,12 @@ class RetrievalAnchor(_BankStrategy):
                 log[f"anchor_fidelity_{k}"] = float(np.mean(a_labels[in_k] == k)) if in_k.any() else np.nan
             if self.generation in PAIR_GENERATIONS:
                 keep = np.concatenate([np.flatnonzero(true == k)[:N_PAIRS] for k in self.rare_idx])
-                self.pairs[self.generation] = {"bank_idx": idx[keep], "anchored": to_uint8(anchored[keep]),
-                                               "anchored_label": a_labels[keep], "true_label": true[keep]}
+                self.pairs[self.generation] = {
+                    "bank_idx": idx[keep],
+                    "anchored": to_uint8(anchored[keep]),
+                    "anchored_label": a_labels[keep],
+                    "true_label": true[keep],
+                }
         log.update({"anchor_time_s": t_anchor, "strategy_time_s": time.time() - t0})
         return train, n_anchor, log
 

@@ -74,7 +74,7 @@ def train_verifier(x, y, q, rng, dev, settings=None):
         model.train()
         order = torch.as_tensor(rng.permutation(len(fit)), device=dev)
         for start in range(0, len(fit), s["batch_size"]):
-            idx = order[start:start + s["batch_size"]]
+            idx = order[start : start + s["batch_size"]]
             loss = F.cross_entropy(model(data[idx]), labels[idx])
             opt.zero_grad()
             loss.backward()
@@ -91,11 +91,17 @@ def train_verifier(x, y, q, rng, dev, settings=None):
     model.eval()
     probs = predict(model, x_held)[0]
     tau = float(np.quantile(probs.max(1), q))
-    info = {"n_images": len(x), "train_counts": np.bincount(y[fit], minlength=N_CLASSES).tolist(),
-            "held_counts": np.bincount(y_held, minlength=N_CLASSES).tolist(),
-            "held_accuracy": float(np.mean(probs.argmax(1) == y_held)),
-            "held_accuracy_per_class": per_class_accuracy(probs.argmax(1), y_held),
-            "tau": tau, "best_epoch": best_epoch, "epochs_run": epoch, "torch_seed": torch_seed}
+    info = {
+        "n_images": len(x),
+        "train_counts": np.bincount(y[fit], minlength=N_CLASSES).tolist(),
+        "held_counts": np.bincount(y_held, minlength=N_CLASSES).tolist(),
+        "held_accuracy": float(np.mean(probs.argmax(1) == y_held)),
+        "held_accuracy_per_class": per_class_accuracy(probs.argmax(1), y_held),
+        "tau": tau,
+        "best_epoch": best_epoch,
+        "epochs_run": epoch,
+        "torch_seed": torch_seed,
+    }
     return model, tau, info
 
 
@@ -124,9 +130,23 @@ def image_agreement(accept, pred, rule):
     return ok, np.where(ok, top, -1)
 
 
-def multi_agent_verification_images(verifier="fixed", k=3, rule="majority", q=0.05, real_frac=0.0, max_factor=20,
-                                    seed=None, x_train=None, y_train=None, x_test=None, y_test=None, labeler=None,
-                                    rare_idx=(), dev=None, settings=None):
+def multi_agent_verification_images(
+    verifier="fixed",
+    k=3,
+    rule="majority",
+    q=0.05,
+    real_frac=0.0,
+    max_factor=20,
+    seed=None,
+    x_train=None,
+    y_train=None,
+    x_test=None,
+    y_test=None,
+    labeler=None,
+    rare_idx=(),
+    dev=None,
+    settings=None,
+):
     """Strategy build_training_set(vae, synthetic, real, rng): train only on VAE images that the committee accepts.
 
     Each generation, with n = len(synthetic) and (n_syn, m) = _split(n, real_frac):
@@ -205,14 +225,14 @@ def multi_agent_verification_images(verifier="fixed", k=3, rule="majority", q=0.
                 acc_votes_rare[:, r] += accept[:, lab == c].sum(1)
             drawn += len(batch)
             n_ok += int(ok.sum())
-            take = np.flatnonzero(ok)[:max(n_syn - sum(len(a) for a in kept), 0)]
+            take = np.flatnonzero(ok)[: max(n_syn - sum(len(a) for a in kept), 0)]
             kept.append(batch[take])
             kept_cls.append(cls[take])
             if examples is not None:
                 for c in rare_idx:
                     for name, sel in (("accepted", ok), ("rejected", ~ok)):
                         have = sum(len(a) for a in examples[c][name])
-                        pick = np.flatnonzero(sel & (lab == c))[:max(N_EXAMPLES - have, 0)]
+                        pick = np.flatnonzero(sel & (lab == c))[: max(N_EXAMPLES - have, 0)]
                         examples[c][name].append(batch[pick])
             if sum(len(a) for a in kept) >= n_syn or drawn >= max_factor * n:
                 break
@@ -229,28 +249,51 @@ def multi_agent_verification_images(verifier="fixed", k=3, rule="majority", q=0.
             build.previous = (train, train_cls)
         if examples is not None:
             from src.fmnist_data import to_uint8
-            build.examples[g] = {c: {name: to_uint8(np.concatenate(v)) if sum(len(a) for a in v) else
-                                     np.zeros((0, 28, 28), np.uint8) for name, v in d.items()}
-                                 for c, d in examples.items()}
-        log = {"train_size": len(train), "n_candidates": drawn, "cap_reached": int(cap_reached),
-               "accept_rate": n_ok / drawn, "real_frac": real_frac,
-               "reused_real_verifiers": len(x_train) if (verifier == "fixed" or g == 1) else 0}
+
+            build.examples[g] = {
+                c: {
+                    name: to_uint8(np.concatenate(v)) if sum(len(a) for a in v) else np.zeros((0, 28, 28), np.uint8)
+                    for name, v in d.items()
+                }
+                for c, d in examples.items()
+            }
+        log = {
+            "train_size": len(train),
+            "n_candidates": drawn,
+            "cap_reached": int(cap_reached),
+            "accept_rate": n_ok / drawn,
+            "real_frac": real_frac,
+            "reused_real_verifiers": len(x_train) if (verifier == "fixed" or g == 1) else 0,
+        }
         for c in range(N_CLASSES + 1):
             name = "off" if c == N_CLASSES else c
             log[f"n_candidates_{name}"] = int(per_class_n[c])
             log[f"accept_rate_{name}"] = float(per_class_ok[c] / per_class_n[c]) if per_class_n[c] else np.nan
         log.update({f"verifier_accept_{j}": float(acc_votes[j] / drawn) for j in range(k)})
-        log.update({f"verifier_accept_{j}_class{c}": (float(acc_votes_rare[j, r] / per_class_n[c]) if per_class_n[c]
-                                                       else np.nan) for j in range(k) for r, c in enumerate(rare_idx)})
+        log.update(
+            {
+                f"verifier_accept_{j}_class{c}": (
+                    float(acc_votes_rare[j, r] / per_class_n[c]) if per_class_n[c] else np.nan
+                )
+                for j in range(k)
+                for r, c in enumerate(rare_idx)
+            }
+        )
         log.update({f"verifier_tau_{j}": float(build.committee[j][1]) for j in range(k)})
-        log.update({f"train_comp_{c}": float(np.mean(train_lab == c)) if len(train_lab) else np.nan
-                    for c in range(N_CLASSES)})
+        log.update(
+            {f"train_comp_{c}": float(np.mean(train_lab == c)) if len(train_lab) else np.nan for c in range(N_CLASSES)}
+        )
         return train, m, log
 
     def get_state():
-        state = {"generation": build.generation, "verifier_rng": verifier_rng.bit_generator.state,
-                 "candidate_rng": candidate_rng.bit_generator.state, "examples": build.examples,
-                 "peer_info": build.peer_info, "previous": build.previous}
+        state = {
+            "generation": build.generation,
+            "verifier_rng": verifier_rng.bit_generator.state,
+            "candidate_rng": candidate_rng.bit_generator.state,
+            "examples": build.examples,
+            "peer_info": build.peer_info,
+            "previous": build.previous,
+        }
         return state
 
     def set_state(state):

@@ -46,9 +46,15 @@ def plot_scatter(x, y, config, seed, out):
     for k in range(config.n_components):
         c = COLORS[k % len(COLORS)]
         pts = x[y == k]
-        ax.scatter(pts[:, 0], pts[:, 1], s=10, alpha=0.6, color=c,
-                   marker="^" if k in config.rare_idx else "o",
-                   label=cluster_label(k, config, share))
+        ax.scatter(
+            pts[:, 0],
+            pts[:, 1],
+            s=10,
+            alpha=0.6,
+            color=c,
+            marker="^" if k in config.rare_idx else "o",
+            label=cluster_label(k, config, share),
+        )
         add_cov_ellipse(ax, config.means[k], config.covs[k], 1, c, lw=1.5)
         add_cov_ellipse(ax, config.means[k], config.covs[k], 2, c, lw=1.0, ls="--")
     ax.plot([], [], color="gray", lw=1.5, label="1 std (true)")
@@ -70,8 +76,7 @@ def plot_weights(y, config, seed, out):
     idx = np.arange(K)
     fig, ax = plt.subplots(figsize=(7, 4))
     ax.bar(idx - 0.2, config.weights, width=0.4, label="true weight", color="#888888")
-    ax.bar(idx + 0.2, share, width=0.4, label="empirical share (train)",
-           color=[COLORS[k % len(COLORS)] for k in idx])
+    ax.bar(idx + 0.2, share, width=0.4, label="empirical share (train)", color=[COLORS[k % len(COLORS)] for k in idx])
     ax.set_xticks(idx, [f"{k}\n(rare)" if k in config.rare_idx else str(k) for k in idx])
     ax.set_xlabel("cluster")
     ax.set_ylabel("probability")
@@ -85,8 +90,9 @@ def plot_weights(y, config, seed, out):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
-    parser.add_argument("--rarest-weight", type=float, default=None,
-                        help="plot the rare-weight variant saved with the same flag")
+    parser.add_argument(
+        "--rarest-weight", type=float, default=None, help="plot the rare-weight variant saved with the same flag"
+    )
     args = parser.parse_args()
 
     path = dataset_path(args.seed, args.rarest_weight)

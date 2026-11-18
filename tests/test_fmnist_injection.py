@@ -108,9 +108,23 @@ def _tiny_run(strategy, seed=0, n_generations=2):
     ref = Reference(clf, to_float(images[split["test"]]))
     x_train = to_float(images[split["gen0"]])
     real = FMNISTRealData.from_seed(x_train, images, split["pool"], seed)
-    return run_image_loop(x_train, ref, make_config(), n_generations, 200, stream(seed, LOOP_SPAWN_KEY),
-                          stream(seed, EVAL_SPAWN_KEY), real, strategy, clf, threshold=0.0, epochs=1, n_eval=100,
-                          n_floor=100, save_generations=(0, 1, 2))
+    return run_image_loop(
+        x_train,
+        ref,
+        make_config(),
+        n_generations,
+        200,
+        stream(seed, LOOP_SPAWN_KEY),
+        stream(seed, EVAL_SPAWN_KEY),
+        real,
+        strategy,
+        clf,
+        threshold=0.0,
+        epochs=1,
+        n_eval=100,
+        n_floor=100,
+        save_generations=(0, 1, 2),
+    )
 
 
 SKIP = {"train_time_s", "eval_time_s"}

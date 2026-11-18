@@ -43,8 +43,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from matplotlib.ticker import MaxNLocator  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -83,6 +83,7 @@ REF_COLOR = "#555555"
 
 # ------------------------------------------------------------------------------------------------ image grids
 
+
 def tile(images, ncol=8, pad=1):
     """(n, 28, 28) images (uint8 or float in [0, 1]) -> one 2D array with a white 1-pixel gap between images."""
     images = np.asarray(images, dtype=float).reshape(-1, 28, 28)
@@ -93,7 +94,7 @@ def tile(images, ncol=8, pad=1):
     out = np.ones((nrow * (28 + pad) - pad, ncol * (28 + pad) - pad))
     for i, im in enumerate(images):
         r, c = divmod(i, ncol)
-        out[r * (28 + pad):r * (28 + pad) + 28, c * (28 + pad):c * (28 + pad) + 28] = 1.0 - im  # dark ink on white
+        out[r * (28 + pad) : r * (28 + pad) + 28, c * (28 + pad) : c * (28 + pad) + 28] = 1.0 - im  # dark ink on white
     return out
 
 
@@ -125,6 +126,7 @@ def class_images(images, labels, k, m=16):
 
 
 # ------------------------------------------------------------------------------------------------ loading
+
 
 def load_runs(folder):
     """[{seed, metrics (dict of arrays), info (run_info.json), dir}] for every seed{N} folder, sorted by seed."""
@@ -167,10 +169,12 @@ def setting(conditions):
 
 # ------------------------------------------------------------------------------------------------ figures
 
+
 def figure_samples(conditions, out, seed=0):
     names = [c for c in conditions if any(r["seed"] == seed for r in conditions[c])]
-    fig, axes = plt.subplots(len(names), len(GRID_GENERATIONS), figsize=(3.0 * len(GRID_GENERATIONS), 3.15 * len(names)),
-                             squeeze=False)
+    fig, axes = plt.subplots(
+        len(names), len(GRID_GENERATIONS), figsize=(3.0 * len(GRID_GENERATIONS), 3.15 * len(names)), squeeze=False
+    )
     for i, name in enumerate(names):
         run = next(r for r in conditions[name] if r["seed"] == seed)
         s = load_samples(run)
@@ -197,9 +201,12 @@ def figure_shares(conditions, config, reference, out, rel_gen0=False):
     same run (rel_gen0=True; 1.0 = as at generation 0)."""
     rare = rare_order(config)
     w_typ = config.weights[list(config.typical_idx)].sum()
-    panels = [(f"share_{k}", config.weights[k], class_title(config, k), reference["share_over_weight"][k]) for k in rare]
-    panels.append(("typical_share", w_typ, f"typical classes combined ({100 * w_typ:.0f}%)",
-                   reference["typical_share"] / w_typ))
+    panels = [
+        (f"share_{k}", config.weights[k], class_title(config, k), reference["share_over_weight"][k]) for k in rare
+    ]
+    panels.append(
+        ("typical_share", w_typ, f"typical classes combined ({100 * w_typ:.0f}%)", reference["typical_share"] / w_typ)
+    )
     fig, axes = plt.subplots(1, len(panels), figsize=(4.2 * len(panels), 3.8), sharex=True)
     for ax, (col, w, title, ref) in zip(axes, panels):
         for name, runs in conditions.items():
@@ -215,14 +222,18 @@ def figure_shares(conditions, config, reference, out, rel_gen0=False):
             ax.axhline(ref, color=REF_COLOR, lw=1.2, ls="--", label=f"perfect model reference ({ref:.2f})")
         ax.axhline(1.0, color="#bbbbbb", lw=0.8, ls=":")
         ax.set_title(title, fontsize=10)
-        ax.set_xlabel("generation"); ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("generation")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.set_ylim(bottom=0)
         ax.grid(alpha=0.25)
         ax.legend(fontsize=7, frameon=False, loc="lower left")
     axes[0].set_ylabel("share / share at generation 0" if rel_gen0 else "share / true weight")
     what = "the share at generation 0 of the same run" if rel_gen0 else "the true weight"
-    fig.suptitle(f"Share of each rare class and of the typical classes, divided by {what} "
-                 f"(thin: one line per seed; bold: median; {setting(conditions)})", fontsize=10)
+    fig.suptitle(
+        f"Share of each rare class and of the typical classes, divided by {what} "
+        f"(thin: one line per seed; bold: median; {setting(conditions)})",
+        fontsize=10,
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -239,13 +250,17 @@ def figure_survival(conditions, config, out, ex=EXTINCTION_THRESHOLD):
             alive = [np.mean([f is None or f > g for f in first]) for g in range(G + 1)]
             ax.step(range(G + 1), alive, where="post", color=color, ls=ls, lw=2, label=label)
         ax.set_title(class_title(config, k), fontsize=10)
-        ax.set_xlabel("generation"); ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("generation")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.set_ylim(-0.03, 1.05)
         ax.grid(alpha=0.25)
     axes[0].set_ylabel("fraction of seeds not yet extinct")
     axes[0].legend(fontsize=8, frameon=False, loc="lower left")
-    fig.suptitle(f"Survival of the rare classes (extinct: share < {ex:g}, fewer than 10 of 10,000 images; "
-                 f"{setting(conditions)})", fontsize=10)
+    fig.suptitle(
+        f"Survival of the rare classes (extinct: share < {ex:g}, fewer than 10 of 10,000 images; "
+        f"{setting(conditions)})",
+        fontsize=10,
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -259,8 +274,7 @@ def band(ax, runs, col, color, ls, label):
 
 
 def floor_value(conditions, key):
-    vals = [r["info"]["noise_floors"][key] for runs in conditions.values() for r in runs
-            if "noise_floors" in r["info"]]
+    vals = [r["info"]["noise_floors"][key] for runs in conditions.values() for r in runs if "noise_floors" in r["info"]]
     return float(np.median(vals)) if vals else None
 
 
@@ -269,17 +283,22 @@ def figure_fid(conditions, out):
     for name, runs in conditions.items():
         label, color, ls = style(name)
         band(ax, runs, "fid", color, ls, label)
-    for key, ls, text in (("fresh_fid", "--", "noise floor: 10,000 fresh real images"),
-                          ("train_fid", ":", "noise floor: generation-0 training set")):
+    for key, ls, text in (
+        ("fresh_fid", "--", "noise floor: 10,000 fresh real images"),
+        ("train_fid", ":", "noise floor: generation-0 training set"),
+    ):
         v = floor_value(conditions, key)
         if v is not None:
             ax.axhline(v, color=REF_COLOR, ls=ls, lw=1.2, label=f"{text} ({v:.2f})")
-    ax.set_xlabel("generation"); ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel("generation")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_ylabel("FID on classifier features (lower = closer to real)")
     ax.set_ylim(bottom=0)
     ax.grid(alpha=0.25)
     ax.legend(fontsize=8, frameon=False)
-    ax.set_title(f"FID between 10,000 evaluation images and the held-out test set\n({setting(conditions)})", fontsize=10)
+    ax.set_title(
+        f"FID between 10,000 evaluation images and the held-out test set\n({setting(conditions)})", fontsize=10
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -287,14 +306,17 @@ def figure_fid(conditions, out):
 
 def figure_density_coverage(conditions, out):
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
-    for ax, col, what in ((axes[0], "density", "density (about 1 for real data; > 1: samples crowd into dense regions)"),
-                          (axes[1], "coverage", "coverage (share of real images with a sample nearby)")):
+    for ax, col, what in (
+        (axes[0], "density", "density (about 1 for real data; > 1: samples crowd into dense regions)"),
+        (axes[1], "coverage", "coverage (share of real images with a sample nearby)"),
+    ):
         for name, runs in conditions.items():
             band(ax, runs, col, style(name)[1], style(name)[2], style(name)[0])
         v = floor_value(conditions, f"fresh_{col}")
         if v is not None:
             ax.axhline(v, color=REF_COLOR, ls="--", lw=1.2, label=f"fresh real images ({v:.2f})")
-        ax.set_xlabel("generation"); ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+        ax.set_xlabel("generation")
+        ax.xaxis.set_major_locator(MaxNLocator(integer=True))
         ax.set_ylabel(col)
         ax.set_title(what, fontsize=9)
         ax.set_ylim(bottom=0)
@@ -314,7 +336,8 @@ def figure_confidence(conditions, out):
     v = floor_value(conditions, "fresh_mean_confidence")
     if v is not None:
         ax.axhline(v, color=REF_COLOR, ls="--", lw=1.2, label=f"10,000 fresh real images ({v:.3f})")
-    ax.set_xlabel("generation"); ax.xaxis.set_major_locator(MaxNLocator(integer=True))
+    ax.set_xlabel("generation")
+    ax.xaxis.set_major_locator(MaxNLocator(integer=True))
     ax.set_ylabel("mean highest class probability")
     ax.set_ylim(0, 1)
     ax.grid(alpha=0.25)
@@ -342,8 +365,13 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
             imgs = class_images(s[f"eval_gen{g}"], s[f"eval_labels_gen{g}"], k, m)
             n_k = int(np.sum(s[f"eval_labels_gen{g}"] == k))
             head = (label.get(name) if isinstance(label, dict) else label) or style(name)[0]
-            draw_tile(axes[i, j], imgs, 4, title=f"{head}, gen {g}\n{n_k} of 10,000" if i == 0
-                      else f"{n_k} of 10,000", empty="none")
+            draw_tile(
+                axes[i, j],
+                imgs,
+                4,
+                title=f"{head}, gen {g}\n{n_k} of 10,000" if i == 0 else f"{n_k} of 10,000",
+                empty="none",
+            )
         for i, k in enumerate(rare):
             axes[i, 0].set_ylabel(class_title(config, k), fontsize=9)
     fig.suptitle(f"Evaluation images the classifier assigns to each rare class (first {m}), seed {seed}", fontsize=10)
@@ -354,20 +382,27 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
 
 # ------------------------------------------------------------------------------------------------ summary
 
+
 def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
         late_from = G // 2 + 1
         final = {c: np.median(stack(runs, c)[:, -1]) for c in ("fid", "coverage", "density")}
-        real = {c: np.median(stack(runs, c)[:, -1]) for c in ("real_samples_used", "new_real_used",
-                                                                "reused_real_used", "fresh_with_replacement")}
+        real = {
+            c: np.median(stack(runs, c)[:, -1])
+            for c in ("real_samples_used", "new_real_used", "reused_real_used", "fresh_with_replacement")
+        }
         # Fresh pool draws: the strategy logs them (fresh_drawn, row g = after building generation g's set); the
         # baselines put every fresh draw into a training set, so for them it equals new_real_used.
-        real["fresh_drawn"] = (np.median(stack(runs, "fresh_drawn")[:, -1]) if "fresh_drawn" in runs[0]["metrics"]
-                               else real["new_real_used"])
-        real["detector_real"] = (np.median(stack(runs, "detector_real_used")[:, -1])
-                                 if "detector_real_used" in runs[0]["metrics"] else 0)
+        real["fresh_drawn"] = (
+            np.median(stack(runs, "fresh_drawn")[:, -1])
+            if "fresh_drawn" in runs[0]["metrics"]
+            else real["new_real_used"]
+        )
+        real["detector_real"] = (
+            np.median(stack(runs, "detector_real_used")[:, -1]) if "detector_real_used" in runs[0]["metrics"] else 0
+        )
         # rare classes, then the typical classes combined (typical_share / summed typical weights, as in the
         # injection and verification summaries)
         for k in rare_order(config) + ["typical"]:
@@ -382,33 +417,43 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
             with np.errstate(divide="ignore", invalid="ignore"):
                 rel = share / share[:, :1]
             hls_rel = summarise([half_life(r, hl) for r in rel], G)
-            rows.append({
-                "condition": name, "class": k, "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
-                "true_weight": f"{w:g}", "seeds": len(runs),
-                "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
-                "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
-                "never_extinct": f"{never}/{len(runs)}",
-                "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
-                f"late_share_gen{late_from}_{G}": f"{np.median(late):.2f}",
-                f"log_deviation_gen{late_from}_{G}": f"{np.median(log_dev):.2f}",
-                f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
-                "half_life_rel_gen0": f"{hls_rel['median']} ({hls_rel['mean (non-censored)']}; "
-                                      f"{hls_rel['censored seeds']})",
-                "final_fid": f"{final['fid']:.2f}", "final_coverage": f"{final['coverage']:.3f}",
-                "final_density": f"{final['density']:.3f}",
-                "real_samples_used": f"{real['real_samples_used']:.0f}", "new_real_used": f"{real['new_real_used']:.0f}",
-                "reused_real_used": f"{real['reused_real_used']:.0f}",
-                "fresh_with_replacement": f"{real['fresh_with_replacement']:.0f}",
-                "fresh_drawn": f"{real['fresh_drawn']:.0f}", "detector_real": f"{real['detector_real']:.0f}",
-            })
+            rows.append(
+                {
+                    "condition": name,
+                    "class": k,
+                    "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
+                    "true_weight": f"{w:g}",
+                    "seeds": len(runs),
+                    "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
+                    "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
+                    "never_extinct": f"{never}/{len(runs)}",
+                    "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
+                    f"late_share_gen{late_from}_{G}": f"{np.median(late):.2f}",
+                    f"log_deviation_gen{late_from}_{G}": f"{np.median(log_dev):.2f}",
+                    f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
+                    "half_life_rel_gen0": f"{hls_rel['median']} ({hls_rel['mean (non-censored)']}; "
+                    f"{hls_rel['censored seeds']})",
+                    "final_fid": f"{final['fid']:.2f}",
+                    "final_coverage": f"{final['coverage']:.3f}",
+                    "final_density": f"{final['density']:.3f}",
+                    "real_samples_used": f"{real['real_samples_used']:.0f}",
+                    "new_real_used": f"{real['new_real_used']:.0f}",
+                    "reused_real_used": f"{real['reused_real_used']:.0f}",
+                    "fresh_with_replacement": f"{real['fresh_with_replacement']:.0f}",
+                    "fresh_drawn": f"{real['fresh_drawn']:.0f}",
+                    "detector_real": f"{real['detector_real']:.0f}",
+                }
+            )
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
-    print(f"Summary: half life and extinction as median (mean of non-censored; censored seeds); half life: share / true "
-          f"weight <= {hl:g}; extinction: share < {ex:g}; late share: mean share / true weight over generations "
-          f"{late_from}-{G} per seed, median over seeds; final FID, coverage, density: median over seeds at generation "
-          f"{G}; real samples: median over seeds")
+    print(
+        f"Summary: half life and extinction as median (mean of non-censored; censored seeds); half life: share / true "
+        f"weight <= {hl:g}; extinction: share < {ex:g}; late share: mean share / true weight over generations "
+        f"{late_from}-{G} per seed, median over seeds; final FID, coverage, density: median over seeds at generation "
+        f"{G}; real samples: median over seeds"
+    )
     widths = {k: max(len(k), *(len(str(r[k])) for r in rows)) for k in rows[0]}
     print("  ".join(k.ljust(widths[k]) for k in widths))
     for r in rows:
@@ -419,16 +464,21 @@ def main():
     if "--experiment" in sys.argv:
         i = sys.argv.index("--experiment")
         experiment = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""
-        rest = sys.argv[1:i] + sys.argv[i + 2:]
+        rest = sys.argv[1:i] + sys.argv[i + 2 :]
         if experiment == "verification":  # multi-agent verification (strategy 3): its own figures and tables
             from scripts.plot_fmnist_verification import main as verification_main
+
             return verification_main(rest)
         if experiment != "baselines":
             raise SystemExit(f"--experiment must be baselines or verification, got {experiment!r}")
         sys.argv = [sys.argv[0], *rest]
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--experiment", choices=("baselines", "verification"), default="baselines",
-                        help="baselines (default) or verification (scripts/plot_fmnist_verification.py)")
+    parser.add_argument(
+        "--experiment",
+        choices=("baselines", "verification"),
+        default="baselines",
+        help="baselines (default) or verification (scripts/plot_fmnist_verification.py)",
+    )
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument("--figures", type=Path, default=FIGURES)
     parser.add_argument("--classifier", type=Path, default=RESULTS / "classifier")
@@ -445,8 +495,10 @@ def main():
     first = next(iter(conditions.values()))[0]
     config = FMNISTConfig.from_dict(first["info"]["config"])
     clf = json.loads((args.classifier / "classifier.json").read_text())
-    reference = {"share_over_weight": np.asarray(clf["reference_share_over_weight"]),
-                 "typical_share": clf["reference_typical_share"]}
+    reference = {
+        "share_over_weight": np.asarray(clf["reference_share_over_weight"]),
+        "typical_share": clf["reference_typical_share"],
+    }
     args.figures.mkdir(parents=True, exist_ok=True)
     figure_samples(conditions, args.figures / "fig_a_samples.png")
     figure_shares(conditions, config, reference, args.figures / "fig_b_shares.png")

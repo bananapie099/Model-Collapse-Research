@@ -101,14 +101,22 @@ def test_real_data_columns():
 def test_typical_rows_match_their_copies():
     """The typical rows of no_prevention and fresh_real in summary.csv equal the copies in the injection and
     verification summaries, on every column they share."""
+
     def read(path):
         with open(RESULTS / path, newline="") as f:
-            return [{("log_deviation_gen11_20" if k == "log_dev_gen11_20" else k): v for k, v in r.items()}
-                    for r in csv.DictReader(f) if r["class"] == "typical"]
+            return [
+                {("log_deviation_gen11_20" if k == "log_dev_gen11_20" else k): v for k, v in r.items()}
+                for r in csv.DictReader(f)
+                if r["class"] == "typical"
+            ]
+
     main = {r["condition"]: r for r in read("summary.csv")}
     inj = {float(r["x"]): r for r in read("real_data_injection/summary.csv")}
     ver = {r["condition"]: r for r in read("verification/summary.csv")}
-    for cond, copies in (("no_prevention", (inj[0.0], ver["no_prevention"])), ("fresh_real", (inj[1.0], ver["fresh_real"]))):
+    for cond, copies in (
+        ("no_prevention", (inj[0.0], ver["no_prevention"])),
+        ("fresh_real", (inj[1.0], ver["fresh_real"])),
+    ):
         for copy in copies:
             shared = [k for k in copy if k in main[cond] and k != "condition"]
             assert len(shared) >= 14

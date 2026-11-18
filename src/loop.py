@@ -73,9 +73,22 @@ def _unpack(out):
     return out[0], out[1], (out[2] if len(out) > 2 else {})
 
 
-def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
-             build_training_set=next_training_set, save_generations=SAVE_GENERATIONS,
-             n_eval=N_EVAL, n_wasserstein=N_WASSERSTEIN, w2_every=1, quality_every=0, progress=None):
+def run_loop(
+    x_train,
+    x_test,
+    config,
+    n_generations,
+    n_samples,
+    rng,
+    real=None,
+    build_training_set=next_training_set,
+    save_generations=SAVE_GENERATIONS,
+    n_eval=N_EVAL,
+    n_wasserstein=N_WASSERSTEIN,
+    w2_every=1,
+    quality_every=0,
+    progress=None,
+):
     """Run recursive training for generations 0..n_generations.
 
     Generation g fits a new GMM on its training set (the real training set for g=0)
@@ -108,8 +121,10 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
     save_at = {min(g, n_generations) for g in save_generations}
     test_sub = subsample(x_test, n_wasserstein, rng)  # fixed reference for all generations
     x_fresh, _ = sample_real(n_wasserstein, rng, config)
-    noise_floors = {"train": wasserstein2(subsample(x_train, n_wasserstein, rng), test_sub),
-                    "fresh": wasserstein2(x_fresh, test_sub)}
+    noise_floors = {
+        "train": wasserstein2(subsample(x_train, n_wasserstein, rng), test_sub),
+        "fresh": wasserstein2(x_fresh, test_sub),
+    }
     if quality_every:
         noise_floors.update({f"fresh_{k}": v for k, v in quality_metrics(x_fresh, test_sub, config).items()})
 
@@ -127,11 +142,21 @@ def run_loop(x_train, x_test, config, n_generations, n_samples, rng, real=None,
         row = {"generation": g}
         row.update({f"share_{k}": float(per_cluster[k]) for k in range(K)})
         w2 = wasserstein2(x_eval[:n_wasserstein], test_sub) if g % w2_every == 0 or g == n_generations else np.nan
-        row.update({"rare_share": rare, "typical_share": typical, "off_distribution_share": off,
-                    "wasserstein2": w2, "real_samples_used": real_used})
+        row.update(
+            {
+                "rare_share": rare,
+                "typical_share": typical,
+                "off_distribution_share": off,
+                "wasserstein2": w2,
+                "real_samples_used": real_used,
+            }
+        )
         if quality_every:
-            row.update(quality_metrics(x_eval[:n_wasserstein], test_sub, config)
-                       if g % quality_every == 0 or g == n_generations else dict.fromkeys(QUALITY_COLUMNS, np.nan))
+            row.update(
+                quality_metrics(x_eval[:n_wasserstein], test_sub, config)
+                if g % quality_every == 0 or g == n_generations
+                else dict.fromkeys(QUALITY_COLUMNS, np.nan)
+            )
         row.update(extra)
         metrics.append(row)
         if progress:
