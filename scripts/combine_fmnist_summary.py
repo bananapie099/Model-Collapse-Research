@@ -36,7 +36,7 @@ Real-data columns (counts of real images, cumulative over generations 0 to 20):
     60,000 images of the official Fashion-MNIST training split that the confidence scorer was trained on (n_train of
     the "scorer" field in the runs' run_info.json). All other conditions: 0 (no judge).
   - computer: "M1" or "WSL" from the "computer" field of the runs' run_info.json where it exists (quality, retrieval,
-    reuse), otherwise from the docs (README Testbed 2: stage 1, injection and verification ran on the WSL2 computer;
+    reuse), otherwise from the docs (docs/fmnist_testbed.md: stage 1, injection and verification ran on the WSL2 computer;
     docs/google_doc_updates.md, provenance section: Apple M1).
 
 Prints the table sorted by Trouser late share (highest first).

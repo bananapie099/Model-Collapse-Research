@@ -11,7 +11,7 @@ Usage (from the repository root):
     python3 scripts/run_fmnist.py --strategy real_data_injection --frac 0.10 --seeds 0 1 2 3 4 --threads 4   # = x10
     python3 scripts/run_fmnist.py --strategy verification --verifier fixed --k 3 --rule majority --q 0.05 --seeds 0
                                   # = verification/fixed_k3_majority_q0.05
-    # seeds in parallel: one process per seed (see the README for the command used)
+    # seeds in parallel: one process per seed (see docs/fmnist_testbed.md for the command used)
 
 Strategies: no_prevention, fresh_real and real_data_injection (--frac x: (1 - x)·n VAE images + x·n fresh real images
 per generation; condition x{100x} in results/fmnist/real_data_injection/) (the functions of src/strategies.py, unchanged), provenance (provenance

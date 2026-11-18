@@ -1,5 +1,5 @@
 #!/bin/bash
-# Final reproducible rerun of Experiments 1-6 (every condition in the README, 20 seeds, G = 100, n = 1,000) into
+# Final reproducible rerun of Experiments 1-6 (every condition in docs/experiments_2d.md, 20 seeds, G = 100, n = 1,000) into
 # results_final/<experiment>/<condition>, figures into figures_final/<experiment>.
 #
 # Usage (from the repository root, in the environment of requirements-final.txt):
