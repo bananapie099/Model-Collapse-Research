@@ -35,8 +35,8 @@ import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import MaxNLocator  # noqa: E402
 import numpy as np  # noqa: E402
+from matplotlib.ticker import MaxNLocator  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -77,6 +77,7 @@ def late_share(runs, k, late=LATE):
 
 
 def figure_fidelity(runs, config, out):
+    """Figure: anchor fidelity per rare class over generations (one line per seed, median bold)."""
     g = runs[0]["metrics"]["generation"][1:]
     rare = rare_order(config)
     fig, axes = plt.subplots(1, len(rare), figsize=(4 * len(rare), 3.8), sharey=True)
@@ -93,8 +94,11 @@ def figure_fidelity(runs, config, out):
         ax.grid(alpha=0.25)
     axes[0].set_ylabel("anchored images still labelled as\ntheir bank image's class")
     axes[0].legend(fontsize=7, frameon=False, loc="lower left")
-    fig.suptitle(f"Anchor fidelity: retrieved bank images of each rare class, encoded and decoded by the current VAE "
-                 f"({setting({CONDITION: runs})})", fontsize=10)
+    fig.suptitle(
+        f"Anchor fidelity: retrieved bank images of each rare class, encoded and decoded by the current VAE "
+        f"({setting({CONDITION: runs})})",
+        fontsize=10,
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -107,9 +111,11 @@ def figure_retrieved_anchored(runs, reuse, config, out):
     anchor_color = style(CONDITION)[1]
     fig, axes = plt.subplots(1, len(rare), figsize=(4 * len(rare), 4.2))
     for ax, k in zip(axes, rare):
-        lines = [(runs, f"retrieved_{k}", "retrieved bank images (true labels)", REF_COLOR, ":"),
-                 (runs, f"anchored_{k}", "anchored images (classifier)", anchor_color, "-"),
-                 (runs, f"train_{k}", "training set, anchoring (classifier)", anchor_color, "--")]
+        lines = [
+            (runs, f"retrieved_{k}", "retrieved bank images (true labels)", REF_COLOR, ":"),
+            (runs, f"anchored_{k}", "anchored images (classifier)", anchor_color, "-"),
+            (runs, f"train_{k}", "training set, anchoring (classifier)", anchor_color, "--"),
+        ]
         if reuse:
             lines.append((reuse, f"train_{k}", "training set, direct reuse (classifier)", style(REUSE)[1], "--"))
         for rs, col, label, color, ls in lines:
@@ -125,8 +131,9 @@ def figure_retrieved_anchored(runs, reuse, config, out):
     axes[0].set_ylabel("share of the images (median, range across seeds)")
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, fontsize=7, frameon=False, loc="lower center", ncol=len(labels))
-    fig.suptitle(f"Rare classes among the retrieved, anchored and training images ({setting({CONDITION: runs})})",
-                 fontsize=10)
+    fig.suptitle(
+        f"Rare classes among the retrieved, anchored and training images ({setting({CONDITION: runs})})", fontsize=10
+    )
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     fig.savefig(out, dpi=300)
     plt.close(fig)
@@ -141,8 +148,9 @@ def figure_pairs(run, config, out, generations=PAIR_GENERATIONS, m=8):
         return
     pairs, bank = np.load(path), samples["x_gen0"]  # x_gen0 is the generation-0 set, i.e. the bank, in bank order
     rare = rare_order(config)
-    fig, axes = plt.subplots(len(rare), len(generations), figsize=(3.6 * len(generations), 1.75 * len(rare)),
-                             squeeze=False)
+    fig, axes = plt.subplots(
+        len(rare), len(generations), figsize=(3.6 * len(generations), 1.75 * len(rare)), squeeze=False
+    )
     for j, g in enumerate(generations):
         for i, k in enumerate(rare):
             ax = axes[i, j]
@@ -159,18 +167,30 @@ def figure_pairs(run, config, out, generations=PAIR_GENERATIONS, m=8):
             draw_tile(ax, imgs, ncol, title=f"gen {g}: {same} of {ncol} still labelled {CLASS_NAMES[k]}")
     for i, k in enumerate(rare):
         axes[i, 0].set_ylabel(f"{class_title(config, k)}\ntop: bank\nbottom: anchored", fontsize=8)
-    fig.suptitle(f"Bank images and their anchored images (encoded and decoded by the current VAE), seed {run['seed']}",
-                 fontsize=10)
+    fig.suptitle(
+        f"Bank images and their anchored images (encoded and decoded by the current VAE), seed {run['seed']}",
+        fontsize=10,
+    )
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
 
 
 def retrieval_summary(runs, out):
-    cols = ["n_distinct_bank", "reused_real", "new_real",
-            *[f"retrieved_{k}" for k in range(10)], *[f"anchored_{k}" for k in [*range(10), "off"]],
-            *[f"anchor_fidelity_{k}" for k in range(10)], *[f"train_{k}" for k in [*range(10), "off"]],
-            "anchor_time_s", "strategy_time_s", "train_time_s", "eval_time_s"]
+    """Write retrieval_summary.csv: per generation, median [min, max] over seeds of the retrieval columns."""
+    cols = [
+        "n_distinct_bank",
+        "reused_real",
+        "new_real",
+        *[f"retrieved_{k}" for k in range(10)],
+        *[f"anchored_{k}" for k in [*range(10), "off"]],
+        *[f"anchor_fidelity_{k}" for k in range(10)],
+        *[f"train_{k}" for k in [*range(10), "off"]],
+        "anchor_time_s",
+        "strategy_time_s",
+        "train_time_s",
+        "eval_time_s",
+    ]
     cols = [c for c in cols if c in runs[0]["metrics"]]
     rows = []
     for i, g in enumerate(runs[0]["metrics"]["generation"]):
@@ -191,6 +211,7 @@ def retrieval_summary(runs, out):
 def wilcoxon_table(runs, reuse, config, out):
     """Late share per rare class, anchoring vs reuse, paired by seed (two-sided Wilcoxon signed-rank test)."""
     from scipy.stats import wilcoxon
+
     rows = []
     for k in rare_order(config):
         a, b = late_share(runs, k), late_share(reuse, k)
@@ -198,24 +219,36 @@ def wilcoxon_table(runs, reuse, config, out):
         x, y = np.array([a[s] for s in seeds]), np.array([b[s] for s in seeds])
         diff = x - y
         p = float(wilcoxon(x, y).pvalue) if len(seeds) and np.any(diff != 0) else np.nan
-        rows.append({"class": k, "name": CLASS_NAMES[k], "seeds": len(seeds),
-                     "late_share_anchoring_median": f"{np.median(x):.3f}", "late_share_reuse_median": f"{np.median(y):.3f}",
-                     "median_difference": f"{np.median(diff):.3f}", "anchoring_higher": int(np.sum(diff > 0)),
-                     "reuse_higher": int(np.sum(diff < 0)), "wilcoxon_p": f"{p:.4f}",
-                     "per_seed_anchoring": " ".join(f"{v:.3f}" for v in x),
-                     "per_seed_reuse": " ".join(f"{v:.3f}" for v in y)})
+        rows.append(
+            {
+                "class": k,
+                "name": CLASS_NAMES[k],
+                "seeds": len(seeds),
+                "late_share_anchoring_median": f"{np.median(x):.3f}",
+                "late_share_reuse_median": f"{np.median(y):.3f}",
+                "median_difference": f"{np.median(diff):.3f}",
+                "anchoring_higher": int(np.sum(diff > 0)),
+                "reuse_higher": int(np.sum(diff < 0)),
+                "wilcoxon_p": f"{p:.4f}",
+                "per_seed_anchoring": " ".join(f"{v:.3f}" for v in x),
+                "per_seed_reuse": " ".join(f"{v:.3f}" for v in y),
+            }
+        )
     with open(out, "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]))
         writer.writeheader()
         writer.writerows(rows)
     print(f"Late share (generations {LATE[0]}-{LATE[1]}), anchoring vs reuse, paired by seed -> {out}")
     for r in rows:
-        print(f"  {r['name']}: anchoring {r['late_share_anchoring_median']}, reuse {r['late_share_reuse_median']}, "
-              f"median difference {r['median_difference']} (anchoring higher in {r['anchoring_higher']} of "
-              f"{r['seeds']}), p = {r['wilcoxon_p']}")
+        print(
+            f"  {r['name']}: anchoring {r['late_share_anchoring_median']}, reuse {r['late_share_reuse_median']}, "
+            f"median difference {r['median_difference']} (anchoring higher in {r['anchoring_higher']} of "
+            f"{r['seeds']}), p = {r['wilcoxon_p']}"
+        )
 
 
 def main():
+    """Command line: retrieval figures, retrieval summary, Wilcoxon table and the shared summary.csv."""
     global CONDITION
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)
@@ -238,32 +271,47 @@ def main():
         conditions[args.reuse] = reuse
     config = FMNISTConfig.from_dict(runs[0]["info"]["config"])
     clf = json.loads((args.classifier / "classifier.json").read_text())
-    reference = {"share_over_weight": np.asarray(clf["reference_share_over_weight"]),
-                 "typical_share": clf["reference_typical_share"]}
+    reference = {
+        "share_over_weight": np.asarray(clf["reference_share_over_weight"]),
+        "typical_share": clf["reference_typical_share"],
+    }
     args.figures.mkdir(parents=True, exist_ok=True)
     figure_shares(conditions, config, reference, args.figures / "fig_a_shares.png")
     figure_survival(conditions, config, args.figures / "fig_b_survival.png")
     figure_fidelity(runs, config, args.figures / "fig_c_fidelity.png")
     figure_retrieved_anchored(runs, reuse, config, args.figures / "fig_d_retrieved_anchored.png")
-    figure_fid_coverage(conditions, args.figures / "fig_e_fid_coverage.png",
-                        coverage_legend={"loc": "upper right", "bbox_to_anchor": (1, 0.93)})
-    figure_samples(runs, args.figures / "fig_f_samples.png",
-                   title="Retrieval anchoring (uniform, 25%, s 0.5): evaluation images (first 64 of 10,000)")
+    figure_fid_coverage(
+        conditions,
+        args.figures / "fig_e_fid_coverage.png",
+        coverage_legend={"loc": "upper right", "bbox_to_anchor": (1, 0.93)},
+    )
+    figure_samples(
+        runs,
+        args.figures / "fig_f_samples.png",
+        title="Retrieval anchoring (uniform, 25%, s 0.5): evaluation images (first 64 of 10,000)",
+    )
     if reuse:
-        figure_samples(reuse, args.figures / "fig_f_samples_reuse.png",
-                       title="Direct reuse of generation-0 images (25%): evaluation images (first 64 of 10,000)")
+        figure_samples(
+            reuse,
+            args.figures / "fig_f_samples_reuse.png",
+            title="Direct reuse of generation-0 images (25%): evaluation images (first 64 of 10,000)",
+        )
     seed0 = min(r["seed"] for r in runs)
     figure_pairs(next(r for r in runs if r["seed"] == seed0), config, args.figures / "fig_g_pairs.png")
     grid_conditions = {CONDITION: runs, **({args.reuse: reuse} if reuse else {})}
     if load_samples(runs[0]) is not None:
-        figure_rare_grids(grid_conditions, config, args.figures / "fig_h_rare_grids.png", seed=seed0,
-                          label={CONDITION: "anchoring", args.reuse: "reuse"})
+        figure_rare_grids(
+            grid_conditions,
+            config,
+            args.figures / "fig_h_rare_grids.png",
+            seed=seed0,
+            label={CONDITION: "anchoring", args.reuse: "reuse"},
+        )
     retrieval_summary(runs, args.results / CONDITION / "retrieval_summary.csv")
     if reuse:
         wilcoxon_table(runs, reuse, config, args.results / CONDITION / "wilcoxon.csv")
     if not args.no_summary:
-        everything = {name: r for name, *_ in CONDITIONS + STRATEGY_CONDITIONS
-                      if (r := load_runs(args.results / name))}
+        everything = {name: r for name, *_ in CONDITIONS + STRATEGY_CONDITIONS if (r := load_runs(args.results / name))}
         summary_table(everything, config, args.results / "summary.csv")
     print(f"Saved figures to {args.figures}")
 

@@ -14,10 +14,16 @@ from torch import nn
 from torch.nn import functional as F
 
 LATENT_DIM = 16
-# Identical in every generation. "epochs" was chosen once in stage 0 (scripts/check_fmnist_gen0.py, seeds 0-4,
-# results/fmnist/stage0/epochs_seed*.csv) and then frozen: 50.
-VAE_SETTINGS = {"latent_dim": LATENT_DIM, "optimizer": "Adam", "lr": 1e-3, "batch_size": 128, "epochs": 50,
-                "loss": "BCE (sum over pixels) + KL, averaged over the batch"}
+# Identical in every generation. "epochs" was chosen once in stage 0 (one-off check scripts/check_fmnist_gen0.py, now in
+# git history; seeds 0-4, results/fmnist/stage0/epochs*.csv) and then frozen: 50.
+VAE_SETTINGS = {
+    "latent_dim": LATENT_DIM,
+    "optimizer": "Adam",
+    "lr": 1e-3,
+    "batch_size": 128,
+    "epochs": 50,
+    "loss": "BCE (sum over pixels) + KL, averaged over the batch",
+}
 
 
 def device():
@@ -41,15 +47,18 @@ class ConvVAE(nn.Module):
         super().__init__()
         self.latent_dim = latent_dim
         self.enc = nn.Sequential(
-            nn.Conv2d(1, 32, 4, 2, 1), nn.ReLU(),
-            nn.Conv2d(32, 64, 4, 2, 1), nn.ReLU(),
-            nn.Flatten(), nn.Linear(64 * 7 * 7, 256), nn.ReLU())
+            nn.Conv2d(1, 32, 4, 2, 1),
+            nn.ReLU(),
+            nn.Conv2d(32, 64, 4, 2, 1),
+            nn.ReLU(),
+            nn.Flatten(),
+            nn.Linear(64 * 7 * 7, 256),
+            nn.ReLU(),
+        )
         self.mu = nn.Linear(256, latent_dim)
         self.logvar = nn.Linear(256, latent_dim)
         self.dec_fc = nn.Sequential(nn.Linear(latent_dim, 256), nn.ReLU(), nn.Linear(256, 64 * 7 * 7), nn.ReLU())
-        self.dec = nn.Sequential(
-            nn.ConvTranspose2d(64, 32, 4, 2, 1), nn.ReLU(),
-            nn.ConvTranspose2d(32, 1, 4, 2, 1))
+        self.dec = nn.Sequential(nn.ConvTranspose2d(64, 32, 4, 2, 1), nn.ReLU(), nn.ConvTranspose2d(32, 1, 4, 2, 1))
 
     def encode(self, x):
         h = self.enc(x)
@@ -100,7 +109,7 @@ def train_vae(x, seed, epochs=None, dev=None, checkpoints=(), settings=None):
         perm = torch.as_tensor(rng.permutation(n), device=dev)
         total = 0.0
         for start in range(0, n, bs):
-            xb = data[perm[start:start + bs]]
+            xb = data[perm[start : start + bs]]
             logits, mu, logvar = model(xb)
             loss = vae_loss(logits, xb, mu, logvar)
             opt.zero_grad()
@@ -109,8 +118,10 @@ def train_vae(x, seed, epochs=None, dev=None, checkpoints=(), settings=None):
             total += loss.item() * len(xb)
         loss_epoch = total / n
         if epoch in checkpoints and epoch < epochs:
-            saved[epoch] = (copy.deepcopy(model).eval(),
-                            {"train_time_s": time.time() - t0, "final_loss": loss_epoch, "epochs": epoch})
+            saved[epoch] = (
+                copy.deepcopy(model).eval(),
+                {"train_time_s": time.time() - t0, "final_loss": loss_epoch, "epochs": epoch},
+            )
     model.eval()
     return model, {"train_time_s": time.time() - t0, "final_loss": loss_epoch, "epochs": epochs, "checkpoints": saved}
 
@@ -121,5 +132,5 @@ def sample_vae(model, n, rng, batch=2_000):
     Returns float32 (n, 1, 28, 28) in [0, 1]."""
     z = rng.standard_normal((n, model.latent_dim)).astype(np.float32)
     dev = next(model.parameters()).device
-    out = [model.decode(torch.as_tensor(z[i:i + batch], device=dev)).cpu().numpy() for i in range(0, n, batch)]
+    out = [model.decode(torch.as_tensor(z[i : i + batch], device=dev)).cpu().numpy() for i in range(0, n, batch)]
     return np.concatenate(out) if out else np.zeros((0, 1, 28, 28), np.float32)

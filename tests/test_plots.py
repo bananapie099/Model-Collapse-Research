@@ -41,8 +41,11 @@ def test_run_info_replaces_samples_npz():
 
 def test_cluster_title():
     config = make_config()
-    assert [cluster_title(config, k) for k in (5, 4, 3)] == ["1% cluster (w=0.01)", "3% cluster (w=0.03)",
-                                                             "7% cluster (w=0.07)"]
+    assert [cluster_title(config, k) for k in (5, 4, 3)] == [
+        "1% cluster (w=0.01)",
+        "3% cluster (w=0.03)",
+        "7% cluster (w=0.07)",
+    ]
 
 
 if __name__ == "__main__":

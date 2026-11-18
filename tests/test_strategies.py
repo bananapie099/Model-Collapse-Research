@@ -71,7 +71,7 @@ def test_real_data_injection_rounding_and_bounds():
     _, _, _, gmm, synthetic, real, rng = setup()
     assert real_data_injection(0.0)(gmm, synthetic, real, rng) == (synthetic, 0)
     assert real_data_injection(0.0125)(gmm, synthetic[:100], real, rng)[1] == 1  # 1.25 -> 1
-    assert real_data_injection(0.025)(gmm, synthetic[:100], real, rng)[1] == 3   # 2.5 -> 3 (round() gives 2)
+    assert real_data_injection(0.025)(gmm, synthetic[:100], real, rng)[1] == 3  # 2.5 -> 3 (round() gives 2)
     x, n_real = real_data_injection(1.0)(gmm, synthetic, real, rng)
     assert n_real == N and not contains_rows(synthetic, x[:20])
 
@@ -106,11 +106,17 @@ def test_real_samples_used_is_cumulative():
     + n for fresh_real, and stays at 1000 for no prevention."""
     config, x_train, x_test, *_ = setup()
     G = 3
-    for strategy, per_gen in [(real_data_injection(0.1), 100), (fresh_real, N), (no_prevention, 0), (next_training_set, 0)]:
+    for strategy, per_gen in [
+        (real_data_injection(0.1), 100),
+        (fresh_real, N),
+        (no_prevention, 0),
+        (next_training_set, 0),
+    ]:
         rng = np.random.default_rng(0)
         real = RealData.from_seed(x_train, config, 0)
-        metrics, _, _ = run_loop(x_train, x_test, config, G, N, rng, real=real, build_training_set=strategy,
-                                 n_eval=500, n_wasserstein=200)
+        metrics, _, _ = run_loop(
+            x_train, x_test, config, G, N, rng, real=real, build_training_set=strategy, n_eval=500, n_wasserstein=200
+        )
         used = [row["real_samples_used"] for row in metrics]
         assert used == [N + g * per_gen for g in range(G + 1)], (strategy, used)
 
@@ -133,16 +139,24 @@ def test_provenance_perfect_detector_keeps_only_real():
 
 def test_provenance_uninformative_detector_keeps_half_real():
     _, _, _, gmm, synthetic, real, rng = setup()
-    shares = [provenance_filter("symmetric", acc=0.5)(gmm, synthetic, real, rng)[2]["train_real_share"]
-              for _ in range(5)]
+    shares = [
+        provenance_filter("symmetric", acc=0.5)(gmm, synthetic, real, rng)[2]["train_real_share"] for _ in range(5)
+    ]
     assert abs(np.mean(shares) - 0.5) < 0.03, shares
 
 
 def test_provenance_training_set_size_and_logs():
     """Every detector returns exactly n points and all extra logs."""
     config, _, _, gmm, synthetic, real, rng = setup()
-    keys = {"train_size", "train_real_share", "pool_real", "pool_synthetic", "det_acc", "det_acc_real",
-            "det_acc_synthetic"} | {f"retain_real_{k}" for k in range(config.n_components)}
+    keys = {
+        "train_size",
+        "train_real_share",
+        "pool_real",
+        "pool_synthetic",
+        "det_acc",
+        "det_acc_real",
+        "det_acc_synthetic",
+    } | {f"retain_real_{k}" for k in range(config.n_components)}
     for detector in ("symmetric", "biased", "trained"):
         x, n_real, log = provenance_filter(detector, acc=0.95)(gmm, synthetic, real, rng)
         assert x.shape == (N, 2) and log["train_size"] == N and 0 < n_real <= N
@@ -163,9 +177,19 @@ def test_loop_writes_extra_columns():
     config, x_train, x_test, *_ = setup()
     rng = np.random.default_rng(0)
     real = RealData.from_seed(x_train, config, 0)
-    metrics, _, _ = run_loop(x_train, x_test, config, 2, N, rng, real=real,
-                             build_training_set=provenance_filter("trained"), n_eval=500, n_wasserstein=200,
-                             w2_every=2)
+    metrics, _, _ = run_loop(
+        x_train,
+        x_test,
+        config,
+        2,
+        N,
+        rng,
+        real=real,
+        build_training_set=provenance_filter("trained"),
+        n_eval=500,
+        n_wasserstein=200,
+        w2_every=2,
+    )
     assert all(set(row) == set(metrics[0]) for row in metrics)
     assert np.isnan(metrics[0]["det_acc"]) and not np.isnan(metrics[1]["det_acc"])
     assert [row["detector_real_used"] for row in metrics] == [0, 1000, 2000]
@@ -178,7 +202,8 @@ def test_quality_filter_returns_n_points():
     for scorer in ("self", "reference"):
         for keep in (0.9, 0.5, 0.25):
             x, n_real, log = quality_filter(scorer, keep, seed=0, x_train=x_train, config=config)(
-                gmm, synthetic, real, rng)
+                gmm, synthetic, real, rng
+            )
             assert x.shape == (N, 2) and n_real == 0
             assert log["n_candidates"] == int(np.ceil(round(N / keep, 9)))
             assert {f"filter_retention_{k}" for k in range(6)} | {f"train_comp_{k}" for k in range(6)} <= set(log)
@@ -190,9 +215,18 @@ def test_quality_filter_keep1_is_no_prevention():
     assert quality_filter("self", 1.0, seed=0)(gmm, synthetic, real, rng) == (synthetic, 0)
     runs = []
     for strategy in (no_prevention, quality_filter("self", 1.0, seed=0)):
-        metrics, _, _ = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
-                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
-                                 n_eval=500, n_wasserstein=200)
+        metrics, _, _ = run_loop(
+            x_train,
+            x_test,
+            config,
+            3,
+            N,
+            np.random.default_rng(0),
+            real=RealData.from_seed(x_train, config, 0),
+            build_training_set=strategy,
+            n_eval=500,
+            n_wasserstein=200,
+        )
         runs.append(metrics)
     assert runs[0] == runs[1]
 
@@ -255,12 +289,23 @@ def test_quality_every_zero_leaves_columns_unchanged():
     config, x_train, x_test, *_ = setup()
     out = {}
     for every in (0, 2):
-        out[every] = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
-                              real=RealData.from_seed(x_train, config, 0), n_eval=500, n_wasserstein=200,
-                              quality_every=every)
-    base = ["generation"] + [f"share_{k}" for k in range(6)] + ["rare_share", "typical_share",
-                                                                 "off_distribution_share", "wasserstein2",
-                                                                 "real_samples_used"]
+        out[every] = run_loop(
+            x_train,
+            x_test,
+            config,
+            3,
+            N,
+            np.random.default_rng(0),
+            real=RealData.from_seed(x_train, config, 0),
+            n_eval=500,
+            n_wasserstein=200,
+            quality_every=every,
+        )
+    base = (
+        ["generation"]
+        + [f"share_{k}" for k in range(6)]
+        + ["rare_share", "typical_share", "off_distribution_share", "wasserstein2", "real_samples_used"]
+    )
     assert list(out[0][0][0]) == base and set(out[0][2]) == {"train", "fresh"}
     quality = ["true_loglik", "density", "coverage", "total_variance"]
     assert list(out[2][0][0]) == base + quality and "fresh_density" in out[2][2]
@@ -330,9 +375,18 @@ def test_retrieval_frac0_is_no_prevention():
     assert retrieval(config, x_train, frac=0.0)(gmm, synthetic, real, rng) == (synthetic, 0)
     runs = []
     for strategy in (no_prevention, retrieval(config, x_train, frac=0.0)):
-        metrics, _, _ = run_loop(x_train, x_test, config, 3, N, np.random.default_rng(0),
-                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
-                                 n_eval=500, n_wasserstein=200)
+        metrics, _, _ = run_loop(
+            x_train,
+            x_test,
+            config,
+            3,
+            N,
+            np.random.default_rng(0),
+            real=RealData.from_seed(x_train, config, 0),
+            build_training_set=strategy,
+            n_eval=500,
+            n_wasserstein=200,
+        )
         runs.append(metrics)
     assert runs[0] == runs[1]
 
@@ -341,6 +395,7 @@ def test_real_reuse_injection_pool_draws_from_bank():
     """With pool = the retrieval bank, the reused points come from the bank only; pool=None is unchanged; a bank of
     m = 1000 is all of x_train."""
     from src.strategies import memory_bank
+
     config, x_train, _, gmm, synthetic, real, rng = setup()
     bank = memory_bank(x_train, 500, 0)
     x, n_real = real_reuse_injection(0.25, pool=bank)(gmm, synthetic, real, rng)
@@ -360,14 +415,13 @@ def verification(config, x_train, **kwargs):
 
 def test_agreement_rules_hand_example():
     """all / majority / any on hand-made votes: K = 3 voters (columns = candidates), and K = 5 for the majority."""
-    votes = np.array([[1, 1, 1, 0],
-                      [1, 1, 0, 0],
-                      [1, 0, 0, 0]], bool)
+    votes = np.array([[1, 1, 1, 0], [1, 1, 0, 0], [1, 0, 0, 0]], bool)
     assert agreement(votes, "all").tolist() == [True, False, False, False]
     assert agreement(votes, "majority").tolist() == [True, True, False, False]
     assert agreement(votes, "any").tolist() == [True, True, True, False]
-    five = np.array([[1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 0, 0], [1, 1, 1, 0, 0, 0],
-                     [1, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]], bool)  # 5, 4, 3, 2, 1, 0 votes
+    five = np.array(
+        [[1, 1, 1, 1, 1, 0], [1, 1, 1, 1, 0, 0], [1, 1, 1, 0, 0, 0], [1, 1, 0, 0, 0, 0], [1, 0, 0, 0, 0, 0]], bool
+    )  # 5, 4, 3, 2, 1, 0 votes
     assert agreement(five, "majority").tolist() == [True, True, True, False, False, False]
     try:
         agreement(votes, "most")
@@ -388,9 +442,10 @@ def test_verification_fixed_training_size_and_rule():
             votes = np.array([g.score_samples(x) >= tau for g, tau in strategy.verifiers])
             assert agreement(votes, rule).all(), (kind, rule)
             assert log["n_candidates"] % N == 0 and log["n_candidates"] >= N
-            accepted_first = synthetic[agreement(np.array([g.score_samples(synthetic) >= tau
-                                                           for g, tau in strategy.verifiers]), rule)]
-            assert np.array_equal(x[:len(accepted_first)], accepted_first[:N])  # first batch = loop samples, in order
+            accepted_first = synthetic[
+                agreement(np.array([g.score_samples(synthetic) >= tau for g, tau in strategy.verifiers]), rule)
+            ]
+            assert np.array_equal(x[: len(accepted_first)], accepted_first[:N])  # first batch = loop samples, in order
             assert {f"accept_rate_{k}" for k in range(6)} | {"accept_rate_off", "verifier_accept_2"} <= set(log)
 
 
@@ -446,9 +501,18 @@ def test_verification_never_touches_loop_rng_and_gen0_is_no_prevention():
         assert rng.bit_generator.state == state, kwargs
     rows = []
     for strategy in (no_prevention, verification(config, x_train)):
-        metrics, _, _ = run_loop(x_train, x_test, config, 1, N, np.random.default_rng(0),
-                                 real=RealData.from_seed(x_train, config, 0), build_training_set=strategy,
-                                 n_eval=500, n_wasserstein=200)
+        metrics, _, _ = run_loop(
+            x_train,
+            x_test,
+            config,
+            1,
+            N,
+            np.random.default_rng(0),
+            real=RealData.from_seed(x_train, config, 0),
+            build_training_set=strategy,
+            n_eval=500,
+            n_wasserstein=200,
+        )
         rows.append(metrics[0])
     assert {k: rows[0][k] for k in rows[0]} == {k: rows[1][k] for k in rows[0]}
 

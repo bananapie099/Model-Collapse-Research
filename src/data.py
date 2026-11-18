@@ -88,7 +88,7 @@ def make_config(weights=DEFAULT_WEIGHTS, radius=RADIUS, variance=VARIANCE, n_rar
     typical = [k for k in range(K) if k not in rare_idx]
     if len(rare_idx) > len(typical):
         raise ValueError("cannot keep rare clusters apart: more rare than typical components")
-    order = [k for pair in zip(typical, rare_idx) for k in pair] + typical[len(rare_idx):]
+    order = [k for pair in zip(typical, rare_idx) for k in pair] + typical[len(rare_idx) :]
     slot = np.empty(K, dtype=int)
     slot[order] = np.arange(K)
     angles = 2 * np.pi * slot / K
@@ -110,7 +110,7 @@ def sample_real(n, rng, config=None):
     points = np.empty((n, 2))
     start = 0
     for k, c in enumerate(counts):
-        points[start:start + c] = rng.multivariate_normal(config.means[k], config.covs[k], size=c)
+        points[start : start + c] = rng.multivariate_normal(config.means[k], config.covs[k], size=c)
         start += c
     perm = rng.permutation(n)
     return points[perm], labels[perm]
@@ -120,20 +120,27 @@ def true_log_posterior(points, config=None):
     """Log p(component | x) under the true mixture, shape (n, K)."""
     config = config or make_config()
     points = np.atleast_2d(points)
-    log_joint = np.column_stack([
-        np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
-        for k in range(config.n_components)
-    ])
+    log_joint = np.column_stack(
+        [
+            np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
+            for k in range(config.n_components)
+        ]
+    )
     log_norm = np.logaddexp.reduce(log_joint, axis=1, keepdims=True)
     return log_joint - log_norm
 
 
 def true_log_density(points, config):
     """log p(x) under the true mixture."""
-    return np.logaddexp.reduce(np.column_stack([
-        np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
-        for k in range(config.n_components)
-    ]), axis=1)
+    return np.logaddexp.reduce(
+        np.column_stack(
+            [
+                np.log(config.weights[k]) + multivariate_normal.logpdf(points, config.means[k], config.covs[k])
+                for k in range(config.n_components)
+            ]
+        ),
+        axis=1,
+    )
 
 
 MAX_STD = 3.0
@@ -172,10 +179,12 @@ def covered_clusters(fitted_means, config=None, max_std=MAX_STD):
     """Boolean (K,): true component k is matched if some fitted mean lies within max_std
     (Mahalanobis distance under the true covariance of k) of true mean k."""
     config = config or make_config()
-    return np.array([
-        np.any(mahalanobis(fitted_means, config.means[k], config.covs[k]) <= max_std)
-        for k in range(config.n_components)
-    ])
+    return np.array(
+        [
+            np.any(mahalanobis(fitted_means, config.means[k], config.covs[k]) <= max_std)
+            for k in range(config.n_components)
+        ]
+    )
 
 
 def rare_share(labels, config=None):

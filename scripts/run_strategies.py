@@ -47,16 +47,35 @@ from src.strategies import (  # noqa: E402
     retrieval_anchor,
 )
 
-STRATEGIES = ("no_prevention", "fresh_real", "real_data_injection", "real_reuse_injection", "provenance", "quality",
-              "retrieval", "verification")
-EXPERIMENTS = {"quality": "exp4_quality", "retrieval": "exp6_retrieval", "verification": "exp5_verification"}  # default output folder; others: exp2
+STRATEGIES = (
+    "no_prevention",
+    "fresh_real",
+    "real_data_injection",
+    "real_reuse_injection",
+    "provenance",
+    "quality",
+    "retrieval",
+    "verification",
+)
+EXPERIMENTS = {
+    "quality": "exp4_quality",
+    "retrieval": "exp6_retrieval",
+    "verification": "exp5_verification",
+}  # default output folder; others: exp2
 # Random streams (spawn keys of SeedSequence(seed)), saved in run_info.json.
-SPAWN_KEYS = {"train": [0], "test": [1], "loop": list(LOOP_SPAWN_KEY), "fresh_real": list(strategies_module.REAL_SPAWN_KEY),
-              "detector": list(strategies_module.DETECTOR_SPAWN_KEY), "filter": list(strategies_module.FILTER_SPAWN_KEY),
-              "reference": list(strategies_module.REFERENCE_SPAWN_KEY), "bank": list(strategies_module.BANK_SPAWN_KEY),
-              "retrieval": list(strategies_module.RETRIEVAL_SPAWN_KEY),
-              "verifier": list(strategies_module.VERIFIER_SPAWN_KEY),
-              "candidate": list(strategies_module.CANDIDATE_SPAWN_KEY)}
+SPAWN_KEYS = {
+    "train": [0],
+    "test": [1],
+    "loop": list(LOOP_SPAWN_KEY),
+    "fresh_real": list(strategies_module.REAL_SPAWN_KEY),
+    "detector": list(strategies_module.DETECTOR_SPAWN_KEY),
+    "filter": list(strategies_module.FILTER_SPAWN_KEY),
+    "reference": list(strategies_module.REFERENCE_SPAWN_KEY),
+    "bank": list(strategies_module.BANK_SPAWN_KEY),
+    "retrieval": list(strategies_module.RETRIEVAL_SPAWN_KEY),
+    "verifier": list(strategies_module.VERIFIER_SPAWN_KEY),
+    "candidate": list(strategies_module.CANDIDATE_SPAWN_KEY),
+}
 DEFAULT_FRAC = 0.5  # --frac when not given: 0.5 for injection and retrieval, 0 (no fresh real data) for verification
 
 
@@ -78,12 +97,17 @@ def condition_name(args):
     if args.strategy == "quality":
         return f"quality_{args.scorer}_keep{args.keep:g}" + (f"_real{args.real_frac:g}" if args.real_frac else "")
     if args.strategy == "retrieval":
-        return (f"retrieval_{args.mode}_m{args.m}_frac{frac(args):g}" + (f"_alpha{args.alpha:g}" if args.mode == "query"
-                                                                        else "") + f"_s{args.s:g}")
+        return (
+            f"retrieval_{args.mode}_m{args.m}_frac{frac(args):g}"
+            + (f"_alpha{args.alpha:g}" if args.mode == "query" else "")
+            + f"_s{args.s:g}"
+        )
     if args.strategy == "verification":
-        return (f"verification_{args.verifier}_k{args.k}_{args.rule}_q{args.q:g}"
-                + (f"_real{frac(args):g}" if frac(args) else "") + (f"_ninit{args.verifier_n_init}"
-                                                                    if args.verifier_n_init else ""))
+        return (
+            f"verification_{args.verifier}_k{args.k}_{args.rule}_q{args.q:g}"
+            + (f"_real{frac(args):g}" if frac(args) else "")
+            + (f"_ninit{args.verifier_n_init}" if args.verifier_n_init else "")
+        )
     name = f"provenance_{args.detector}" + ("" if args.detector == "trained" else f"_acc{args.acc:g}")
     if args.r != 0.5:
         name += f"_r{args.r:g}"
@@ -106,56 +130,105 @@ def make_strategy(args, seed, x_train, config):
         pool = memory_bank(x_train, args.m, seed) if args.reuse_pool == "bank" else None
         return real_reuse_injection(frac(args), pool=pool)
     if args.strategy == "quality":
-        return quality_filter(args.scorer, keep=args.keep, real_frac=args.real_frac, seed=seed, x_train=x_train,
-                              config=config)
+        return quality_filter(
+            args.scorer, keep=args.keep, real_frac=args.real_frac, seed=seed, x_train=x_train, config=config
+        )
     if args.strategy == "retrieval":
-        return retrieval_anchor(args.mode, m=args.m, frac=frac(args), s=args.s, alpha=args.alpha, seed=seed,
-                                x_train=x_train, config=config)
+        return retrieval_anchor(
+            args.mode, m=args.m, frac=frac(args), s=args.s, alpha=args.alpha, seed=seed, x_train=x_train, config=config
+        )
     if args.strategy == "verification":
-        return multi_agent_verification(args.verifier, k=args.k, rule=args.rule, q=args.q, real_frac=frac(args),
-                                        verifier_n_init=args.verifier_n_init, seed=seed, x_train=x_train,
-                                        config=config)
+        return multi_agent_verification(
+            args.verifier,
+            k=args.k,
+            rule=args.rule,
+            q=args.q,
+            real_frac=frac(args),
+            verifier_n_init=args.verifier_n_init,
+            seed=seed,
+            x_train=x_train,
+            config=config,
+        )
     return provenance_filter(args.detector, acc=args.acc, r=args.r, n_pool=args.n_pool)
 
 
 def main():
+    """Command line: run one 2D strategy for the given seeds."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--strategy", choices=STRATEGIES, required=True)
-    parser.add_argument("--frac", type=float, default=None,
-                        help="real fraction for the injection strategies (default 0.5), anchored fraction for retrieval "
-                             "(default 0.5), fresh real share added after verification (default 0)")
+    parser.add_argument(
+        "--frac",
+        type=float,
+        default=None,
+        help="real fraction for the injection strategies (default 0.5), anchored fraction for retrieval "
+        "(default 0.5), fresh real share added after verification (default 0)",
+    )
     parser.add_argument("--detector", choices=("symmetric", "biased", "trained"), default="symmetric")
     parser.add_argument("--acc", type=float, default=0.95, help="accuracy of a simulated detector")
     parser.add_argument("--r", type=float, default=0.5, help="real share of the web pool (provenance)")
     parser.add_argument("--n-pool", type=int, default=1_500, help="web pool = 2 * n_pool points (provenance)")
-    parser.add_argument("--scorer", choices=("self", "reference"), default="self",
-                        help="quality filter score: current model or a reference GMM fitted on x_train")
+    parser.add_argument(
+        "--scorer",
+        choices=("self", "reference"),
+        default="self",
+        help="quality filter score: current model or a reference GMM fitted on x_train",
+    )
     parser.add_argument("--keep", type=float, default=0.5, help="share of candidates the quality filter keeps")
     parser.add_argument("--real-frac", type=float, default=0.0, help="fresh real share added after quality filtering")
-    parser.add_argument("--mode", choices=("uniform", "query"), default="uniform", help="retrieval: how bank points are picked")
+    parser.add_argument(
+        "--mode", choices=("uniform", "query"), default="uniform", help="retrieval: how bank points are picked"
+    )
     parser.add_argument("--m", type=int, default=500, help="retrieval: memory bank size (points of x_train)")
     parser.add_argument("--s", type=float, default=0.5, help="retrieval: noise scale, eps ~ N(0, s^2 Sigma_k)")
     parser.add_argument("--alpha", type=float, default=0.5, help="retrieval (query): weight of the bank point")
-    parser.add_argument("--reuse-pool", choices=("all", "bank"), default="all",
-                        help="real_reuse_injection: draw from all of x_train, or from the retrieval bank of size --m")
-    parser.add_argument("--verifier", choices=("fixed", "peer"), default="fixed",
-                        help="verification: verifiers fitted once on parts of x_train, or refitted on model samples")
+    parser.add_argument(
+        "--reuse-pool",
+        choices=("all", "bank"),
+        default="all",
+        help="real_reuse_injection: draw from all of x_train, or from the retrieval bank of size --m",
+    )
+    parser.add_argument(
+        "--verifier",
+        choices=("fixed", "peer"),
+        default="fixed",
+        help="verification: verifiers fitted once on parts of x_train, or refitted on model samples",
+    )
     parser.add_argument("--k", type=int, default=3, help="verification: number of verifiers")
-    parser.add_argument("--rule", choices=("all", "majority", "any"), default="majority",
-                        help="verification: how many verifiers must accept a candidate")
-    parser.add_argument("--q", type=float, default=0.05,
-                        help="verification: threshold = q quantile of each verifier's training log-likelihoods")
-    parser.add_argument("--verifier-n-init", type=int, default=None,
-                        help="verification: n_init of the verifier GMMs (default: the main model's)")
+    parser.add_argument(
+        "--rule",
+        choices=("all", "majority", "any"),
+        default="majority",
+        help="verification: how many verifiers must accept a candidate",
+    )
+    parser.add_argument(
+        "--q",
+        type=float,
+        default=0.05,
+        help="verification: threshold = q quantile of each verifier's training log-likelihoods",
+    )
+    parser.add_argument(
+        "--verifier-n-init",
+        type=int,
+        default=None,
+        help="verification: n_init of the verifier GMMs (default: the main model's)",
+    )
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
     parser.add_argument("--generations", "-G", type=int, default=100)
     parser.add_argument("--n-samples", "-n", type=int, default=1_000, help="training-set size per generation")
     parser.add_argument("--w2-every", type=int, default=1, help="compute the exact Wasserstein-2 every k generations")
-    parser.add_argument("--quality-every", type=int, default=0,
-                        help="compute the quality metrics (src/quality.py) every k generations (0 = off)")
-    parser.add_argument("--out", type=Path, default=None,
-                        help="default: results/exp2_provenance/<condition> (exp4_quality for quality, exp6_retrieval "
-                             "for retrieval, exp5_verification for verification)")
+    parser.add_argument(
+        "--quality-every",
+        type=int,
+        default=0,
+        help="compute the quality metrics (src/quality.py) every k generations (0 = off)",
+    )
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="default: results/exp2_provenance/<condition> (exp4_quality for quality, exp6_retrieval "
+        "for retrieval, exp5_verification for verification)",
+    )
     args = parser.parse_args()
 
     condition = condition_name(args)
@@ -185,17 +258,35 @@ def main():
                     extra += f"  loglik {row['true_loglik']:.3f}  density {row['density']:.2f}  coverage {row['coverage']:.2f}"
                 if "accept_rate" in row and not np.isnan(row["accept_rate"]):
                     extra += f"  accepted {row['accept_rate']:.2f} of {row['n_candidates']:.0f}"
-                print(f"  gen {g:4d}  rare [{shares}]  typical {row['typical_share']:.3f}{extra}  "
-                      f"({time.time() - t_seed:.0f}s)", flush=True)
+                print(
+                    f"  gen {g:4d}  rare [{shares}]  typical {row['typical_share']:.3f}{extra}  "
+                    f"({time.time() - t_seed:.0f}s)",
+                    flush=True,
+                )
 
-        metrics, saved, noise_floors = run_loop(x_train, x_test, config, args.generations, args.n_samples, rng,
-                                               real=real, build_training_set=strategy, w2_every=args.w2_every,
-                                               quality_every=args.quality_every, progress=progress)
+        metrics, saved, noise_floors = run_loop(
+            x_train,
+            x_test,
+            config,
+            args.generations,
+            args.n_samples,
+            rng,
+            real=real,
+            build_training_set=strategy,
+            w2_every=args.w2_every,
+            quality_every=args.quality_every,
+            progress=progress,
+        )
         info = {"condition": condition, "settings": settings, "spawn_keys": SPAWN_KEYS}
         if hasattr(strategy, "pool"):
-            info.update({"reuse_pool_m": len(strategy.pool),
-                         "reuse_pool_counts": [int(np.sum(assign_true_cluster(strategy.pool, config) == k))
-                                               for k in range(config.n_components)]})
+            info.update(
+                {
+                    "reuse_pool_m": len(strategy.pool),
+                    "reuse_pool_counts": [
+                        int(np.sum(assign_true_cluster(strategy.pool, config) == k)) for k in range(config.n_components)
+                    ],
+                }
+            )
         if hasattr(strategy, "bank_counts"):
             info.update({"bank_m": len(strategy.bank), "bank_counts": strategy.bank_counts})
             print(f"  memory bank: {len(strategy.bank)} points, per true cluster {strategy.bank_counts}")

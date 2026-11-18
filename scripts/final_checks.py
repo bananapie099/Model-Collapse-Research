@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def main():
+    """Command line: check the trivial settings of the final rerun and print the result."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("results_final"))
     args = parser.parse_args()
@@ -24,8 +25,10 @@ def main():
         for seed_dir in sorted(condition.glob("seed*"), key=lambda p: int(p.name[4:])):
             same = filecmp.cmp(seed_dir / "metrics.csv", reference / seed_dir.name / "metrics.csv", shallow=False)
             ok &= same
-            print(f"{condition.name} {seed_dir.name}: metrics.csv "
-                  f"{'byte-identical to' if same else 'DIFFERS from'} no prevention")
+            print(
+                f"{condition.name} {seed_dir.name}: metrics.csv "
+                f"{'byte-identical to' if same else 'DIFFERS from'} no prevention"
+            )
     print("all trivial settings reproduce no prevention exactly" if ok else "CHECK FAILED")
     sys.exit(0 if ok else 1)
 
