@@ -79,6 +79,7 @@ def rows_from(runs):
 
 
 def figure_detector(runs, config, out):
+    """Figure: detector accuracy over generations and per-class retention of real images."""
     g = rows_from(runs)
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.2))
     ax = axes[0]
@@ -112,6 +113,7 @@ def figure_detector(runs, config, out):
 
 
 def figure_train_real_share(runs, out):
+    """Figure: share of real images in the training sets and top-up images per generation."""
     g = rows_from(runs)
     color = style(CONDITION)[1]
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
@@ -187,6 +189,7 @@ def figure_samples(
     generations=SAMPLE_GENERATIONS,
     title="Provenance filter (trained detector): evaluation images (first 64 of 10,000)",
 ):
+    """Figure: evaluation images of the condition at the given generations, one row per seed."""
     runs = [r for r in runs if load_samples(r) is not None]
     if not runs:
         return
@@ -206,6 +209,7 @@ def figure_samples(
 
 
 def detector_summary(runs, config, out):
+    """Write detector_summary.csv: per generation, median [min, max] over seeds of the detector columns."""
     cols = [
         "det_acc",
         "det_acc_real",
@@ -243,6 +247,7 @@ def detector_summary(runs, config, out):
 
 
 def main():
+    """Command line: provenance figures, detector summary and the shared summary.csv."""
     global CONDITION
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)

@@ -1488,6 +1488,7 @@ def main_exp5(conditions, folders, config, args, hl, ex, rarest_two):
 
 
 def main():
+    """Command line: figures and tables of one 2D strategy experiment (exp2, exp4, exp5 or exp6)."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--experiment",

@@ -155,6 +155,7 @@ def environment(folder):
 
 
 def main():
+    """Command line: write the old-vs-final comparison (Markdown) for every experiment."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--new", type=Path, default=Path("results_final"))
     parser.add_argument("--old", type=Path, default=Path("archive/results_2d_previous"))

@@ -120,6 +120,7 @@ def perfect_model_reference(probs, y, weights, threshold):
 
 
 def save_classifier(model, info, out=CLASSIFIER_DIR):
+    """Save the classifier weights and its info dict (JSON) to the folder out."""
     out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), out / "classifier.pt")
     (out / "classifier.json").write_text(json.dumps(info, indent=1) + "\n")

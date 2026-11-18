@@ -42,6 +42,7 @@ EXAMPLE_GENERATIONS = (1, 10)
 
 
 def _stream(seed, key):
+    """numpy Generator for seed and spawn key (an independent random stream)."""
     return np.random.default_rng(np.random.SeedSequence(seed, spawn_key=tuple(key)))
 
 

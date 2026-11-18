@@ -91,6 +91,7 @@ def test_repeats_counted_when_pool_runs_out():
 
 
 def _tiny_run(strategy, seed=0, n_generations=2):
+    """Run the image loop on small fake data for a few generations; returns metrics and saved arrays."""
     import torch
 
     from src.classifier import FashionCNN
@@ -131,6 +132,7 @@ SKIP = {"train_time_s", "eval_time_s"}
 
 
 def same_rows(a, b):
+    """True if two metrics rows are equal (NaN equals NaN), ignoring the timing columns."""
     return all(k in SKIP or a[k] == b[k] or (np.isnan(a[k]) and np.isnan(b[k])) for k in a) and a.keys() == b.keys()
 
 

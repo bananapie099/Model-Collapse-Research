@@ -65,10 +65,12 @@ SCORE_STYLES = (
 
 
 def kept_columns(config):
+    """Class indices plus 'off', the keys of the kept_* and cand_share_* columns."""
     return [*range(config.n_components), "off"]
 
 
 def kept_label(config, k):
+    """Display label of a kept_* key, marking the rare classes."""
     return "off distribution" if k == "off" else CLASS_NAMES[k] + (" (rare)" if k in config.rare_idx else "")
 
 
@@ -136,6 +138,7 @@ def figure_kept(runs, config, out):
 
 
 def figure_scores(runs, out):
+    """Figure: mean confidence score of kept and dropped candidates per generation."""
     g = runs[0]["metrics"]["generation"][1:]
     fig, ax = plt.subplots(figsize=(6.5, 4.2))
     for col, label, color, ls in SCORE_STYLES:
@@ -155,6 +158,7 @@ def figure_scores(runs, out):
 
 
 def quality_summary(runs, config, out):
+    """Write quality_summary.csv: per generation, median [min, max] over seeds of the filter columns."""
     cols = [
         "train_size",
         "score_threshold",
@@ -205,6 +209,7 @@ def quality_summary(runs, config, out):
 
 
 def main():
+    """Command line: quality filtering figures, quality summary and the shared summary.csv."""
     global CONDITION
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)

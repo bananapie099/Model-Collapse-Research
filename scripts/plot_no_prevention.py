@@ -301,6 +301,7 @@ def first_passage_table(runs, columns, fn, out, title):
 
 
 def main():
+    """Command line: Experiment 1 figures and the half-life and extinction tables."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=ROOT / "results_final" / "no_prevention")
     parser.add_argument("--figures", type=Path, default=ROOT / "figures_final" / "no_prevention")

@@ -99,6 +99,7 @@ def tile(images, ncol=8, pad=1):
 
 
 def draw_tile(ax, images, ncol=8, title=None, empty="no images"):
+    """Draw images as one grid on ax, or the text empty if there are none."""
     ax.set_xticks([])
     ax.set_yticks([])
     for s in ax.spines.values():
@@ -143,10 +144,12 @@ def load_runs(folder):
 
 
 def stack(runs, col):
+    """(seeds, generations) array of one metrics column over the runs."""
     return np.array([r["metrics"][col] for r in runs])
 
 
 def load_samples(run):
+    """The run's samples.npz, or None if it was not kept."""
     path = run["dir"] / "samples.npz"
     return np.load(path) if path.exists() else None
 
@@ -157,10 +160,12 @@ def rare_order(config):
 
 
 def class_title(config, k):
+    """Class name with its true weight in percent, e.g. 'Trouser (1%)'."""
     return f"{CLASS_NAMES[k]} ({100 * config.weights[k]:g}%)"
 
 
 def setting(conditions):
+    """One-line description of n and the number of seeds, for figure titles."""
     runs = next(iter(conditions.values()))
     n = int(runs[0]["info"].get("n_samples", 10_000))
     seeds = len(runs)
@@ -171,6 +176,7 @@ def setting(conditions):
 
 
 def figure_samples(conditions, out, seed=0):
+    """Figure: evaluation images of each condition at the saved generations (one seed)."""
     names = [c for c in conditions if any(r["seed"] == seed for r in conditions[c])]
     fig, axes = plt.subplots(
         len(names), len(GRID_GENERATIONS), figsize=(3.0 * len(GRID_GENERATIONS), 3.15 * len(names)), squeeze=False
@@ -190,6 +196,7 @@ def figure_samples(conditions, out, seed=0):
 
 
 def style(name):
+    """(legend label, colour, line style) of a condition."""
     for c, label, color, ls in CONDITIONS + STRATEGY_CONDITIONS:
         if c == name:
             return label, color, ls
@@ -240,6 +247,7 @@ def figure_shares(conditions, config, reference, out, rel_gen0=False):
 
 
 def figure_survival(conditions, config, out, ex=EXTINCTION_THRESHOLD):
+    """Figure: fraction of seeds in which each rare class is not yet extinct, per generation."""
     rare = rare_order(config)
     fig, axes = plt.subplots(1, len(rare), figsize=(4.2 * len(rare), 3.4), sharey=True)
     for ax, k in zip(axes, rare):
@@ -267,6 +275,7 @@ def figure_survival(conditions, config, out, ex=EXTINCTION_THRESHOLD):
 
 
 def band(ax, runs, col, color, ls, label):
+    """Plot the median over seeds of a column with its min-max range as a shaded band."""
     g = runs[0]["metrics"]["generation"]
     v = stack(runs, col)
     ax.fill_between(g, v.min(0), v.max(0), color=color, alpha=0.18, lw=0)
@@ -274,11 +283,13 @@ def band(ax, runs, col, color, ls, label):
 
 
 def floor_value(conditions, key):
+    """Median noise floor of a metric over all runs, or None if no run has one."""
     vals = [r["info"]["noise_floors"][key] for runs in conditions.values() for r in runs if "noise_floors" in r["info"]]
     return float(np.median(vals)) if vals else None
 
 
 def figure_fid(conditions, out):
+    """Figure: FID over generations per condition, with the noise floor."""
     fig, ax = plt.subplots(figsize=(7, 4.2))
     for name, runs in conditions.items():
         label, color, ls = style(name)
@@ -305,6 +316,7 @@ def figure_fid(conditions, out):
 
 
 def figure_density_coverage(conditions, out):
+    """Figure: density and coverage over generations per condition, with the noise floors."""
     fig, axes = plt.subplots(1, 2, figsize=(11, 4))
     for ax, col, what in (
         (axes[0], "density", "density (about 1 for real data; > 1: samples crowd into dense regions)"),
@@ -329,6 +341,7 @@ def figure_density_coverage(conditions, out):
 
 
 def figure_confidence(conditions, out):
+    """Figure: mean classifier confidence over generations, with the real-image level."""
     fig, ax = plt.subplots(figsize=(7, 4))
     for name, runs in conditions.items():
         label, color, ls = style(name)
@@ -419,6 +432,7 @@ def class_summary(share, w, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD, div
 
 
 def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
+    """Write results/fmnist/summary.csv: per condition and class, survival, late share, quality and real data."""
     rows = []
     for name, runs in conditions.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -488,6 +502,7 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
 
 
 def main():
+    """Command line: baseline figures and the summary table (or the verification figures)."""
     if "--experiment" in sys.argv:
         i = sys.argv.index("--experiment")
         experiment = sys.argv[i + 1] if i + 1 < len(sys.argv) else ""

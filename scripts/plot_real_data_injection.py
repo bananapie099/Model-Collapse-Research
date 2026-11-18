@@ -441,6 +441,7 @@ def summary_table(groups, config, out):
 
 
 def main():
+    """Command line: Experiment 3 figures and summary table."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=ROOT / "results_final" / "real_data_injection")
     parser.add_argument("--figures", type=Path, default=ROOT / "figures_final" / "real_data_injection")

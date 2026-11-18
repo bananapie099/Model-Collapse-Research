@@ -65,6 +65,7 @@ PANELS = (
 )
 DODGE = 0.03  # sideways spread between overlapping points, in decades of the log x axis
 SAME_X = 0.02  # x values closer than this (decades) count as the same x for overlap
+OVERLAP_Y = 0.04  # y values closer than this share of the panel's y range count as overlapping
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
 FOOTNOTE = (
     "Real images used counts draws, including repeats from the fresh pool, plus the 10,000 images of generation 0. "
@@ -158,6 +159,7 @@ REF_LEFT = {("A", "fresh_real"), ("B", "fresh_real")}
 
 
 def draw(points, out):
+    """Draw and save the two-panel figure; returns the points drawn per panel at their CSV values."""
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 5.2), sharex=True)
     lo, hi = min(p["x"] for p in points), max(p["x"] for p in points)
     by_cond = {p["condition"]: p for p in points}
@@ -171,7 +173,7 @@ def draw(points, out):
     for ax, (panel, key, ylabel) in zip(axes, PANELS):
         values = [p[key] for p in points]
         span = max(values) - min(values) or 1.0
-        shown, big = dodge(points, key, 0.04 * span)
+        shown, big = dodge(points, key, OVERLAP_Y * span)
         in_block = {p["condition"] for c in big for p in c}
         for c in big:  # one label block per crowded cluster, names in the order of the markers
             names = [SHORT.get(p["condition"], p["condition"]) for p in sorted(c, key=lambda p: shown[p["condition"]])]
@@ -305,6 +307,7 @@ def draw(points, out):
 
 
 def main(argv=None):
+    """Command line: draw the cross-strategy figure from summary_all.csv."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--summary", type=Path, default=SUMMARY)
     p.add_argument("--out", type=Path, default=OUT)

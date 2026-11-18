@@ -77,6 +77,7 @@ def late_share(runs, k, late=LATE):
 
 
 def figure_fidelity(runs, config, out):
+    """Figure: anchor fidelity per rare class over generations (one line per seed, median bold)."""
     g = runs[0]["metrics"]["generation"][1:]
     rare = rare_order(config)
     fig, axes = plt.subplots(1, len(rare), figsize=(4 * len(rare), 3.8), sharey=True)
@@ -176,6 +177,7 @@ def figure_pairs(run, config, out, generations=PAIR_GENERATIONS, m=8):
 
 
 def retrieval_summary(runs, out):
+    """Write retrieval_summary.csv: per generation, median [min, max] over seeds of the retrieval columns."""
     cols = [
         "n_distinct_bank",
         "reused_real",
@@ -246,6 +248,7 @@ def wilcoxon_table(runs, reuse, config, out):
 
 
 def main():
+    """Command line: retrieval figures, retrieval summary, Wilcoxon table and the shared summary.csv."""
     global CONDITION
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)

@@ -66,6 +66,7 @@ def fake_setup(seed=0):
 
 
 def run(setup, strategy_name, G=2, checkpoint=None, progress=None, strategy=None, seed=0):
+    """Run the image loop with a strategy on the test setup; returns metrics and saved arrays."""
     from src.image_loop import run_image_loop
 
     images, labels, split, clf, ref = setup
@@ -100,6 +101,7 @@ def run(setup, strategy_name, G=2, checkpoint=None, progress=None, strategy=None
 
 
 def same_row(a, b, keys=None):
+    """Assert that two metrics rows are equal (NaN equals NaN), ignoring the timing columns."""
     for k in keys or a:
         if k in SKIP:
             continue
@@ -292,6 +294,7 @@ def test_resume_gives_identical_results():
 
 
 def quality(setup, seed=0, scorer_path=None, cls=QualityConfidence):
+    """A quality filtering strategy on the test setup."""
     images, labels, split, clf, ref = setup
     return cls(
         seed,
@@ -427,11 +430,13 @@ N_ANCHOR = N // 4  # frac 0.25
 
 
 def anchor(setup, seed=0, s=0.5, cls=RetrievalAnchor):
+    """A retrieval anchoring strategy on the test setup."""
     images, labels, split, clf, ref = setup
     return cls(seed, labels[split["gen0"]], clf, 0.0, 0.25, s)
 
 
 def reuse(setup, seed=0, cls=RealReuse):
+    """A direct-reuse strategy on the test setup."""
     images, labels, split, clf, ref = setup
     return cls(seed, labels[split["gen0"]], clf, 0.0, 0.25)
 

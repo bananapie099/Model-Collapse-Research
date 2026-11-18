@@ -74,6 +74,7 @@ CLASS_COLORS = {9: "#0e6e4b", 8: "#d68a1a", 1: "#8a3ffc"}  # Ankle boot, Bag, Tr
 
 
 def x_dirname(x):
+    """Folder name of an injection fraction, e.g. 0.05 -> 'x5'."""
     return f"x{round(100 * x, 6):g}"
 
 
@@ -108,19 +109,23 @@ def equilibrium(runs, k, config, window=EQUILIBRIUM_WINDOW):
 
 
 def quartiles(values):
+    """25th, 50th and 75th percentile over the first axis."""
     return np.percentile(values, [25, 50, 75], axis=0)
 
 
 def total_real(runs):
+    """Median over seeds of the real images in the training sets up to the last generation."""
     return float(np.median(stack(runs, "real_samples_used")[:, -1]))
 
 
 def setting(groups):
+    """One-line description of n and the number of seeds, for figure titles."""
     seeds = max(len(r) for r in groups.values())
     return f"n = 10,000 per generation, {seeds} seeds"
 
 
 def figure_shares(groups, config, reference, out):
+    """Figure: share / true weight over generations per rare class and the typical classes, one line per x."""
     panels = rare_panels(config) + ["typical"]
     fig, axes = plt.subplots(1, len(panels), figsize=(4.4 * len(panels), 3.9))
     for ax, k in zip(axes, panels):
@@ -158,6 +163,7 @@ def figure_shares(groups, config, reference, out):
 
 
 def figure_survival(groups, config, out, ex=EXTINCTION_THRESHOLD):
+    """Figure: fraction of seeds in which each rare class is not yet extinct, one line per x."""
     panels = rare_panels(config)
     fig, axes = plt.subplots(1, len(panels), figsize=(4.4 * len(panels), 3.6), sharey=True)
     for ax, k in zip(axes, panels):
@@ -186,6 +192,7 @@ def figure_survival(groups, config, out, ex=EXTINCTION_THRESHOLD):
 
 
 def _equilibrium_plot(groups, config, reference, xvals, xlabel, title, out, xscale):
+    """Shared body of the two equilibrium figures: equilibrium share per rare class against xvals."""
     fig, ax = plt.subplots(figsize=(7.2, 5.0))
     xs = list(groups)
     for k in rare_panels(config):
@@ -216,6 +223,7 @@ def _equilibrium_plot(groups, config, reference, xvals, xlabel, title, out, xsca
 
 
 def figure_equilibrium_vs_x(groups, config, reference, out):
+    """Figure: equilibrium share of each rare class against x."""
     xs = list(groups)
 
     def scale(ax):
@@ -238,6 +246,7 @@ def figure_equilibrium_vs_x(groups, config, reference, out):
 
 
 def figure_equilibrium_vs_real(groups, config, reference, out):
+    """Figure: equilibrium share of each rare class against the real images used (log x)."""
     real = [total_real(groups[x]) for x in groups]
 
     def scale(ax):
@@ -268,6 +277,7 @@ def figure_equilibrium_vs_real(groups, config, reference, out):
 
 
 def figure_fid_coverage(groups, out):
+    """Figure: FID and coverage over generations per x, with the noise floors."""
     floors = next(iter(groups.values()))[0]["info"].get("noise_floors", {})
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2))
     for ax, col, ylabel in (
@@ -313,6 +323,7 @@ def figure_fid_coverage(groups, out):
 
 
 def figure_samples(groups, out, seed=0, n=48, ncol=16):
+    """Figure: evaluation images per x at the saved generations (one seed)."""
     xs = [x for x in groups if any(r["seed"] == seed for r in groups[x])]
     fig, axes = plt.subplots(len(xs), 1, figsize=(ncol * 0.42 + 1.6, len(xs) * (n // ncol) * 0.42 + 0.9), squeeze=False)
     for ax, x in zip(axes[:, 0], xs):
@@ -329,6 +340,7 @@ def figure_samples(groups, out, seed=0, n=48, ncol=16):
 
 
 def summary_table(groups, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
+    """Write the injection summary.csv: per x and class, survival, late and equilibrium share, quality."""
     rows = []
     for x, runs in groups.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -379,6 +391,7 @@ def summary_table(groups, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THR
 
 
 def main():
+    """Command line: injection figures and summary table."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument("--figures", type=Path, default=FIGURES)

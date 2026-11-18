@@ -81,6 +81,7 @@ def write_run_info(out_dir, info=None):
 
 
 def main():
+    """Command line: run Experiment 1 (no prevention) for the given seeds."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seeds", type=int, nargs="+", default=list(range(20)))
     parser.add_argument("--generations", "-G", type=int, default=100)

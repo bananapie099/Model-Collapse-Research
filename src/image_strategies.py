@@ -38,10 +38,12 @@ N_DETECTOR = 5_000  # real images (reserved once per seed) and VAE images (new e
 
 
 def _new_seed(rng):
+    """A fresh integer seed drawn from rng (for torch)."""
     return int(rng.integers(2**31 - 1))
 
 
 def _quiet(*args, **kwargs):
+    """Progress callback that prints nothing."""
     pass
 
 
@@ -220,6 +222,7 @@ def top_scores(scores, n):
 
 
 def _corr(a, b):
+    """Pearson and Spearman correlation of two 1-D arrays, as floats."""
     from scipy.stats import spearmanr
 
     return float(np.corrcoef(a, b)[0, 1]), float(spearmanr(a, b).statistic)

@@ -76,6 +76,7 @@ def confusion_figure(cm, out):
 
 
 def main():
+    """Command line: train and save the evaluation classifier."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--threads", type=int, default=None)
     args = parser.parse_args()

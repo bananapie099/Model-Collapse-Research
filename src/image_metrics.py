@@ -41,6 +41,7 @@ def class_shares(labels, config):
 
 
 def gaussian_stats(feats):
+    """Mean vector and covariance matrix of a (n, d) feature array, for FID."""
     return feats.mean(0), np.cov(feats, rowvar=False)
 
 

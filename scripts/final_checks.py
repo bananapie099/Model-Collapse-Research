@@ -15,6 +15,7 @@ from pathlib import Path
 
 
 def main():
+    """Command line: check the trivial settings of the final rerun and print the result."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--out", type=Path, default=Path("results_final"))
     args = parser.parse_args()

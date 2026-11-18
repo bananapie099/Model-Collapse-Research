@@ -32,6 +32,7 @@ _CACHE = {}
 
 
 def dataset_path(seed):
+    """Path of the index file data/fmnist_seed{seed}.npz."""
     return ROOT / "data" / f"fmnist_seed{seed}.npz"
 
 
@@ -86,6 +87,7 @@ def load_or_make_fmnist(seed, n=N_TRAIN):
 
 
 def main():
+    """Command line: build and save the Fashion-MNIST split of one seed."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n", type=int, default=N_TRAIN, help="generation-0 training-set size")

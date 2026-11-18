@@ -102,12 +102,14 @@ def load_conditions(results, verification_root=None):
 
 
 def setting(conds):
+    """One-line description of n, seeds and G, for figure titles."""
     seeds = sorted({len(r) for k, r in conds.items() if k in VERIFICATION})
     G = int(next(iter(conds.values()))[0]["metrics"]["generation"][-1])
     return f"n = 10,000 per generation, {'/'.join(map(str, seeds))} seeds, G = {G}"
 
 
 def col_or_nan(runs, col):
+    """(seeds, generations) array of a column, NaN for runs that do not log it."""
     return np.array([r["metrics"].get(col, np.full(len(r["metrics"]["generation"]), np.nan)) for r in runs])
 
 
@@ -148,6 +150,7 @@ def acceptance_table(conds, out):
 
 
 def summary_table(conds, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
+    """Write the verification summary.csv: per condition and class, survival, shares, real data, quality."""
     rows = []
     for key, runs in conds.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -208,17 +211,20 @@ def summary_table(conds, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRE
 
 
 def _finish(fig, out):
+    """Lay out, save at 300 dpi and close a figure."""
     fig.tight_layout()
     fig.savefig(out, dpi=300)
     plt.close(fig)
 
 
 def _legend_below(fig, axes, ncol=4):
+    """One legend for all panels, below the figure."""
     handles, labels = axes.flat[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="lower center", ncol=ncol, fontsize=8, frameon=False)
 
 
 def figure_survival(conds, config, out, ex=EXTINCTION_THRESHOLD):
+    """Figure: survival and presence of Bag and Trouser per condition."""
     classes = [k for k in rare_panels(config) if config.weights[k] <= 0.03]  # Bag, Trouser
     fig, axes = plt.subplots(
         2, len(classes), figsize=(5.2 * len(classes), 7.2), sharex=True, sharey=True, squeeze=False
@@ -256,6 +262,7 @@ def figure_survival(conds, config, out, ex=EXTINCTION_THRESHOLD):
 
 
 def figure_shares(conds, config, reference, out):
+    """Figure: share / true weight of each rare class over generations per condition."""
     rare = rare_panels(config)
     fig, axes = plt.subplots(1, len(rare), figsize=(4.6 * len(rare), 4.4), squeeze=False)
     for ax, k in zip(axes[0], rare):
@@ -279,6 +286,7 @@ def figure_shares(conds, config, reference, out):
 
 
 def figure_acceptance(conds, out):
+    """Figure: acceptance per class at generation 1 and over all generations, overall acceptance."""
     keys = [k for k in VERIFICATION if k in conds]
     classes = [*range(10), OFF]
     names = [CLASS_NAMES[c] if c != OFF else "off distribution" for c in classes]
@@ -342,6 +350,7 @@ def figure_acceptance(conds, out):
 
 
 def figure_quality_vs_rare(conds, config, out):
+    """Figure: final coverage and confidence against the late share of Trouser and Bag."""
     late = {}
     for key, runs in conds.items():
         G = int(runs[0]["metrics"]["generation"][-1])
@@ -374,6 +383,7 @@ def figure_quality_vs_rare(conds, config, out):
 
 
 def figure_fid(conds, out):
+    """Figure: FID over generations per condition, with the noise floor."""
     floors = next(iter(conds.values()))[0]["info"].get("noise_floors", {})
     fig, ax = plt.subplots(figsize=(8, 4.6))
     for key, runs in conds.items():
@@ -402,6 +412,7 @@ def figure_fid(conds, out):
 
 
 def figure_verifier_knowledge(conds, out, k=1):
+    """Figure: per fixed verifier, acceptance of class k against its accuracy and training count."""
     key = "majority" if "majority" in conds else next(c for c in VERIFICATION if c in conds)
     pts = []
     for r in conds[key]:
@@ -430,6 +441,7 @@ def figure_verifier_knowledge(conds, out, k=1):
 
 
 def figure_rejected(conds, config, out, seed=0, generations=(1, 10)):
+    """Figure: accepted and rejected candidates per rare class at the given generations (one seed)."""
     key = "majority" if "majority" in conds else next(c for c in VERIFICATION if c in conds)
     run = next((r for r in conds[key] if r["seed"] == seed), None)
     path = run["dir"] / "verification_examples.npz" if run else None
@@ -460,6 +472,7 @@ def figure_rejected(conds, config, out, seed=0, generations=(1, 10)):
 
 
 def main(argv=None):
+    """Command line: verification figures, summary and acceptance tables."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--results", type=Path, default=RESULTS)
     parser.add_argument(

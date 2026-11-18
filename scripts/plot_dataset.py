@@ -88,6 +88,7 @@ def plot_weights(y, config, seed, out):
 
 
 def main():
+    """Command line: plot the 2D dataset of one seed (scatter) and its true mixture weights."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument(

@@ -121,6 +121,7 @@ def condition_folder(condition):
 
 
 def read_csv(path):
+    """Rows of a CSV file as a list of dicts."""
     with open(path, newline="") as f:
         return list(csv.DictReader(f))
 
@@ -160,6 +161,7 @@ def row(src, condition, strategy, rename=None):
 
 
 def combine():
+    """All rows of summary_all.csv: harmonised, without copies, sorted by Trouser late share."""
     rows = []
     for r in read_csv(RESULTS / "summary.csv"):
         if r["condition"] in MAIN and r["class"] in CLASSES:
@@ -206,6 +208,7 @@ def combine():
 
 
 def write(rows, path):
+    """Write the rows to path as CSV with the COLUMNS header."""
     with open(path, "w", newline="") as f:
         w = csv.DictWriter(f, fieldnames=COLUMNS)
         w.writeheader()
@@ -213,6 +216,7 @@ def write(rows, path):
 
 
 def print_table(rows):
+    """Print the main columns of the rows as an aligned text table."""
     cols = [
         "condition",
         "name",
@@ -232,6 +236,7 @@ def print_table(rows):
 
 
 def main(argv=None):
+    """Command line: build summary_all.csv, write it and print it."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--out", type=Path, default=RESULTS / "summary_all.csv")
     args = p.parse_args(argv)

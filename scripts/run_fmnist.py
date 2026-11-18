@@ -170,6 +170,7 @@ def parse_strategy(name, r, keep=0.5, frac=None, s=0.5):
 
 
 def condition_name(strategy, param, n=10_000):
+    """Results folder name of a strategy and its parameter, e.g. provenance_trained_r0.5."""
     if strategy == "provenance":
         return f"{PROVENANCE_PREFIX}{param:g}"
     if strategy == "quality":
@@ -257,6 +258,7 @@ def setup_seed(seed, n, dev):
 
 
 def save_seed(out_dir, metrics, saved, floors, info, config):
+    """Write one seed's metrics.csv, samples.npz and run_info.json to out_dir."""
     out_dir.mkdir(parents=True, exist_ok=True)
     with open(out_dir / "metrics.csv", "w", newline="") as f:
         writer = csv.DictWriter(f, fieldnames=list(metrics[0]))
@@ -299,6 +301,7 @@ def save_verification(out_dir, strategy):
 
 
 def main():
+    """Command line: run the recursive VAE loop for one strategy and the given seeds."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument(
         "--strategy", required=True, help=f"{', '.join(STRATEGIES)}, or a condition name {PROVENANCE_PREFIX}<r>"

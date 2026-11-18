@@ -40,6 +40,7 @@ def generate_dataset(seed, n_train=1_000, n_test=10_000, rarest_weight=None):
 
 
 def main():
+    """Command line: generate and save the 2D dataset of one seed."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n-train", type=int, default=1_000)

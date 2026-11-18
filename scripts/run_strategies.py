@@ -153,6 +153,7 @@ def make_strategy(args, seed, x_train, config):
 
 
 def main():
+    """Command line: run one 2D strategy for the given seeds."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--strategy", choices=STRATEGIES, required=True)
     parser.add_argument(
