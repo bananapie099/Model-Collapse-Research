@@ -23,8 +23,8 @@ from pathlib import Path
 import matplotlib
 
 matplotlib.use("Agg")
-import matplotlib.font_manager as fm  # noqa: E402
 import matplotlib.figure as mfigure  # noqa: E402
+import matplotlib.font_manager as fm  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 import numpy as np  # noqa: E402
 
@@ -32,12 +32,13 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 OUT = ROOT / "paper_draft" / "figs"
-TEXTWIDTH = 6.69   # in, a4paper with 2 cm margins
+TEXTWIDTH = 6.69  # in, a4paper with 2 cm margins
 COLUMNWIDTH = 3.21  # in, (TEXTWIDTH - 0.7 cm column separation) / 2
 MIN_PT, MAX_PT = 6.5, 8.0
 
 
 def _overlap(a, b, gap=2):
+    """True if two text bounding boxes overlap (with a gap in pixels)."""
     return a.x1 + gap > b.x0 and b.x1 + gap > a.x0 and a.y1 > b.y0 and b.y1 > a.y0
 
 
@@ -81,14 +82,23 @@ def _legend_below(fig, handles, labels, renderer):
     bottom = min(ax.get_tightbbox(renderer).y0 for ax in fig.axes if ax.get_visible())
     y = bottom / fig.bbox.height - 0.01
     for ncol in range(len(labels), 0, -1):
-        new = fig.legend(handles, labels, loc="upper center", bbox_to_anchor=(0.5, y), ncol=ncol, frameon=False,
-                         handlelength=1.6, columnspacing=1.2)
+        new = fig.legend(
+            handles,
+            labels,
+            loc="upper center",
+            bbox_to_anchor=(0.5, y),
+            ncol=ncol,
+            frameon=False,
+            handlelength=1.6,
+            columnspacing=1.2,
+        )
         if new.get_window_extent(renderer).width <= fig.bbox.width or ncol == 1:
             return
         new.remove()
 
 
 def _tick_labels_overlap(ax, r):
+    """True if any two neighbouring visible x tick labels of ax overlap when rendered with r."""
     boxes = [t.get_window_extent(r) for t in ax.get_xticklabels() if t.get_visible() and t.get_text()]
     return any(_overlap(a, b) for a, b in zip(boxes, boxes[1:]))
 
@@ -127,9 +137,11 @@ def tidy(fig, legend_below=False, fix=None):
             _fit_label(ax.xaxis.label, ax.bbox.width, "width", r)
     fig.canvas.draw()
     axes_legends = [leg for ax in fig.axes if (leg := ax.get_legend()) is not None]
-    move = list(fig.legends) + [leg for leg in axes_legends if legend_below
-                                or leg.get_window_extent(r).x1 > fig.bbox.width + 1
-                                or leg.get_window_extent(r).x0 < -1]
+    move = list(fig.legends) + [
+        leg
+        for leg in axes_legends
+        if legend_below or leg.get_window_extent(r).x1 > fig.bbox.width + 1 or leg.get_window_extent(r).x0 < -1
+    ]
     handles, labels = _take_legends(move)
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
@@ -167,8 +179,17 @@ def paper_style(width, legend_below=False, fix=None):
     plt.figure, fm.FontProperties.set_size = figure, set_size
     mfigure.Figure.suptitle, mfigure.Figure.savefig = suptitle, savefig
     try:
-        with plt.rc_context({"font.size": 7, "axes.titlesize": 7.5, "axes.labelsize": 7, "xtick.labelsize": 6.5,
-                             "ytick.labelsize": 6.5, "legend.fontsize": 6.5, "lines.markersize": 3.5}):
+        with plt.rc_context(
+            {
+                "font.size": 7,
+                "axes.titlesize": 7.5,
+                "axes.labelsize": 7,
+                "xtick.labelsize": 6.5,
+                "ytick.labelsize": 6.5,
+                "legend.fontsize": 6.5,
+                "lines.markersize": 3.5,
+            }
+        ):
             yield
     finally:
         plt.figure, fm.FontProperties.set_size = orig_figure, orig_set_size
@@ -177,11 +198,18 @@ def paper_style(width, legend_below=False, fix=None):
 
 # ---------------------------------------------------------------- 2D testbed (results_final)
 
+
 def strategies(experiment):
+    """(plot_strategies module, loaded conditions, mixture config) of one 2D experiment from results_final/."""
     import scripts.plot_strategies as ps
+
     ps.RESULTS_ROOT = "results_final"
-    default = {"exp2": ps.CONDITIONS, "exp4": ps.EXP4_CONDITIONS, "exp5": ps.EXP5_CONDITIONS,
-               "exp6": ps.EXP6_CONDITIONS}[experiment]
+    default = {
+        "exp2": ps.CONDITIONS,
+        "exp4": ps.EXP4_CONDITIONS,
+        "exp5": ps.EXP5_CONDITIONS,
+        "exp6": ps.EXP6_CONDITIONS,
+    }[experiment]
     pairs = [(name, ps.at_root(folder)) for name, folder, *_ in default]
     conditions = ps.load_conditions(pairs)
     config = ps.GMMConfig.from_dict(next(iter(conditions.values()))[0]["samples"])
@@ -189,39 +217,49 @@ def strategies(experiment):
 
 
 def fig_2d_dataset(out):
+    """Paper Figure 1: the 2D dataset of seed 0 (scatter)."""
     from scripts.make_dataset import dataset_path
     from scripts.plot_dataset import GMMConfig, plot_scatter
+
     d = np.load(dataset_path(0, None))
     plot_scatter(d["x_train"], d["y_train"], GMMConfig.from_dict(d), 0, out)
 
 
 def fig_2d_survival(out):
+    """Paper Figure 2a: survival of the rare clusters without prevention (2D)."""
     import scripts.plot_no_prevention as pn
+
     runs = pn.load_runs(ROOT / "results_final" / "no_prevention")
     pn.figure_d(runs, pn.GMMConfig.from_dict(runs[0]["samples"]), out, pn.EXTINCTION_THRESHOLD)
 
 
 def fig_2d_injection(out):
+    """Paper Figure 3a: equilibrium share against x for real-data injection (2D)."""
     import scripts.plot_real_data_injection as pr
+
     groups = pr.load_experiment(ROOT / "results_final" / "real_data_injection")
     pr.figure_e(groups, pr.GMMConfig.from_dict(next(iter(groups.values()))[0]["samples"]), out)
 
 
 def fig_2d_provenance(out):
+    """Paper Figure 4: retention under provenance filtering (2D)."""
     ps, conditions, config = strategies("exp2")
     ps.figure_d(conditions, config, out)
 
 
 def fig_2d_quality(out):
+    """Paper Figure 5: quality against rare data under quality filtering (2D)."""
     ps, conditions, config = strategies("exp4")
     ps.figure_tradeoff(conditions, config, out)
 
 
 def _short_cluster_ticks(fig):
-    """"cluster 3\n(w=0.07, rare)" -> "cluster 3\n7%, rare", so the tick labels fit side by side."""
+    """ "cluster 3\n(w=0.07, rare)" -> "cluster 3\n7%, rare", so the tick labels fit side by side."""
+
     def short(text):
         m = re.match(r"cluster (\d+)\s*\(w=([\d.]+)(, rare)?\)", " ".join(text.split()))
         return f"cluster {m[1]}\n{float(m[2]) * 100:g}%{', rare' if m[3] else ''}" if m else text
+
     for ax in fig.axes:
         labels = [t.get_text() for t in ax.get_xticklabels()]
         if any(lab.startswith("cluster") for lab in labels):
@@ -235,7 +273,7 @@ def fix_2d_real_data(fig):
     for t in ax.texts:
         text = t.get_text()
         if text.startswith("Exp 3: "):
-            t.set_text(text[len("Exp 3: "):].replace(" fresh real", ""))
+            t.set_text(text[len("Exp 3: ") :].replace(" fresh real", ""))
         elif text.startswith("Exp 4: "):
             t.set_text("quality filter + 10% real")
     ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points")
@@ -254,11 +292,13 @@ def fix_2d_quality(fig):
 
 
 def fig_2d_verification(out):
+    """Paper Figure 7: acceptance under multi-agent verification (2D)."""
     ps, conditions, config = strategies("exp5")
     ps.figure_acceptance(conditions, config, out)
 
 
 def fig_2d_real_data(out):
+    """Paper Figure 10: real data used against rare data kept (2D, Experiment 6)."""
     ps, conditions, config = strategies("exp6")
     ps.figure_real_data(conditions, config, out, metric="log_dev")
 
@@ -269,43 +309,56 @@ FM = ROOT / "results" / "fmnist"
 
 
 def fm_reference():
+    """Perfect-model reference shares of the evaluation classifier (results/fmnist/classifier)."""
     clf = json.loads((FM / "classifier" / "classifier.json").read_text())
-    return {"share_over_weight": np.asarray(clf["reference_share_over_weight"]),
-            "typical_share": clf["reference_typical_share"]}
+    return {
+        "share_over_weight": np.asarray(clf["reference_share_over_weight"]),
+        "typical_share": clf["reference_typical_share"],
+    }
 
 
 def fig_fm_survival(out):
+    """Paper Figure 2b: survival of the rare classes without prevention (Fashion-MNIST)."""
     import scripts.plot_fmnist as pf
+
     conditions = {name: r for name, *_ in pf.CONDITIONS if (r := pf.load_runs(FM / name))}
     config = pf.FMNISTConfig.from_dict(next(iter(conditions.values()))[0]["info"]["config"])
     pf.figure_survival(conditions, config, out)
 
 
 def fig_fm_injection(out):
+    """Paper Figure 3b: equilibrium share against x for real-data injection (Fashion-MNIST)."""
     import scripts.plot_fmnist_injection as pi
+
     groups, _ = pi.load_groups(FM)
     config = pi.FMNISTConfig.from_dict(next(iter(groups.values()))[0]["info"]["config"])
     pi.figure_equilibrium_vs_x(groups, config, fm_reference(), out)
 
 
 def fig_fm_quality_samples(out):
+    """Paper Figure 6: evaluation images under quality filtering (Fashion-MNIST)."""
     import scripts.plot_fmnist_quality as pq
+
     runs = pq.load_runs(FM / pq.CONDITION)
     pq.figure_samples(runs, out, title="Quality filter (confidence, keep 50%): evaluation images (first 64 of 10,000)")
 
 
 def fig_fm_verification(out):
+    """Paper Figure 8: acceptance under multi-agent verification (Fashion-MNIST)."""
     import scripts.plot_fmnist_verification as pv
+
     conds = pv.load_conditions(FM)
     G = min(int(runs[0]["metrics"]["generation"][-1]) for k, runs in conds.items() if k in pv.VERIFICATION)
     for runs in conds.values():
         for r in runs:
-            r["metrics"] = {c: v[:G + 1] for c, v in r["metrics"].items()}
+            r["metrics"] = {c: v[: G + 1] for c, v in r["metrics"].items()}
     pv.figure_acceptance(conds, out)
 
 
 def fig_fm_pairs(out):
+    """Paper Figure 9: bank images and their anchored images, retrieval anchoring (Fashion-MNIST, first seed)."""
     import scripts.plot_fmnist_retrieval as pr
+
     runs = pr.load_runs(FM / pr.CONDITION)
     config = pr.FMNISTConfig.from_dict(runs[0]["info"]["config"])
     seed0 = min(r["seed"] for r in runs)
@@ -333,6 +386,7 @@ FIGURES = {
 
 
 def main(argv=None):
+    """Command line: regenerate the named paper figures (default: all) into paper_draft/figs/."""
     names = (argv if argv is not None else sys.argv[1:]) or list(FIGURES)
     unknown = [n for n in names if n not in FIGURES]
     if unknown:
