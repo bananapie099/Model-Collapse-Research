@@ -1111,13 +1111,13 @@ def main():
     parser.add_argument("--conditions", nargs="+", default=None, metavar="NAME=FOLDER",
                         help="conditions to compare (default: the experiment's conditions that have results)")
     parser.add_argument("--results", type=Path, default=None, help="where summary.csv and retention.csv go")
-    parser.add_argument("--figures", type=Path, default=None, help="default: figures/exp2_provenance or exp4_quality")
+    parser.add_argument("--figures", type=Path, default=None, help="default: figures_final/exp2_provenance or exp4_quality")
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD)
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD)
-    parser.add_argument("--root", default="results",
+    parser.add_argument("--root", default="results_final",
                         help="results root that replaces results/ in the default condition folders, the reference "
                              "points and the default --results (e.g. results_final)")
-    parser.add_argument("--figures-root", default="figures", help="figures root for the default --figures")
+    parser.add_argument("--figures-root", default="figures_final", help="figures root for the default --figures")
     args = parser.parse_args()
     global RESULTS_ROOT
     RESULTS_ROOT = args.root

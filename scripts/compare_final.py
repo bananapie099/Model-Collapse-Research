@@ -1,7 +1,7 @@
 """Compare the final rerun with the previous runs, condition by condition.
 
 Usage (from the repository root):
-    python scripts/compare_final.py --new results_final --old results --out docs/final_vs_previous.md
+    python scripts/compare_final.py --new results_final --old archive/results_2d_previous --out docs/final_vs_previous.md
 
 For every condition that exists in both, per seed: late share / true weight (mean over generations 51-G) and time
 extinct (share of generations 1-G with share < 0.001) of the 1% and 3% clusters, final Wasserstein-2 and final
@@ -92,7 +92,7 @@ def environment(folder):
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--new", type=Path, default=Path("results_final"))
-    parser.add_argument("--old", type=Path, default=Path("results"))
+    parser.add_argument("--old", type=Path, default=Path("archive/results_2d_previous"))
     parser.add_argument("--out", type=Path, default=Path("docs/final_vs_previous.md"))
     args = parser.parse_args()
 

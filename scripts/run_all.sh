@@ -155,5 +155,5 @@ for e in exp2 exp4 exp5 exp6; do
     "$PYTHON" scripts/plot_strategies.py --experiment $e --root "$OUT" --figures-root "$FIG"
 done
 DOC=${DOC:-$([ "$OUT" = results_final ] && echo docs/final_vs_previous.md || echo "$OUT/final_vs_previous.md")}
-"$PYTHON" scripts/compare_final.py --new "$OUT" --old results --out "$DOC"
+"$PYTHON" scripts/compare_final.py --new "$OUT" --old archive/results_2d_previous --out "$DOC"
 echo "done: results in $OUT, figures in $FIG, comparison in $DOC"

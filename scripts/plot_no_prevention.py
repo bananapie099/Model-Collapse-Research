@@ -2,7 +2,7 @@
 
 Usage (from the repository root):
     python scripts/plot_no_prevention.py
-    python scripts/plot_no_prevention.py --results results/no_prevention_rarest0.005 --figures figures/no_prevention_rarest0.005
+    python scripts/plot_no_prevention.py --results results_final/no_prevention_rarest0.005 --figures figures_final/no_prevention_rarest0.005
     python scripts/plot_no_prevention.py --half-life-threshold 0.5 --extinction-threshold 0.001
 
 All shares are divided by the cluster's TRUE weight (1.0 = perfectly preserved), not by the generation-0 model.
@@ -272,8 +272,8 @@ def first_passage_table(runs, columns, fn, out, title):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--results", type=Path, default=ROOT / "results" / "no_prevention")
-    parser.add_argument("--figures", type=Path, default=ROOT / "figures" / "no_prevention")
+    parser.add_argument("--results", type=Path, default=ROOT / "results_final" / "no_prevention")
+    parser.add_argument("--figures", type=Path, default=ROOT / "figures_final" / "no_prevention")
     parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD,
                         help="half life: first generation with share / true weight <= this")
     parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD,

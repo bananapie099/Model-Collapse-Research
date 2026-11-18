@@ -2,7 +2,7 @@
 
 Usage (from the repository root):
     python scripts/plot_real_data_injection.py
-    python scripts/plot_real_data_injection.py --results results/real_data_injection --figures figures/real_data_injection
+    python scripts/plot_real_data_injection.py --results results_final/real_data_injection --figures figures_final/real_data_injection
 
 Figure D: normalised share over generations, one panel per rare cluster and one for the typical total, one line per x.
 Figure E: equilibrium share (mean normalised share over the last 10 generations) against x.
@@ -377,8 +377,8 @@ def summary_table(groups, config, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--results", type=Path, default=ROOT / "results" / "real_data_injection")
-    parser.add_argument("--figures", type=Path, default=ROOT / "figures" / "real_data_injection")
+    parser.add_argument("--results", type=Path, default=ROOT / "results_final" / "real_data_injection")
+    parser.add_argument("--figures", type=Path, default=ROOT / "figures_final" / "real_data_injection")
     args = parser.parse_args()
 
     groups = load_experiment(args.results)
