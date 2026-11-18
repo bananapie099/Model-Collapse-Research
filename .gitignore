@@ -24,3 +24,4 @@ paper_draft/*.log
 paper_draft/*.out
 paper_draft/*.run.xml
 paper_draft/*.pdf
+!paper_draft/main.pdf
