@@ -25,7 +25,7 @@ The paper draft is in `paper_draft/` (`main.tex`, `references.bib`, `figs/`).
 | `figures/gmm2d_*.png` | the 2D dataset (paper Figure 1) |
 | `archive/` | earlier 2D runs, superseded by the final rerun (`results_2d_previous/`, `figures_2d_previous/`); `docs/final_vs_previous.md` compares them |
 | `docs/` | detailed notes, see [Documentation](#documentation) |
-| `paper_draft/` | the paper (`main.tex`) and copies of its figures (`figs/`) |
+| `paper_draft/` | the paper (`main.tex`, `references.bib`) and its figures (`figs/`, made by `scripts/make_paper_figures.py`) |
 
 ## Install
 
@@ -108,22 +108,28 @@ Per-condition runtimes are in `docs/fmnist_testbed.md`.
 
 ## Paper figures
 
-Each paper figure is a copy (in `paper_draft/figs/`) of a figure made by the scripts:
+Numbered as in `paper_draft/main.tex`. The files in `paper_draft/figs/` are made by `scripts/make_paper_figures.py`,
+which draws each figure with the same function and data as the per-experiment script, at the size it is printed with
+readable fonts (Figures 6 and 9 are plain copies of the per-experiment figures). `python
+scripts/make_paper_figures.py` regenerates all of them; no table is touched.
 
-| figure | content | source file | made by |
-|---|---|---|---|
-| 1 | the 2D testbed | `figures/gmm2d_real_seed0.png` | `scripts/plot_dataset.py --seed 0` |
-| 2 | survival of the rare data, no prevention | `figures_final/no_prevention/fig_d_survival.png`, `figures/fmnist/fig_c_survival.png` | `plot_no_prevention.py`, `plot_fmnist.py` |
-| 3 | real-data injection: equilibrium share against x | `figures_final/real_data_injection/fig_e_equilibrium_vs_x.png`, `figures/fmnist/real_data_injection/fig_c_equilibrium_vs_x.png` | `plot_real_data_injection.py`, `plot_fmnist_injection.py` |
-| 4 | provenance filtering: retention | `figures_final/exp2_provenance/fig_d_retention.png` | `plot_strategies.py --experiment exp2` |
-| 5 | quality filtering | `figures_final/exp4_quality/fig_d_quality_vs_rare.png`, `figures/fmnist/quality/fig_f_samples.png` | `plot_strategies.py --experiment exp4`, `plot_fmnist_quality.py` |
-| 6 | multi-agent verification: acceptance | `figures_final/exp5_verification/fig_c_acceptance.png`, `figures/fmnist/verification/fig_c_acceptance.png` | `plot_strategies.py --experiment exp5`, `plot_fmnist_verification.py` |
-| 7 | retrieval anchoring on images: bank and anchored images | `figures/fmnist/retrieval/fig_g_pairs.png` | `plot_fmnist_retrieval.py` |
-| 8 | real data used against rare data kept (2D) | `figures_final/exp6_retrieval/fig_g_real_data.png` | `plot_strategies.py --experiment exp6` |
-| 9 | real data used against rare data kept (Fashion-MNIST); commented out in `main.tex` | `figures/fmnist/cross/fig_sq3_real_vs_rare.png` | `plot_fmnist_cross.py` |
+| figure | content | paper file (`paper_draft/figs/`) | per-experiment figure | made by |
+|---|---|---|---|---|
+| 1 | the 2D testbed | `2d_gmm2d_real_seed0.png` | `figures/gmm2d_real_seed0.png` | `plot_dataset.py --seed 0` |
+| 2a | survival without prevention, 2D | `2d_no_prevention_fig_d_survival.png` | `figures_final/no_prevention/fig_d_survival.png` | `plot_no_prevention.py` |
+| 2b | survival without prevention, Fashion-MNIST | `fm_fig_c_survival.png` | `figures/fmnist/fig_c_survival.png` | `plot_fmnist.py` |
+| 3a | real-data injection, 2D | `2d_real_data_injection_fig_e_equilibrium_vs_x.png` | `figures_final/real_data_injection/fig_e_equilibrium_vs_x.png` | `plot_real_data_injection.py` |
+| 3b | real-data injection, Fashion-MNIST | `fm_real_data_injection_fig_c_equilibrium_vs_x.png` | `figures/fmnist/real_data_injection/fig_c_equilibrium_vs_x.png` | `plot_fmnist_injection.py` |
+| 4 | provenance filtering, 2D | `2d_exp2_provenance_fig_d_retention.png` | `figures_final/exp2_provenance/fig_d_retention.png` | `plot_strategies.py --experiment exp2` |
+| 5 | quality filtering, 2D | `2d_exp4_quality_fig_d_quality_vs_rare.png` | `figures_final/exp4_quality/fig_d_quality_vs_rare.png` | `plot_strategies.py --experiment exp4` |
+| 6 | quality filtering, Fashion-MNIST | `fm_quality_fig_f_samples.png` | `figures/fmnist/quality/fig_f_samples.png` | `plot_fmnist_quality.py` |
+| 7 | multi-agent verification, 2D | `2d_exp5_verification_fig_c_acceptance.png` | `figures_final/exp5_verification/fig_c_acceptance.png` | `plot_strategies.py --experiment exp5` |
+| 8 | multi-agent verification, Fashion-MNIST | `fm_verification_fig_c_acceptance.png` | `figures/fmnist/verification/fig_c_acceptance.png` | `plot_fmnist_verification.py` |
+| 9 | retrieval anchoring, Fashion-MNIST | `fm_retrieval_fig_g_pairs.png` | `figures/fmnist/retrieval/fig_g_pairs.png` | `plot_fmnist_retrieval.py` |
+| 10 | trade-offs: real data used against rare data kept, 2D | `2d_exp6_retrieval_fig_g_real_data.png` | `figures_final/exp6_retrieval/fig_g_real_data.png` | `plot_strategies.py --experiment exp6` |
+| planned | cross-strategy figure, Fashion-MNIST (to be added; commented out in `main.tex`) | `fm_cross_fig_sq3_real_vs_rare.png` | `figures/fmnist/cross/fig_sq3_real_vs_rare.png` | `plot_fmnist_cross.py` |
 
-`paper_draft/figs/fm_fig_a_samples.png` (`figures/fmnist/fig_a_samples.png`) is in the folder but not used by
-`main.tex`.
+`paper_draft/figs/fm_fig_a_samples.png` is not used by `main.tex`.
 
 ## Documentation
 
