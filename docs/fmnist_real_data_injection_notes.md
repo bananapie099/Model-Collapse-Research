@@ -120,14 +120,17 @@ Differences:
 
 ## Hypotheses
 
-- **H1: injection protects the rare classes, and protection grows with x.** Expected: the late share of each rare
+- **I1: injection protects the rare classes, and protection grows with x.** Expected: the late share of each rare
   class rises with x and approaches the perfect model reference at x = 0.25.
-- **H2: the rarer the class, the more real data it needs.** In 2D, 5% was enough for the 3% cluster, but the 1%
+- **I2: the rarer the class, the more real data it needs.** In 2D, 5% was enough for the 3% cluster, but the 1%
   cluster needed 10 to 25%. Expected: at x = 0.05 Ankle boot stays near the reference while Trouser falls clearly
   below it.
-- **H3: overall quality improves with x.** Expected: FID falls and coverage rises with x, between the no_prevention
+- **I3: overall quality improves with x.** Expected: FID falls and coverage rises with x, between the no_prevention
   and fresh_real curves.
-- **H4: the image results rank the same way as the 2D results** for x = 0.05, 0.10 and 0.25.
+- **I4: the image results rank the same way as the 2D results** for x = 0.05, 0.10 and 0.25.
+
+I1 to I4 refine the planning doc's Experiment 7 H3 for this strategy (the I prefix keeps them apart from the planning
+doc's H1 to H5).
 
 The first VAE does not reproduce the true proportions, and fresh_real stays at its generation 0 level rather than at
 the reference (stage 1). So "approaches the reference" is also checked relative to generation 0 and to fresh_real.

@@ -910,7 +910,8 @@ exactly 2 batches (20,000 candidates) and the cap was never reached.
   (`--verifier peer`, condition 5 of the launcher) but were not run.
 
 Notes on the literature (Feng et al. 2025, Yi et al. 2026, Alemohammad et al. 2024), the differences from Experiment 5
-and the hypotheses H1 to H7 are in `docs/fmnist_verification_notes.md`.
+and the hypotheses V1 to V7 (they refine the planning doc's H3 for this strategy) are in
+`docs/fmnist_verification_notes.md`.
 
 **Conditions** (`results/fmnist/verification/<condition>/`, G = 20, n = 10,000, 50 VAE epochs):
 
@@ -977,3 +978,29 @@ candidates per rare class, main condition, seed 0, generations 1 and 10).
 **Runtime**: same computer and settings as stage 1 (3 processes × 4 threads). About 4.5 min per generation including
 the verifiers; a seed took 1 h 28 min to 1 h 43 min (56 min for the last one, which ran alone). The 16 seed runs took
 10 h 17 min of wall time and finished on 16 Nov 2026.
+
+### All strategies in one table (Experiment 7)
+
+`results/fmnist/summary_all.csv` puts every Experiment 7 condition in one table with the same columns. It is the
+input for the cross-strategy figures. `scripts/combine_fmnist_summary.py` builds it from the three summary files
+(`results/fmnist/summary.csv`, `results/fmnist/real_data_injection/summary.csv` and
+`results/fmnist/verification/summary.csv`), which it does not change, and prints it sorted by the Trouser late share.
+
+```bash
+python scripts/combine_fmnist_summary.py
+python -m pytest tests/test_fmnist_summary_all.py
+```
+
+- **Rows**: one per (condition, class) for Trouser, Bag, Ankle boot and the typical classes combined, where the source
+  file has that row. The conditions are named after their folders (`real_data_injection0.05`, ...,
+  `verification_fixed_k3_majority_q0.05_real0.1`, ...). Each condition comes from its own experiment's file only, so
+  the copies of the baselines in the injection and verification files are dropped. This means `summary.csv`
+  conditions (no prevention, fresh real data, provenance, quality, retrieval, reuse) have no typical row.
+- **Empty cells**: a value the source file does not have stays empty and is never filled in. The injection file has
+  only the total of real images used (no new/reused split), and the verification file has no total. In the
+  verification rows, `reused_real_used` is the 10,000 generation-0 images the fixed verifiers were trained on.
+- **`computer`**: `M1` or `WSL`, from `run_info.json` where it is recorded (quality, retrieval, reuse), otherwise from
+  the runtime notes (stage 1, injection and verification on WSL2, provenance on the M1).
+- **Test**: every condition folder with seed results (pilots excluded) appears exactly once, and every late share
+  matches a recomputation from that condition's `metrics.csv` files (median over seeds of the mean share / true weight
+  over generations 11 to 20, to 2 decimals).
