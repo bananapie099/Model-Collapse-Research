@@ -922,7 +922,8 @@ and the hypotheses V1 to V7 (they refine the planning doc's H3 for this strategy
 | `fixed_k3_any_q0.05` | fixed | 3 | any | 0.05 | – | 3 |
 | `fixed_k3_majority_q0.05_real0.1` | fixed | 3 | majority | 0.05 | 10% fresh | 5 |
 
-Baselines: no prevention and fresh real data (stage 1), and 10% real data without verification (strategy 1, x = 0.10).
+Baselines: no prevention and fresh real data (stage 1), 10% real data without verification (strategy 1, x = 0.10)
+and quality filtering (`quality_conf_keep0.5`; run on another computer, so compared across seeds only).
 
 **Extra columns** in `metrics.csv` (verification runs only; NaN in row 0): `accept_rate` (overall acceptance),
 `accept_rate_k` and `accept_rate_off` (acceptance of candidates the evaluation classifier labels as class k or off

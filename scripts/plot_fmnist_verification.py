@@ -6,7 +6,8 @@ Usage (from the repository root):
 
 Reads results/fmnist/verification/<condition>/seed{N}/ (run_fmnist.py --strategy verification: metrics.csv,
 run_info.json, verifiers.json, verification_examples.npz) and the baselines results/fmnist/no_prevention, fresh_real,
-real_data_injection/x10 (and results/fmnist/quality_filter/self_keep0.5 if it exists). Writes to
+real_data_injection/x10 and quality_conf_keep0.5 (quality filtering, keep 50%; run on another computer, so
+compared across seeds only), each if it exists. Writes to
 results/fmnist/verification/:
   summary.csv     per condition and rare class (and the typical classes combined): half life, extinction, never
                   extinct, time extinct, late share (generations 11-20), late share relative to generation 0, log
@@ -79,7 +80,7 @@ CONDITIONS = [
     ("peer", "verification/peer_k3_majority_q0.05", "peer, majority", "#6b6b6b", "-"),
     ("no_prevention", "no_prevention", "no prevention", "#eb6834", "--"),
     ("injection", "real_data_injection/x10", "10% real data, no verification", "#1baf7a", "--"),
-    ("quality", "quality_filter/self_keep0.5", "quality filter, keep 50%", "#555555", ":"),
+    ("quality", "quality_conf_keep0.5", "quality filter, keep 50%", "#555555", ":"),
     ("fresh_real", "fresh_real", "fresh real data", "#2a78d6", "--"),
 ]
 VERIFICATION = ("majority", "all", "any", "majority_real", "peer")
