@@ -50,7 +50,7 @@ Differences on Fashion-MNIST:
 | Rare data | 3 rare clusters (7%, 3%, 1%), counted with the true mixture | 3 rare classes (Ankle boot 7%, Bag 3%, Trouser 1%), counted with the evaluation classifier | `retain_real_k` uses the TRUE labels of the real pool images; `removed_synthetic_k` uses the evaluation classifier's labels and is only reported. |
 | Run length | 20 seeds, G = 100 | 5 seeds, G = 20 | CPU runtime. |
 
-## Hypothesis H6
+## Hypothesis H4
 
 In 2D the trained detector made clusters swing between gone and doubled. A real-versus-fake classifier compares the
 true and the model densities, so the same swings may appear for whole classes on images. Alternative: VAE images are

@@ -19,25 +19,25 @@ still removes rare data when it judges recognisability instead of likelihood.
 
 **Hypotheses**
 
-- H1: verification is selection, but on images it may follow how recognisable a class is rather than how rare it is.
+- V1: verification is selection, but on images it may follow how recognisable a class is rather than how rare it is.
   (a) Rarity: the rare classes are rejected most and Trouser is lost before generation 4 (no prevention: 4).
   (b) Ambiguity: Shirt, Pullover, T-shirt/top and Coat are rejected most, and Trouser and Bag are accepted at least as
   often as the average image.
-- H2: the loss is front-loaded. Overall acceptance is well below its later level at generation 1 and above 0.95 from
+- V2: the loss is front-loaded. Overall acceptance is well below its later level at generation 1 and above 0.95 from
   generation 5 on.
-- H3: stricter rules lose more. Acceptance of every class is ordered any ≥ majority ≥ all; the open question is
+- V3: stricter rules lose more. Acceptance of every class is ordered any ≥ majority ≥ all; the open question is
   whether the rare-class outcomes follow the same order.
-- H4: what verifiers know. A verifier's accuracy on real trousers and the number of trousers it trained on predict
+- V4: what verifiers know. A verifier's accuracy on real trousers and the number of trousers it trained on predict
   how often it accepts generated trousers.
-- H5: quality goes up and diversity goes down. Compared with no prevention: higher classifier confidence, lower off
+- V5: quality goes up and diversity goes down. Compared with no prevention: higher classifier confidence, lower off
   distribution share, lower coverage and fewer images of the most rejected classes.
-- H6: real data does not fix the selection. With 10% fresh real data every rare class stays below 10% real data
+- V6: real data does not fix the selection. With 10% fresh real data every rare class stays below 10% real data
   without verification.
-- H7: images differ from points. Trouser is accepted far more often at generation 1 than the 1% cluster in 2D (0.00),
+- V7: images differ from points. Trouser is accepted far more often at generation 1 than the 1% cluster in 2D (0.00),
   rejected images are mostly blurry or mixed, and Bag's excess under no prevention falls towards its generation 0
   level.
 
-These refine the planning doc's Experiment 7 H3 for this strategy ("quality filtering and verification remove [the
+V1 to V7 refine the planning doc's Experiment 7 H3 for this strategy ("quality filtering and verification remove [the
 rare classes] first, now with scores from a classifier instead of a likelihood").
 
 **New symbols and terms**
@@ -202,7 +202,7 @@ seeds, 20 generations):
 
 **Main findings**
 
-- **Verification accepts what the verifiers recognise, not what is common, but the 1% class is still lost (H1:
+- **Verification accepts what the verifiers recognise, not what is common, but the 1% class is still lost (V1:
   reading (b) partly supported, reading (a) not needed).** At generation 1 acceptance follows the verifiers' own
   accuracy per class (rank correlation 0.71) far more than class weight (0.25). Shirt (0.60), Pullover (0.71) and off
   distribution images (0.49) are accepted least, and Sneaker and Sandal most. But T-shirt/top and Coat are accepted
@@ -210,19 +210,19 @@ seeds, 20 generations):
   weaker than the evaluation classifier on trousers (0.84 against 0.98), because each saw only about 26. Trouser goes
   extinct at a median generation of 3 under every rule, against 4 without prevention. The difference is small: the
   VAE already loses Trouser without verification.
-- **The selection is not front-loaded (H2 not supported).** Under the majority rule overall acceptance is 0.79 at
+- **The selection is not front-loaded (V2 not supported).** Under the majority rule overall acceptance is 0.79 at
   generation 1, still 0.79 at generation 5 and 0.92 at generation 20. It never reaches 0.95. In 2D it was above 0.99
   from generation 5 or 6 on. The VAE keeps making images the verifiers reject (blurry and ambiguous ones), so the
   committee removes about a fifth of the candidates every generation for the first 10 generations, and the
   composition keeps shifting.
-- **The rules are ordered for acceptance, and for Bag, but not for Trouser or Ankle boot (H3 partly supported).** At
+- **The rules are ordered for acceptance, and for Bag, but not for Trouser or Ankle boot (V3 partly supported).** At
   generation 1 every class is accepted most under any, then majority, then all. Bag follows the same order (equilibrium
   5.60, 0.16, 0.00). Trouser is lost at generation 3 under every rule. Ankle boot does best under majority (2.62),
   then any (1.56) and all (0.03).
-- **What a verifier knows does not predict what it accepts (H4 not supported).** Over the 15 fixed verifiers of the
+- **What a verifier knows does not predict what it accepts (V4 not supported).** Over the 15 fixed verifiers of the
   majority runs, the rank correlation between a verifier's accuracy on real trousers and its acceptance of generated
   trousers at generation 1 is −0.21, and with its number of trousers 0.32 (neither is significant with 15 points).
-- **Verification raises confidence and moves the collapse, it does not stop it (H5 partly supported).** Compared with
+- **Verification raises confidence and moves the collapse, it does not stop it (V5 partly supported).** Compared with
   no prevention at generation 20: confidence is higher (majority 0.61, all 0.72, against 0.44) and the off distribution
   share lower (0.264 and 0.115, against 0.557). FID is a little better (238 and 265, against 280). Coverage stays near
   zero (0.011 and 0.004, against 0.005), and density is lower (0.39 and 0.31, against 1.21), not higher. Without
@@ -230,7 +230,7 @@ seeds, 20 generations):
   verifiers like: shoes under majority (Sneaker 1.67, Ankle boot 2.68), Sneaker under all (4.18; 68% of all images at
   generation 20). The all rule thus heads where quality filtering went (every seed collapsed to one class), but more
   slowly.
-- **With 10% real data, verification does not hurt the rare classes and improves quality (H6 not supported).** Against
+- **With 10% real data, verification does not hurt the rare classes and improves quality (V6 not supported).** Against
   10% real data without verification: Trouser equilibrium 0.05 in both (it goes extinct earlier, at 6 against 10, and
   is extinct a little more often, 0.58 against 0.52). Bag 1.62 against 2.05, closer to its fresh real data level (1.66).
   Ankle boot 2.59 against 1.50, above its fresh real data level (1.90). Quality is better: FID 139 against 157,
@@ -238,7 +238,7 @@ seeds, 20 generations):
   for the 1% cluster, but on images 10% real data alone keeps only 0.05 of Trouser, so there is little left for
   verification to remove.
 - **Rare images are recognisable, so verification does not wipe them out at once, but it does not save them either
-  (H7 partly supported).** Trouser acceptance at generation 1 is 0.76 under majority, against 0.00 for the 1% cluster
+  (V7 partly supported).** Trouser acceptance at generation 1 is 0.76 under majority, against 0.00 for the 1% cluster
   in 2D. The rejected trousers are mostly clear trousers, not blurry ones, so the prediction about rejected images
   holds for Bag but not for Trouser. Bag's late share relative to generation 0 falls from 1.01 (no prevention) to 0.40
   under majority, below its generation 0 level rather than towards it, and the seeds disagree (0.03 to 4.46).
@@ -307,16 +307,16 @@ much fresh real data keeps each rare class of Fashion-MNIST, and whether the 2D 
 
 **Hypotheses**
 
-- H1: injection protects the rare classes, and the protection grows with x. Expected: the late share of each rare
+- I1: injection protects the rare classes, and the protection grows with x. Expected: the late share of each rare
   class rises with x and approaches the perfect model reference at x = 0.25.
-- H2: the rarer the class, the more real data it needs. Expected: at x = 0.05 Ankle boot (7%) stays near the reference
+- I2: the rarer the class, the more real data it needs. Expected: at x = 0.05 Ankle boot (7%) stays near the reference
   while Trouser (1%) falls clearly below it, as the 1% cluster did in 2D.
-- H3: overall quality improves with x. Expected: FID falls and coverage rises with x, between no prevention and fresh
+- I3: overall quality improves with x. Expected: FID falls and coverage rises with x, between no prevention and fresh
   real data.
-- H4: the image results rank the same way as the 2D results for x = 0.05, 0.10 and 0.25.
+- I4: the image results rank the same way as the 2D results for x = 0.05, 0.10 and 0.25.
 
 The first VAE does not reproduce the true proportions (stage 1), so "approaches the reference" is also checked against
-generation 0 and against fresh real data. These hypotheses refine the planning doc's Experiment 7 H3 for this strategy
+generation 0 and against fresh real data. I1 to I4 refine the planning doc's Experiment 7 H3 for this strategy
 ("real-data injection keeps the rare classes").
 
 **New symbols and terms**
@@ -432,18 +432,18 @@ In 2D the fresh real data level is about 1 for every cluster; on images it is wh
 **Main findings**
 
 - **Injection protects the rare classes, and more real data protects them more, but x = 0.25 is not enough for the
-  1% class (H1 partly supported).** The equilibrium share of Trouser rises with x (0.00, 0.00, 0.05, 0.38, 0.82) and so
+  1% class (I1 partly supported).** The equilibrium share of Trouser rises with x (0.00, 0.00, 0.05, 0.38, 0.82) and so
   does that of Ankle boot (0.11, 1.41, 1.50, 2.03, 2.14) and of the typical classes (0.40 to 0.75). At x = 0.25
   Ankle boot is at its fresh real data level, but Trouser reaches only about half of it (0.38 against 0.74). Bag
   cannot be judged by its share at low x, because the classifier gives the Bag label to blobs.
-- **The rarer the class, the more real data it needs (H2 supported).** At x = 0.05 Ankle boot keeps 0.79 of its
+- **The rarer the class, the more real data it needs (I2 supported).** At x = 0.05 Ankle boot keeps 0.79 of its
   generation 0 share, while Trouser is extinct by generation 4 in every seed, exactly as without prevention. Ankle
   boot reaches its fresh real data level at x = 0.25, Trouser only at x = 0.50.
-- **Quality improves steadily with x (H3 supported).** FID at generation 20 falls from 280 to 194, 157, 113 and 90,
+- **Quality improves steadily with x (I3 supported).** FID at generation 20 falls from 280 to 194, 157, 113 and 90,
   and coverage rises from 0.005 to 0.073, 0.139, 0.264 and 0.359, always between no prevention and fresh real data
   (66, 0.512). At x = 0.05 and 0.10 the quality is still getting worse at generation 20; only from x = 0.25 on does it
   settle.
-- **The order is the same as in 2D, but images need much more real data (H4 partly supported).** In both testbeds the
+- **The order is the same as in 2D, but images need much more real data (I4 partly supported).** In both testbeds the
   rarest class needs the most real data and the protection grows with x. But in 2D x = 0.10 brought the 1% cluster to
   its fresh real data level (0.99), while on images Trouser needs x = 0.50. Quality behaves the same way: in 2D the
   distance to the real data was close to the noise floor from x = 0.10 on (Experiment 3), on images FID at x = 0.10 is
@@ -518,9 +518,9 @@ baselines that the strategies will be compared with later.
   3% before Ankle boot 7%).
 - H2: without prevention, FID rises and coverage falls over the generations, while the classifier's confidence may
   stay high.
-- H3: with fresh real data every generation, every class stays close to the perfect model reference.
+- H5: with fresh real data every generation, every class stays close to the perfect model reference.
 
-H1 and H2 are H1 and H2 of the planning doc; H3 is its H5. The planning doc's H3 and H4 (strategies) are for stage 2.
+The planning doc's H3 and H4 (strategies) are for stage 2.
 
 **New symbols and terms**
 
@@ -625,7 +625,7 @@ Generation 20 (medians over seeds):
   confidence does not stay high (that part of H2 not supported).** FID rises from 72 to 280 and coverage falls from
   0.49 to 0.005, while confidence falls from 0.74 to 0.44 and more than half of the images become off distribution.
   The collapse here is visible to the classifier.
-- **Fresh real data stops the recursion from changing the classes, but not at the perfect model level (H3 supported
+- **Fresh real data stops the recursion from changing the classes, but not at the perfect model level (H5 supported
   relative to generation 0, not relative to the perfect model reference).** Late shares relative to generation 0 are
   0.84 (Trouser), 1.01 (Bag) and 1.03 (Ankle boot), and FID and coverage stay flat. Relative to the true weights, the
   shares stay where the first VAE put them: Trouser 0.73 (reference 1.06), Ankle boot 1.89 (reference 1.04).

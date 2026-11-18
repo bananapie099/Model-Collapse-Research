@@ -910,7 +910,8 @@ exactly 2 batches (20,000 candidates) and the cap was never reached.
   (`--verifier peer`, condition 5 of the launcher) but were not run.
 
 Notes on the literature (Feng et al. 2025, Yi et al. 2026, Alemohammad et al. 2024), the differences from Experiment 5
-and the hypotheses H1 to H7 are in `docs/fmnist_verification_notes.md`.
+and the hypotheses V1 to V7 (they refine the planning doc's H3 for this strategy) are in
+`docs/fmnist_verification_notes.md`.
 
 **Conditions** (`results/fmnist/verification/<condition>/`, G = 20, n = 10,000, 50 VAE epochs):
 
