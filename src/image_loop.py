@@ -30,7 +30,6 @@ from src.vae import sample_vae, train_vae
 
 SAVE_GENERATIONS = (0, 5, 10, 20)
 N_EVAL = 10_000
-FLOOR_METRICS = ("fid", "density", "coverage", "mean_confidence")
 
 
 def _new_seed(rng):

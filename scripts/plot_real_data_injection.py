@@ -73,7 +73,7 @@ def summary(values, stat, axis=0):
 
 
 def injection_fraction(folder, samples):
-    """x of a run folder: samples.npz's x (run_real_data_injection.py), else condition.json of run_strategies.py
+    """x of a run folder: samples.npz's x (the old Experiment 3 runner, now in git history), else condition.json of run_strategies.py
     (real_data_injection: frac; no_prevention: 0)."""
     if "x" in samples:
         return float(samples["x"])

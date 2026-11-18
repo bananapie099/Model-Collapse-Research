@@ -56,7 +56,7 @@ from scripts.plot_fmnist import (  # noqa: E402
     style,
     summary_table,
 )
-from src.fmnist_data import CLASS_NAMES, FMNISTConfig  # noqa: E402
+from src.fmnist_data import FMNISTConfig  # noqa: E402
 
 RESULTS = ROOT / "results" / "fmnist"
 FIGURES = ROOT / "figures" / "fmnist" / "provenance"

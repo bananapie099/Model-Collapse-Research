@@ -101,7 +101,7 @@ def make_verification(p, seed, d, clf, threshold, dev):
 
 
 def x_dirname(x):
-    """Folder name with x as a percentage, e.g. 0.05 -> 'x5', 1.0 -> 'x100' (as in scripts/run_real_data_injection.py)."""
+    """Folder name with x as a percentage, e.g. 0.05 -> 'x5', 1.0 -> 'x100' (as in the old 2D Experiment 3 runner)."""
     return f"x{round(100 * x, 6):g}"
 
 

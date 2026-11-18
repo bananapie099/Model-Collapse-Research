@@ -14,8 +14,8 @@ from torch import nn
 from torch.nn import functional as F
 
 LATENT_DIM = 16
-# Identical in every generation. "epochs" was chosen once in stage 0 (scripts/check_fmnist_gen0.py, seeds 0-4,
-# results/fmnist/stage0/epochs_seed*.csv) and then frozen: 50.
+# Identical in every generation. "epochs" was chosen once in stage 0 (one-off check scripts/check_fmnist_gen0.py, now in
+# git history; seeds 0-4, results/fmnist/stage0/epochs*.csv) and then frozen: 50.
 VAE_SETTINGS = {"latent_dim": LATENT_DIM, "optimizer": "Adam", "lr": 1e-3, "batch_size": 128, "epochs": 50,
                 "loss": "BCE (sum over pixels) + KL, averaged over the batch"}
 

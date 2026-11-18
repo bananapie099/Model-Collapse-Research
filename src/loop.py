@@ -14,7 +14,8 @@ from src.data import assign_true_cluster, rare_share, sample_real
 from src.quality import QUALITY_COLUMNS, quality_metrics
 
 # Identical in every generation. n_init=50: with fewer random starts the generation-0 fit often
-# merged the 1% cluster into a neighbour (see scripts/check_gen0_coverage.py).
+# merged the 1% cluster into a neighbour (one-off check scripts/check_gen0_coverage.py,
+# removed in the cleanup; see git history).
 GMM_KWARGS = {"covariance_type": "full", "n_init": 50}
 SAVE_GENERATIONS = (0, 10, 50, 100)
 # Extra logs that a strategy reports per generation but the loop writes as running totals.
