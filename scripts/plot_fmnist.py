@@ -383,6 +383,41 @@ def figure_rare_grids(conditions, config, out, seed=0, m=16, label=None):
 # ------------------------------------------------------------------------------------------------ summary
 
 
+def censored_cell(s):
+    """'median (mean of non-censored; censored seeds)' from a summarise() dict."""
+    return f"{s['median']} ({s['mean (non-censored)']}; {s['censored seeds']})"
+
+
+def class_summary(share, w, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD, divide_after_mean=False):
+    """Per-class summary over seeds, shared by the Fashion-MNIST summary tables.
+
+    share: (seeds, generations 0..G) array of one class's share (or typical_share); w: its true weight.
+    Returns the formatted cells half_life, extinction, never_extinct, time_extinct, late_share, late_share_rel_gen0
+    and log_deviation (late = generations G // 2 + 1 .. G; medians over seeds), plus rel (share / generation-0 share).
+    divide_after_mean: late share as mean(share) / w (summary.csv) instead of mean(share / w) (injection and
+    verification summaries). Equal in exact arithmetic, but the two can round differently in the last digit (fresh
+    real data, Bag: 1.59 vs 1.58), so each table keeps the order it was written with.
+    """
+    G = share.shape[1] - 1
+    late_from = G // 2 + 1
+    v = share / w
+    firsts = [extinction(r, ex) for r in share]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        rel = share / share[:, :1]
+    log_dev = np.median(np.abs(np.log(np.maximum(v[:, late_from:], LOG_DEV_FLOOR))), axis=1)
+    late = share[:, late_from:].mean(axis=1) / w if divide_after_mean else v[:, late_from:].mean(axis=1)
+    return {
+        "half_life": censored_cell(summarise([half_life(r, hl) for r in v], G)),
+        "extinction": censored_cell(summarise(firsts, G)),
+        "never_extinct": f"{sum(f is None for f in firsts)}/{len(share)}",
+        "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
+        "late_share": f"{np.median(late):.2f}",
+        "late_share_rel_gen0": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
+        "log_deviation": f"{np.median(log_dev):.2f}",
+        "rel": rel,
+    }
+
+
 def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
     rows = []
     for name, runs in conditions.items():
@@ -408,15 +443,8 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
         for k in rare_order(config) + ["typical"]:
             col = "typical_share" if k == "typical" else f"share_{k}"
             w = config.weights[list(config.typical_idx)].sum() if k == "typical" else config.weights[k]
-            share = stack(runs, col)
-            hls = summarise([half_life(r["metrics"][col] / w, hl) for r in runs], G)
-            exs = summarise([extinction(r["metrics"][col], ex) for r in runs], G)
-            never = sum(extinction(r["metrics"][col], ex) is None for r in runs)
-            late = share[:, late_from:].mean(axis=1) / w
-            log_dev = np.median(np.abs(np.log(np.maximum(share[:, late_from:] / w, LOG_DEV_FLOOR))), axis=1)
-            with np.errstate(divide="ignore", invalid="ignore"):
-                rel = share / share[:, :1]
-            hls_rel = summarise([half_life(r, hl) for r in rel], G)
+            s = class_summary(stack(runs, col), w, hl, ex, divide_after_mean=True)
+            hls_rel = summarise([half_life(r, hl) for r in s["rel"]], G)
             rows.append(
                 {
                     "condition": name,
@@ -424,15 +452,14 @@ def summary_table(conditions, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION
                     "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
                     "true_weight": f"{w:g}",
                     "seeds": len(runs),
-                    "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
-                    "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
-                    "never_extinct": f"{never}/{len(runs)}",
-                    "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
-                    f"late_share_gen{late_from}_{G}": f"{np.median(late):.2f}",
-                    f"log_deviation_gen{late_from}_{G}": f"{np.median(log_dev):.2f}",
-                    f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
-                    "half_life_rel_gen0": f"{hls_rel['median']} ({hls_rel['mean (non-censored)']}; "
-                    f"{hls_rel['censored seeds']})",
+                    "half_life": s["half_life"],
+                    "extinction": s["extinction"],
+                    "never_extinct": s["never_extinct"],
+                    "time_extinct": s["time_extinct"],
+                    f"late_share_gen{late_from}_{G}": s["late_share"],
+                    f"log_deviation_gen{late_from}_{G}": s["log_deviation"],
+                    f"late_share_rel_gen0_gen{late_from}_{G}": s["late_share_rel_gen0"],
+                    "half_life_rel_gen0": censored_cell(hls_rel),
                     "final_fid": f"{final['fid']:.2f}",
                     "final_coverage": f"{final['coverage']:.3f}",
                     "final_density": f"{final['density']:.3f}",

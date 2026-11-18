@@ -41,20 +41,25 @@ from matplotlib.ticker import MaxNLocator  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from scripts.plot_fmnist import REF_COLOR, class_title, draw_tile, load_runs, load_samples, stack  # noqa: E402
+from scripts.plot_fmnist import (  # noqa: E402
+    REF_COLOR,
+    class_summary,
+    class_title,
+    draw_tile,
+    load_runs,
+    load_samples,
+    stack,
+)
 from scripts.plot_no_prevention import (  # noqa: E402
     EXTINCTION_THRESHOLD,
     HALF_LIFE_THRESHOLD,
     extinction,
-    half_life,
-    summarise,
 )
 from src.fmnist_data import CLASS_NAMES, FMNISTConfig  # noqa: E402
 
 RESULTS = ROOT / "results" / "fmnist"
 FIGURES = ROOT / "figures" / "fmnist" / "real_data_injection"
 EQUILIBRIUM_WINDOW = 5  # last generations averaged per seed for the equilibrium share
-LOG_DEV_FLOOR = 1e-3  # as in scripts/plot_strategies.py: an absent class counts as share / true weight 0.001
 # x -> (legend label, colour, line style). The bounds use the stage 1 colours (dashed); the injected conditions one
 # sequential green ramp, light to dark with growing x.
 STYLES = {
@@ -323,13 +328,6 @@ def figure_samples(groups, out, seed=0, n=48, ncol=16):
     plt.close(fig)
 
 
-def log_deviation(runs, k, config):
-    """Per seed: median over generations G//2+1..G of |log(share / true weight)| (floored at LOG_DEV_FLOOR)."""
-    v = norm(runs, k, config)
-    G = v.shape[1] - 1
-    return np.median(np.abs(np.log(np.maximum(v[:, G // 2 + 1 :], LOG_DEV_FLOOR))), axis=1)
-
-
 def summary_table(groups, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THRESHOLD):
     rows = []
     for x, runs in groups.items():
@@ -337,28 +335,23 @@ def summary_table(groups, config, out, hl=HALF_LIFE_THRESHOLD, ex=EXTINCTION_THR
         late_from = G // 2 + 1
         final = {c: np.median(stack(runs, c)[:, -1]) for c in ("fid", "coverage", "density")}
         for k in rare_panels(config) + ["typical"]:
-            v = norm(runs, k, config)
-            share = stack(runs, "typical_share" if k == "typical" else f"share_{k}")
-            hls = summarise([half_life(r, hl) for r in v], G)
-            firsts = [extinction(r, ex) for r in share]
-            exs = summarise(firsts, G)
+            w = config.weights[list(config.typical_idx)].sum() if k == "typical" else config.weights[k]
+            s = class_summary(stack(runs, "typical_share" if k == "typical" else f"share_{k}"), w, hl, ex)
             eq = quartiles(equilibrium(runs, k, config))
-            with np.errstate(divide="ignore", invalid="ignore"):
-                rel = share / share[:, :1]
             rows.append(
                 {
                     "x": f"{x:g}",
                     "class": k,
                     "name": "typical combined" if k == "typical" else CLASS_NAMES[k],
-                    "true_weight": f"{config.weights[list(config.typical_idx)].sum() if k == 'typical' else config.weights[k]:g}",
+                    "true_weight": f"{w:g}",
                     "seeds": len(runs),
-                    "half_life": f"{hls['median']} ({hls['mean (non-censored)']}; {hls['censored seeds']})",
-                    "extinction": f"{exs['median']} ({exs['mean (non-censored)']}; {exs['censored seeds']})",
-                    "never_extinct": f"{sum(f is None for f in firsts)}/{len(runs)}",
-                    "time_extinct": f"{np.mean(share[:, 1:] < ex):.2f}",
-                    f"late_share_gen{late_from}_{G}": f"{np.median(v[:, late_from:].mean(axis=1)):.2f}",
-                    f"late_share_rel_gen0_gen{late_from}_{G}": f"{np.median(rel[:, late_from:].mean(axis=1)):.2f}",
-                    f"log_dev_gen{late_from}_{G}": f"{np.median(log_deviation(runs, k, config)):.2f}",
+                    "half_life": s["half_life"],
+                    "extinction": s["extinction"],
+                    "never_extinct": s["never_extinct"],
+                    "time_extinct": s["time_extinct"],
+                    f"late_share_gen{late_from}_{G}": s["late_share"],
+                    f"late_share_rel_gen0_gen{late_from}_{G}": s["late_share_rel_gen0"],
+                    f"log_dev_gen{late_from}_{G}": s["log_deviation"],
                     f"equilibrium_last{EQUILIBRIUM_WINDOW}": f"{eq[1]:.2f}",
                     "equilibrium_q25": f"{eq[0]:.2f}",
                     "equilibrium_q75": f"{eq[2]:.2f}",
