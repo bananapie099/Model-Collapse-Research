@@ -1015,3 +1015,31 @@ python -m pytest tests/test_fmnist_summary_all.py
   Every late share matches a recomputation from that condition's `metrics.csv` files (median over seeds of the mean
   share / true weight over generations 11 to 20, to 2 decimals). The real-data columns match the runs, and the typical
   rows of the baselines match their copies.
+
+### Cross-strategy figure: real data against the rarest class (Experiment 7, SQ3)
+
+`scripts/plot_fmnist_cross.py` reads only `results/fmnist/summary_all.csv` and writes
+`figures/fmnist/cross/fig_sq3_real_vs_rare.png` (300 dpi), with one point per condition (14).
+
+```bash
+python scripts/plot_fmnist_cross.py
+python -m pytest tests/test_fmnist_cross.py
+```
+
+- **Panel A**: Trouser late share (share / true weight, generations 11 to 20, median over seeds) against the real
+  images used (`real_used_total`, log scale, 10,000 to 210,000).
+- **Panel B**: FID at generation 20 against the same x axis.
+- **Encoding**: colour and marker shape by strategy (eight strategies are too many for colour alone on a scatter).
+  Every point has a short label. The injection points are joined from no prevention through 5, 10, 25 and 50% to fresh
+  real data. Open markers have 3 seeds (verification all and any). Dashed lines mark the fresh real data level
+  (Trouser 0.73, FID 66.4) and the no prevention level (0.00, 280.1).
+- **Overlaps**: points that would overlap (same x, close y) are spread sideways around their own x. Their x value is
+  unchanged: six conditions sit at 10,000 with a Trouser late share of 0.00. Crowded groups are labelled with one block
+  that names the markers from left to right.
+
+Caption notes (also printed under the figure): real images used counts draws, including repeats from the fresh pool,
+plus the 10,000 images of generation 0. Real images used only by a judge (detector, verifiers, scorer) are not on the
+x axis; they are in `real_used_by_judge`.
+
+The test checks that the script runs and that every condition in the CSV is drawn as exactly one point per panel, at
+its CSV values.
