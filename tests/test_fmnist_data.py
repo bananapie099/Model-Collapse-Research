@@ -13,8 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from src.fmnist_data import (  # noqa: E402
     CLASS_WEIGHTS,
-    LOOP_SPAWN_KEY,
     EVAL_SPAWN_KEY,
+    LOOP_SPAWN_KEY,
     FMNISTRealData,
     build_split,
     class_counts,
@@ -140,9 +140,23 @@ def test_generation0_identical_across_conditions():
     runs = {}
     for name, strategy in (("no_prevention", no_prevention), ("fresh_real", fresh_real)):
         real = FMNISTRealData.from_seed(x_train, images, split["pool"], 0)
-        runs[name] = run_image_loop(x_train, ref, config, 1, 200, stream(0, LOOP_SPAWN_KEY), stream(0, EVAL_SPAWN_KEY),
-                                    real, strategy, clf, threshold=0.0, epochs=1, n_eval=100, n_floor=100,
-                                    save_generations=(0, 1))
+        runs[name] = run_image_loop(
+            x_train,
+            ref,
+            config,
+            1,
+            200,
+            stream(0, LOOP_SPAWN_KEY),
+            stream(0, EVAL_SPAWN_KEY),
+            real,
+            strategy,
+            clf,
+            threshold=0.0,
+            epochs=1,
+            n_eval=100,
+            n_floor=100,
+            save_generations=(0, 1),
+        )
     (m_a, s_a, f_a), (m_b, s_b, f_b) = runs["no_prevention"], runs["fresh_real"]
     skip = {"train_time_s", "eval_time_s"}
     assert {k: v for k, v in m_a[0].items() if k not in skip} == {k: v for k, v in m_b[0].items() if k not in skip}
@@ -177,9 +191,25 @@ def test_resume_from_checkpoint_gives_identical_results(tmp_path=None):
 
     def run(checkpoint=None, progress=None):
         real = FMNISTRealData.from_seed(x_train, images, split["pool"], 0)
-        return run_image_loop(x_train, ref, config, 3, 200, stream(0, LOOP_SPAWN_KEY), stream(0, EVAL_SPAWN_KEY),
-                              real, fresh_real, clf, threshold=0.0, epochs=1, n_eval=100, n_floor=100,
-                              save_generations=(0, 2, 3), progress=progress, checkpoint=checkpoint)
+        return run_image_loop(
+            x_train,
+            ref,
+            config,
+            3,
+            200,
+            stream(0, LOOP_SPAWN_KEY),
+            stream(0, EVAL_SPAWN_KEY),
+            real,
+            fresh_real,
+            clf,
+            threshold=0.0,
+            epochs=1,
+            n_eval=100,
+            n_floor=100,
+            save_generations=(0, 2, 3),
+            progress=progress,
+            checkpoint=checkpoint,
+        )
 
     class Stop(Exception):
         pass

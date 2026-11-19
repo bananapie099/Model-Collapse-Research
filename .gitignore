@@ -2,12 +2,9 @@ __pycache__/
 *.pyc
 logs/
 .DS_Store
-results/exp4_quality/**/samples.npz
-results/exp4_quality_pilot/
-results/exp6_retrieval/**/samples.npz
-results/exp6_retrieval_pilot/
-results/exp5_verification/**/samples.npz
-results/exp5_verification_pilot/
+archive/results_2d_previous/exp4_quality/**/samples.npz
+archive/results_2d_previous/exp6_retrieval/**/samples.npz
+archive/results_2d_previous/exp5_verification/**/samples.npz
 results_final/**/samples.npz
 data/fashion_mnist/
 results/fmnist/**/samples.npz
@@ -16,3 +13,15 @@ results/fmnist/**/checkpoint.pkl*
 results/fmnist/provenance_trained_r0.5_pilot/
 results/fmnist/quality_conf_keep0.5_pilot/
 results/fmnist/retrieval_uniform_m10000_frac0.25_s0.5_pilot/
+.pytest_cache/
+*.zip
+# LaTeX build files of the paper
+paper_draft/*.aux
+paper_draft/*.bbl
+paper_draft/*.bcf
+paper_draft/*.blg
+paper_draft/*.log
+paper_draft/*.out
+paper_draft/*.run.xml
+paper_draft/*.pdf
+!paper_draft/main.pdf

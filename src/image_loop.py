@@ -22,15 +22,14 @@ import time
 
 import numpy as np
 
+from src.classifier import predict
 from src.fmnist_data import sample_pool, to_uint8
 from src.image_metrics import evaluate, feature_metrics
-from src.classifier import predict
 from src.loop import _unpack
 from src.vae import sample_vae, train_vae
 
 SAVE_GENERATIONS = (0, 5, 10, 20)
 N_EVAL = 10_000
-FLOOR_METRICS = ("fid", "density", "coverage", "mean_confidence")
 
 
 def _new_seed(rng):
@@ -56,8 +55,13 @@ def save_checkpoint(path, state, n_generations, loop_rng, eval_rng, real, strate
     strategy with get_state() (own streams, reserved data) is saved too."""
     if path is None:
         return
-    content = {"state": state, "n_generations": n_generations, "loop_rng": loop_rng.bit_generator.state,
-               "eval_rng": eval_rng.bit_generator.state, "real": real.get_state()}
+    content = {
+        "state": state,
+        "n_generations": n_generations,
+        "loop_rng": loop_rng.bit_generator.state,
+        "eval_rng": eval_rng.bit_generator.state,
+        "real": real.get_state(),
+    }
     if hasattr(strategy, "get_state"):
         content["strategy"] = strategy.get_state()
     tmp = f"{path}.tmp"
@@ -83,9 +87,27 @@ def load_checkpoint(path, n_generations, loop_rng, eval_rng, real, strategy=None
     return content["state"]
 
 
-def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eval_rng, real, build_training_set,
-                   clf, threshold, epochs, dev=None, save_generations=SAVE_GENERATIONS, n_eval=N_EVAL,
-                   n_floor=N_EVAL, vae_settings=None, progress=None, checkpoint=None):
+def run_image_loop(
+    x_train,
+    ref,
+    config,
+    n_generations,
+    n_samples,
+    loop_rng,
+    eval_rng,
+    real,
+    build_training_set,
+    clf,
+    threshold,
+    epochs,
+    dev=None,
+    save_generations=SAVE_GENERATIONS,
+    n_eval=N_EVAL,
+    n_floor=N_EVAL,
+    vae_settings=None,
+    progress=None,
+    checkpoint=None,
+):
     """Run generations 0..n_generations.
 
     Generation g trains a new VAE on its training set (the real generation-0 set for g = 0), draws n_eval evaluation
@@ -111,9 +133,20 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
     state = load_checkpoint(checkpoint, n_generations, loop_rng, eval_rng, real, build_training_set)
     if state is None:
         floors = noise_floors(x_train, real, ref, clf, eval_rng, n_floor)
-        state = {"next_generation": 0, "metrics": [], "saved": {}, "floors": floors, "train": x_train, "extra": {},
-                 "real_used": len(x_train), "new_used": 0, "reused": 0, "gen0_share": None,
-                 "fresh": np.zeros(config.n_components, dtype=np.int64), "repeats": 0}
+        state = {
+            "next_generation": 0,
+            "metrics": [],
+            "saved": {},
+            "floors": floors,
+            "train": x_train,
+            "extra": {},
+            "real_used": len(x_train),
+            "new_used": 0,
+            "reused": 0,
+            "gen0_share": None,
+            "fresh": np.zeros(config.n_components, dtype=np.int64),
+            "repeats": 0,
+        }
     st = state
     st.setdefault("fresh", np.zeros(config.n_components, dtype=np.int64))  # checkpoints from before these columns
     st.setdefault("repeats", 0)
@@ -126,19 +159,32 @@ def run_image_loop(x_train, ref, config, n_generations, n_samples, loop_rng, eva
         if g == 0:
             st["gen0_share"] = np.array([row[f"share_{c}"] for c in range(config.n_components)])
         gen0_share = st["gen0_share"]
-        row.update({f"share_rel_gen0_{c}": (row[f"share_{c}"] / gen0_share[c] if gen0_share[c] > 0 else np.nan)
-                    for c in range(config.n_components)})
-        row = {"generation": g, **row, "real_samples_used": st["real_used"], "new_real_used": st["new_used"],
-               "reused_real_used": st["reused"],
-               "fresh_with_replacement": getattr(real, "n_with_replacement", 0),
-               **{f"fresh_real_{c}": int(st["fresh"][c]) for c in range(config.n_components)},
-               "fresh_repeats": int(st["repeats"]),
-               "vae_seed": seed, "train_time_s": log["train_time_s"], "eval_time_s": time.time() - t0,
-               "vae_final_loss": log["final_loss"], **st["extra"]}
+        row.update(
+            {
+                f"share_rel_gen0_{c}": (row[f"share_{c}"] / gen0_share[c] if gen0_share[c] > 0 else np.nan)
+                for c in range(config.n_components)
+            }
+        )
+        row = {
+            "generation": g,
+            **row,
+            "real_samples_used": st["real_used"],
+            "new_real_used": st["new_used"],
+            "reused_real_used": st["reused"],
+            "fresh_with_replacement": getattr(real, "n_with_replacement", 0),
+            **{f"fresh_real_{c}": int(st["fresh"][c]) for c in range(config.n_components)},
+            "fresh_repeats": int(st["repeats"]),
+            "vae_seed": seed,
+            "train_time_s": log["train_time_s"],
+            "eval_time_s": time.time() - t0,
+            "vae_final_loss": log["final_loss"],
+            **st["extra"],
+        }
         st["metrics"].append(row)
         if g in save_at:
-            st["saved"].update({f"x_gen{g}": to_uint8(st["train"]), f"eval_gen{g}": to_uint8(x_eval),
-                                f"eval_labels_gen{g}": labels})
+            st["saved"].update(
+                {f"x_gen{g}": to_uint8(st["train"]), f"eval_gen{g}": to_uint8(x_eval), f"eval_labels_gen{g}": labels}
+            )
         if progress:
             progress(row)
         if g < n_generations:

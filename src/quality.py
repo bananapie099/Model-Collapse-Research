@@ -29,6 +29,9 @@ def density_coverage(real, fake, k=NEAREST_K):
 def quality_metrics(samples, reference, config, k=NEAREST_K):
     """{column: value} for QUALITY_COLUMNS; reference is the real data that density and coverage compare to."""
     density, coverage = density_coverage(reference, samples, k)
-    return {"true_loglik": float(np.mean(true_log_density(samples, config))),
-            "density": density, "coverage": coverage,
-            "total_variance": float(np.trace(np.cov(samples, rowvar=False)))}
+    return {
+        "true_loglik": float(np.mean(true_log_density(samples, config))),
+        "density": density,
+        "coverage": coverage,
+        "total_variance": float(np.trace(np.cov(samples, rowvar=False))),
+    }

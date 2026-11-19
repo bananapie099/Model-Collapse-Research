@@ -59,15 +59,20 @@ SHORT = {
     "verification_fixed_k3_all_q0.05": "verif. all",
     "verification_fixed_k3_any_q0.05": "verif. any",
 }
-PANELS = (("A", "late_share_gen11_20", "Trouser late share (share / true weight, generations 11-20)"),
-          ("B", "final_fid", "FID at generation 20 (lower is better)"))
+PANELS = (
+    ("A", "late_share_gen11_20", "Trouser late share (share / true weight, generations 11-20)"),
+    ("B", "final_fid", "FID at generation 20 (lower is better)"),
+)
 DODGE = 0.03  # sideways spread between overlapping points, in decades of the log x axis
 SAME_X = 0.02  # x values closer than this (decades) count as the same x for overlap
+OVERLAP_Y = 0.04  # y values closer than this share of the panel's y range count as overlapping
 INK, MUTED, GRID = "#1f1f1e", "#6b6a64", "#e4e3de"
-FOOTNOTE = ("Real images used counts draws, including repeats from the fresh pool, plus the 10,000 images of generation 0. "
-            "Real images used only by a judge (detector, verifiers, scorer) are not on the x axis.\n"
-            "Open markers: 3 seeds (verification all and any); filled: 5 seeds. Points that would overlap are spread "
-            "sideways; all of them are at their x value (e.g. 10,000). Medians over seeds, from results/fmnist/summary_all.csv.")
+FOOTNOTE = (
+    "Real images used counts draws, including repeats from the fresh pool, plus the 10,000 images of generation 0. "
+    "Real images used only by a judge (detector, verifiers, scorer) are not on the x axis.\n"
+    "Open markers: 3 seeds (verification all and any); filled: 5 seeds. Points that would overlap are spread "
+    "sideways; all of them are at their x value (e.g. 10,000). Medians over seeds, from results/fmnist/summary_all.csv."
+)
 
 
 def load(path=SUMMARY):
@@ -78,9 +83,16 @@ def load(path=SUMMARY):
     for r in rows:
         if r["strategy"] not in STRATEGIES:
             raise ValueError(f"unknown strategy {r['strategy']!r} in {path}")
-        points.append({"condition": r["condition"], "strategy": r["strategy"], "seeds": int(r["seeds"]),
-                       "x": float(r["real_used_total"]), "late_share_gen11_20": float(r["late_share_gen11_20"]),
-                       "final_fid": float(r["final_fid"])})
+        points.append(
+            {
+                "condition": r["condition"],
+                "strategy": r["strategy"],
+                "seeds": int(r["seeds"]),
+                "x": float(r["real_used_total"]),
+                "late_share_gen11_20": float(r["late_share_gen11_20"]),
+                "final_fid": float(r["final_fid"]),
+            }
+        )
     if len({p["condition"] for p in points}) != len(points):
         raise ValueError("a condition has more than one Trouser row")
     return points
@@ -147,48 +159,94 @@ REF_LEFT = {("A", "fresh_real"), ("B", "fresh_real")}
 
 
 def draw(points, out):
+    """Draw and save the two-panel figure; returns the points drawn per panel at their CSV values."""
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 5.2), sharex=True)
     lo, hi = min(p["x"] for p in points), max(p["x"] for p in points)
     by_cond = {p["condition"]: p for p in points}
     inj = sorted((p for p in points if p["strategy"] == "real data injection"), key=lambda p: p["x"])
-    chain = [by_cond[c] for c in ("no_prevention",) if c in by_cond] + inj + \
-            [by_cond[c] for c in ("fresh_real",) if c in by_cond]
+    chain = (
+        [by_cond[c] for c in ("no_prevention",) if c in by_cond]
+        + inj
+        + [by_cond[c] for c in ("fresh_real",) if c in by_cond]
+    )
     drawn = {}
     for ax, (panel, key, ylabel) in zip(axes, PANELS):
         values = [p[key] for p in points]
         span = max(values) - min(values) or 1.0
-        shown, big = dodge(points, key, 0.04 * span)
+        shown, big = dodge(points, key, OVERLAP_Y * span)
         in_block = {p["condition"] for c in big for p in c}
         for c in big:  # one label block per crowded cluster, names in the order of the markers
             names = [SHORT.get(p["condition"], p["condition"]) for p in sorted(c, key=lambda p: shown[p["condition"]])]
-            ax.annotate("left to right:\n" + "\n".join(names), (c[0]["x"], max(p[key] for p in c)), xytext=(0, 12),
-                        textcoords="offset points", ha="center", va="bottom", fontsize=7, color=INK, linespacing=1.25,
-                        zorder=5)
+            ax.annotate(
+                "left to right:\n" + "\n".join(names),
+                (c[0]["x"], max(p[key] for p in c)),
+                xytext=(0, 12),
+                textcoords="offset points",
+                ha="center",
+                va="bottom",
+                fontsize=7,
+                color=INK,
+                linespacing=1.25,
+                zorder=5,
+            )
         # reference levels from the CSV
-        for cond, color, word in (("fresh_real", STRATEGIES["fresh real data"][1], "fresh real data"),
-                                  ("no_prevention", STRATEGIES["no prevention"][1], "no prevention")):
+        for cond, color, word in (
+            ("fresh_real", STRATEGIES["fresh real data"][1], "fresh real data"),
+            ("no_prevention", STRATEGIES["no prevention"][1], "no prevention"),
+        ):
             if cond in by_cond:
                 v = by_cond[cond][key]
                 ax.axhline(v, color=color, lw=1, ls=(0, (4, 3)), zorder=1, alpha=0.9)
                 left = (panel, cond) in REF_LEFT
-                ax.annotate(f"{word} {v:.2f}" if key != "final_fid" else f"{word} {v:.1f}", (0 if left else 1, v),
-                            xycoords=("axes fraction", "data"), xytext=(2 if left else -2, 2), textcoords="offset points",
-                            ha="left" if left else "right", va="bottom", fontsize=7, color=MUTED)
+                ax.annotate(
+                    f"{word} {v:.2f}" if key != "final_fid" else f"{word} {v:.1f}",
+                    (0 if left else 1, v),
+                    xycoords=("axes fraction", "data"),
+                    xytext=(2 if left else -2, 2),
+                    textcoords="offset points",
+                    ha="left" if left else "right",
+                    va="bottom",
+                    fontsize=7,
+                    color=MUTED,
+                )
         # injection line, x = 0 -> 5, 10, 25, 50% -> x = 1
-        ax.plot([shown[p["condition"]] for p in chain], [p[key] for p in chain], color=STRATEGIES["real data injection"][1],
-                lw=1.4, zorder=2, alpha=0.75, solid_capstyle="round")
+        ax.plot(
+            [shown[p["condition"]] for p in chain],
+            [p[key] for p in chain],
+            color=STRATEGIES["real data injection"][1],
+            lw=1.4,
+            zorder=2,
+            alpha=0.75,
+            solid_capstyle="round",
+        )
         drawn[panel] = []  # one entry per marker drawn: (condition, x, y) at the CSV values
         for p in points:
             _, color, marker = STRATEGIES[p["strategy"]]
             open_ = p["seeds"] < 5
-            ax.scatter(shown[p["condition"]], p[key], s=60, marker=marker, zorder=4, linewidths=1.6 if open_ else 1.0,
-                       facecolors="white" if open_ else color, edgecolors=color if open_ else "white")
+            ax.scatter(
+                shown[p["condition"]],
+                p[key],
+                s=60,
+                marker=marker,
+                zorder=4,
+                linewidths=1.6 if open_ else 1.0,
+                facecolors="white" if open_ else color,
+                edgecolors=color if open_ else "white",
+            )
             drawn[panel].append((p["condition"], p["x"], p[key]))
             if p["condition"] in in_block:
                 continue
             offset, kw = label_offset(panel, p, shown, points, key)
-            ax.annotate(SHORT.get(p["condition"], p["condition"]), (shown[p["condition"]], p[key]), xytext=offset,
-                        textcoords="offset points", fontsize=7, color=INK, zorder=5, **kw)
+            ax.annotate(
+                SHORT.get(p["condition"], p["condition"]),
+                (shown[p["condition"]], p[key]),
+                xytext=offset,
+                textcoords="offset points",
+                fontsize=7,
+                color=INK,
+                zorder=5,
+                **kw,
+            )
         ax.set_xscale("log")
         ax.set_xlim(lo / 1.7, hi * 1.6)
         ticks = [10_000, 20_000, 50_000, 100_000, 200_000]
@@ -197,8 +255,13 @@ def draw(points, out):
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:,.0f}"))
         ax.set_xlabel("real images used (log scale)", fontsize=9, color=INK)
         ax.set_ylabel(ylabel, fontsize=9, color=INK)
-        ax.set_title(f"{panel}   " + ("What the rarest class keeps" if panel == "A" else "Image quality"),
-                     loc="left", fontsize=10, color=INK, fontweight="bold")
+        ax.set_title(
+            f"{panel}   " + ("What the rarest class keeps" if panel == "A" else "Image quality"),
+            loc="left",
+            fontsize=10,
+            color=INK,
+            fontweight="bold",
+        )
         top = max(values)
         ax.set_ylim(-0.08 * span if key != "final_fid" else 0, top + (0.32 if key != "final_fid" else 0.12) * span)
         ax.grid(True, color=GRID, lw=0.6, zorder=0)
@@ -208,10 +271,32 @@ def draw(points, out):
         for s in ("left", "bottom"):
             ax.spines[s].set_color(GRID)
     present = [s for s in STRATEGIES if any(p["strategy"] == s for p in points)]
-    handles = [Line2D([], [], ls="", marker=STRATEGIES[s][2], markersize=7, markerfacecolor=STRATEGIES[s][1],
-                      markeredgecolor="white", label=STRATEGIES[s][0]) for s in present]
-    handles.append(Line2D([], [], ls="", marker="o", markersize=7, markerfacecolor="white", markeredgecolor=MUTED,
-                          markeredgewidth=1.4, label="3 seeds (open)"))
+    handles = [
+        Line2D(
+            [],
+            [],
+            ls="",
+            marker=STRATEGIES[s][2],
+            markersize=7,
+            markerfacecolor=STRATEGIES[s][1],
+            markeredgecolor="white",
+            label=STRATEGIES[s][0],
+        )
+        for s in present
+    ]
+    handles.append(
+        Line2D(
+            [],
+            [],
+            ls="",
+            marker="o",
+            markersize=7,
+            markerfacecolor="white",
+            markeredgecolor=MUTED,
+            markeredgewidth=1.4,
+            label="3 seeds (open)",
+        )
+    )
     fig.legend(handles=handles, loc="upper center", ncol=5, frameon=False, fontsize=8, bbox_to_anchor=(0.5, 0.995))
     fig.text(0.01, 0.01, FOOTNOTE, fontsize=6.8, color=MUTED, ha="left", va="bottom", wrap=True)
     fig.tight_layout(rect=(0, 0.075, 1, 0.9))
@@ -222,6 +307,7 @@ def draw(points, out):
 
 
 def main(argv=None):
+    """Command line: draw the cross-strategy figure from summary_all.csv."""
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--summary", type=Path, default=SUMMARY)
     p.add_argument("--out", type=Path, default=OUT)

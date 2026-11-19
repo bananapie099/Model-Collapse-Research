@@ -32,6 +32,7 @@ _CACHE = {}
 
 
 def dataset_path(seed):
+    """Path of the index file data/fmnist_seed{seed}.npz."""
     return ROOT / "data" / f"fmnist_seed{seed}.npz"
 
 
@@ -49,8 +50,15 @@ def generate_dataset(seed, n=N_TRAIN):
     split = build_split(y_train, y_test, seed, n, config.weights)
     out = dataset_path(seed)
     out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(out, gen0=split["gen0"], test=split["test"], seed=seed, n_train=n,
-             **{f"pool_{k}": p for k, p in enumerate(split["pool"])}, **config.to_dict())
+    np.savez(
+        out,
+        gen0=split["gen0"],
+        test=split["test"],
+        seed=seed,
+        n_train=n,
+        **{f"pool_{k}": p for k, p in enumerate(split["pool"])},
+        **config.to_dict(),
+    )
     return out
 
 
@@ -65,12 +73,21 @@ def load_or_make_fmnist(seed, n=N_TRAIN):
     xtr, ytr, xte, yte = official_data()
     pool = [d[f"pool_{k}"] for k in range(config.n_components)]
     x_train = to_float(xtr[d["gen0"]])
-    return {"x_train": x_train, "y_train": ytr[d["gen0"]], "x_test": to_float(xte[d["test"]]), "y_test": yte[d["test"]],
-            "real": FMNISTRealData.from_seed(x_train, xtr, pool, seed, config.weights), "config": config,
-            "gen0": d["gen0"], "test": d["test"], "pool": pool}
+    return {
+        "x_train": x_train,
+        "y_train": ytr[d["gen0"]],
+        "x_test": to_float(xte[d["test"]]),
+        "y_test": yte[d["test"]],
+        "real": FMNISTRealData.from_seed(x_train, xtr, pool, seed, config.weights),
+        "config": config,
+        "gen0": d["gen0"],
+        "test": d["test"],
+        "pool": pool,
+    }
 
 
 def main():
+    """Command line: build and save the Fashion-MNIST split of one seed."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n", type=int, default=N_TRAIN, help="generation-0 training-set size")
@@ -87,8 +104,10 @@ def main():
         kind = "rare" if k in config.rare_idx else "typical"
         print(f"{k:>2} {CLASS_NAMES[k]:<12} {kind:<8} {config.weights[k]:>7.4f} {gen0[k]:>6} {pool[k]:>6} {test[k]:>6}")
     print(f"{'':>2} {'total':<12} {'':<8} {config.weights.sum():>7.4f} {gen0.sum():>6} {pool.sum():>6} {test.sum():>6}")
-    print(f"\nseed={args.seed}; gen0 and pool are disjoint parts of the official train split (60,000), "
-          f"test is a subset of the official test split (10,000)")
+    print(
+        f"\nseed={args.seed}; gen0 and pool are disjoint parts of the official train split (60,000), "
+        f"test is a subset of the official test split (10,000)"
+    )
 
 
 if __name__ == "__main__":

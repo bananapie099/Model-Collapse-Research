@@ -215,7 +215,7 @@ to 6; rare shares are summarised by medians over seeds.
 
 ## Outcome (27 Oct 2026)
 
-Full results are in `results/exp5_verification/` and the Experiment 5 section of `docs/google_doc_updates.md`.
+Full results are in `results_final/exp5_verification/` (earlier run: `archive/results_2d_previous/exp5_verification/`) and the Experiment 5 section of `docs/google_doc_updates.md`.
 
 - H1 supported: acceptance falls with cluster weight in every condition, and the 1% cluster dies at a median
   generation of 1 to 4.5 with fixed verifiers (no prevention: 39).

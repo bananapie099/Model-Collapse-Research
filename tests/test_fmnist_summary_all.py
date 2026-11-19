@@ -11,17 +11,21 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts.combine_fmnist_summary import COLUMNS, RESULTS, combine, condition_folder  # noqa: E402
+from scripts.combine_fmnist_summary import COLUMNS, GEN0, RESULTS, combine, condition_folder  # noqa: E402
+from src.fmnist_data import make_config  # noqa: E402
 
-TYPICAL_WEIGHT = 0.89  # 1 - (0.01 + 0.03 + 0.07)
+CONFIG = make_config()
+TYPICAL_WEIGHT = CONFIG.weights[list(CONFIG.typical_idx)].sum()  # 0.89, the typical classes combined
 
 
 def table():
+    """Rows of the committed summary_all.csv."""
     with open(RESULTS / "summary_all.csv", newline="") as f:
         return list(csv.DictReader(f))
 
 
 def seed_metrics(folder):
+    """metrics.csv files of a condition folder, one per seed."""
     return sorted(folder.glob("seed*/metrics.csv"))
 
 
@@ -91,24 +95,32 @@ def test_real_data_columns():
         reused = statistics.median(last_generation(folder, "reused_real_used"))
         assert new == float(r["new_real_used"]), r["condition"]
         assert reused == float(r["reused_real_used"]), r["condition"]
-        assert int(r["real_used_total"]) == 10_000 + int(r["new_real_used"])
+        assert int(r["real_used_total"]) == GEN0 + int(r["new_real_used"])
         # the loop's own count of training-set real images (every reuse counted again) = total + reused
         assert statistics.median(last_generation(folder, "real_samples_used")) == float(r["real_used_total"]) + reused
-        expected = 10_000 if r["condition"].startswith("verification_") else judge.get(r["condition"], 0)
+        expected = GEN0 if r["condition"].startswith("verification_") else judge.get(r["condition"], 0)
         assert int(r["real_used_by_judge"]) == expected, r["condition"]
 
 
 def test_typical_rows_match_their_copies():
     """The typical rows of no_prevention and fresh_real in summary.csv equal the copies in the injection and
     verification summaries, on every column they share."""
+
     def read(path):
         with open(RESULTS / path, newline="") as f:
-            return [{("log_deviation_gen11_20" if k == "log_dev_gen11_20" else k): v for k, v in r.items()}
-                    for r in csv.DictReader(f) if r["class"] == "typical"]
+            return [
+                {("log_deviation_gen11_20" if k == "log_dev_gen11_20" else k): v for k, v in r.items()}
+                for r in csv.DictReader(f)
+                if r["class"] == "typical"
+            ]
+
     main = {r["condition"]: r for r in read("summary.csv")}
     inj = {float(r["x"]): r for r in read("real_data_injection/summary.csv")}
     ver = {r["condition"]: r for r in read("verification/summary.csv")}
-    for cond, copies in (("no_prevention", (inj[0.0], ver["no_prevention"])), ("fresh_real", (inj[1.0], ver["fresh_real"]))):
+    for cond, copies in (
+        ("no_prevention", (inj[0.0], ver["no_prevention"])),
+        ("fresh_real", (inj[1.0], ver["fresh_real"])),
+    ):
         for copy in copies:
             shared = [k for k in copy if k in main[cond] and k != "condition"]
             assert len(shared) >= 14

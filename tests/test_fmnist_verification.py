@@ -31,12 +31,8 @@ FAST = {"epochs": 1}  # verifier training settings for the tests
 
 def test_rules_on_hand_made_votes():
     # 3 verifiers, 6 candidates. accept[j, i]: verifier j is confident enough; pred[j, i]: its class.
-    accept = np.array([[1, 1, 1, 1, 0, 0],
-                       [1, 1, 1, 0, 0, 1],
-                       [1, 1, 0, 0, 0, 0]], bool)
-    pred = np.array([[3, 3, 3, 3, 3, 1],
-                     [3, 3, 4, 3, 3, 1],
-                     [3, 5, 3, 3, 3, 1]])
+    accept = np.array([[1, 1, 1, 1, 0, 0], [1, 1, 1, 0, 0, 1], [1, 1, 0, 0, 0, 0]], bool)
+    pred = np.array([[3, 3, 3, 3, 3, 1], [3, 3, 4, 3, 3, 1], [3, 5, 3, 3, 3, 1]])
     # 0: all accept, one class; 1: all accept, classes differ (2 agree); 2: 2 accept, classes differ;
     # 3: 1 accepts; 4: none accept; 5: 1 accepts (class 1).
     ok, cls = image_agreement(accept, pred, "all")
@@ -84,6 +80,7 @@ class FakeVAE(nn.Module):
 
 
 def small_data(seed=0, per_class=60, n=300):
+    """Fake images, labels and a split, small enough for fast tests."""
     rng = np.random.default_rng(seed)
     images = (rng.random((10 * per_class, 28, 28)) * 255).astype(np.uint8)
     labels = np.repeat(np.arange(10), per_class)
@@ -92,17 +89,30 @@ def small_data(seed=0, per_class=60, n=300):
 
 
 def make_strategy(rule="majority", max_factor=20, real_frac=0.0, seed=0, labeler=None, verifier="fixed"):
+    """A verification strategy on the small fake data; returns it with its training data."""
     images, labels, split = small_data(seed)
     x_train, y_train = to_float(images[split["gen0"]]), labels[split["gen0"]]
-    s = multi_agent_verification_images(verifier, k=3, rule=rule, q=0.05, real_frac=real_frac, max_factor=max_factor,
-                                        seed=seed, x_train=x_train, y_train=y_train,
-                                        labeler=labeler or (lambda x: np.zeros(len(x), int)), rare_idx=(1,),
-                                        settings=FAST)
+    s = multi_agent_verification_images(
+        verifier,
+        k=3,
+        rule=rule,
+        q=0.05,
+        real_frac=real_frac,
+        max_factor=max_factor,
+        seed=seed,
+        x_train=x_train,
+        y_train=y_train,
+        labeler=labeler or (lambda x: np.zeros(len(x), int)),
+        rare_idx=(1,),
+        settings=FAST,
+    )
     return s, x_train, y_train
 
 
 def candidates(n, cut, seed=1):
+    """A fake VAE and its sampled candidate images."""
     from src.vae import sample_vae
+
     vae = FakeVAE(cut)
     return vae, sample_vae(vae, n, np.random.default_rng(seed))
 
@@ -116,7 +126,7 @@ def test_fixed_training_size_and_first_accepted_in_order():
     assert np.all(train.reshape(len(train), -1).max(1) == 1.0)  # only confident candidates
     # the first accepted candidates of the loop's own batch come first, in the order drawn
     good = synthetic[synthetic.reshape(len(synthetic), -1).max(1) == 1.0]
-    assert np.array_equal(train[:len(good)], good)
+    assert np.array_equal(train[: len(good)], good)
     assert log["n_candidates"] in (2_000, 3_000) and 0.4 < log["accept_rate"] < 0.6
 
 
@@ -154,6 +164,7 @@ def test_evaluation_classifier_is_never_a_verifier():
 
 
 def _tiny_run(strategy, seed=0, n_generations=2, checkpoint=None, progress=None):
+    """Run the image loop with a strategy on the small fake data; returns metrics and saved arrays."""
     from src.image_loop import run_image_loop
     from src.image_metrics import Reference
     from src.vae import setup_torch
@@ -165,15 +176,32 @@ def _tiny_run(strategy, seed=0, n_generations=2, checkpoint=None, progress=None)
     ref = Reference(clf, to_float(images[split["test"]]))
     x_train = to_float(images[split["gen0"]])
     real = FMNISTRealData.from_seed(x_train, images, split["pool"], seed)
-    return run_image_loop(x_train, ref, make_config(), n_generations, 300, stream(seed, LOOP_SPAWN_KEY),
-                          stream(seed, EVAL_SPAWN_KEY), real, strategy, clf, threshold=0.0, epochs=1, n_eval=100,
-                          n_floor=100, save_generations=(0, 1, 2), checkpoint=checkpoint, progress=progress)
+    return run_image_loop(
+        x_train,
+        ref,
+        make_config(),
+        n_generations,
+        300,
+        stream(seed, LOOP_SPAWN_KEY),
+        stream(seed, EVAL_SPAWN_KEY),
+        real,
+        strategy,
+        clf,
+        threshold=0.0,
+        epochs=1,
+        n_eval=100,
+        n_floor=100,
+        save_generations=(0, 1, 2),
+        checkpoint=checkpoint,
+        progress=progress,
+    )
 
 
 SKIP = {"train_time_s", "eval_time_s"}
 
 
 def same_values(a, b, keys):
+    """True if two metrics rows agree on keys (NaN equals NaN), ignoring the timing columns."""
     return all(k in SKIP or a[k] == b[k] or (np.isnan(a[k]) and np.isnan(b[k])) for k in keys)
 
 
@@ -197,6 +225,7 @@ class CoinModel(nn.Module):
 
 
 def coin_strategy(**kw):
+    """A verification strategy whose verifiers accept at random (coin models)."""
     s = make_strategy(**kw)[0]
     s.committee = [(CoinModel(), 0.5) for _ in range(3)]
     return s
@@ -213,6 +242,8 @@ def test_generation0_identical_to_no_prevention():
 
 
 def _interrupted_and_resumed(make, path):
+    """Run that stops at generation 2 and resumes from the checkpoint at path."""
+
     class Stop(Exception):
         pass
 
@@ -229,12 +260,17 @@ def _interrupted_and_resumed(make, path):
 
 
 def _same_runs(a, b):
-    return (len(a[0]) == len(b[0]) == 4 and all(same_values(x, y, x.keys()) for x, y in zip(a[0], b[0]))
-            and all(np.array_equal(a[1][k], b[1][k]) for k in a[1]))
+    """True if two tiny runs have the same metrics and saved arrays."""
+    return (
+        len(a[0]) == len(b[0]) == 4
+        and all(same_values(x, y, x.keys()) for x, y in zip(a[0], b[0]))
+        and all(np.array_equal(a[1][k], b[1][k]) for k in a[1])
+    )
 
 
 def test_resume_from_checkpoint_gives_identical_results(tmp_path=None):
     import tempfile
+
     path = Path(tmp_path or tempfile.mkdtemp()) / "checkpoint.pkl"
     make = lambda: coin_strategy(rule="majority")  # noqa: E731
     assert _same_runs(_tiny_run(make(), n_generations=3), _interrupted_and_resumed(make, path))
@@ -244,12 +280,18 @@ def test_peer_resume_gives_identical_results(tmp_path=None):
     """Peer verifiers are retrained every generation from the previous accepted set: that set, its committee labels
     and the verifier stream must survive a restart. train_verifier is replaced by a stand-in that uses the stream."""
     import tempfile
+
     import src.image_verification as iv
 
     def fake_train(x, y, q, rng, dev, settings=None):
         rng.permutation(len(x))
-        info = {"train_counts": np.bincount(y, minlength=10).tolist(), "held_counts": [0] * 10,
-                "tau": 0.5, "seed": int(rng.integers(1000)), "label_sum": int(np.sum(y))}
+        info = {
+            "train_counts": np.bincount(y, minlength=10).tolist(),
+            "held_counts": [0] * 10,
+            "tau": 0.5,
+            "seed": int(rng.integers(1000)),
+            "label_sum": int(np.sum(y)),
+        }
         return CoinModel(), 0.5, info
 
     original = iv.train_verifier

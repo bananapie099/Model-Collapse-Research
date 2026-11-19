@@ -62,8 +62,10 @@ class RealData:
     @classmethod
     def from_seed(cls, original, config, seed):
         """RealData whose streams are SeedSequence(seed, spawn_key=REAL_SPAWN_KEY / DETECTOR_SPAWN_KEY)."""
+
         def stream(key):
             return np.random.default_rng(np.random.SeedSequence(seed, spawn_key=key))
+
         return cls(original, config, stream(REAL_SPAWN_KEY), stream(DETECTOR_SPAWN_KEY))
 
     def fresh_labelled(self, m):
@@ -105,12 +107,14 @@ def real_data_injection(x):
     fresh-data stream (real.rng). The loop `rng` is not used, so the loop's random stream is identical for every x,
     and x = 0 returns `synthetic` unchanged (exactly the no-prevention run).
     """
+
     def build(gmm, synthetic, real, rng):
         n_syn, m = _split(len(synthetic), x)
         if m == 0:
             return synthetic, 0
         mixed = np.concatenate([synthetic[:n_syn], real.fresh(m)])
         return mixed[real.rng.permutation(len(mixed))], m
+
     build.__name__ = f"real_data_injection_{x:g}"
     return build
 
@@ -120,11 +124,13 @@ def real_reuse_injection(frac, pool=None):
     subset each generation) from the original training set instead of new real data (not shuffled).
     pool: draw from these points instead of real.original (e.g. a retrieval memory bank); None (default)
     is the original training set."""
+
     def build(gmm, synthetic, real, rng):
         source = real.original if pool is None else pool
         n_syn, m = _split(len(synthetic), frac)
         idx = rng.choice(len(source), size=m, replace=m > len(source))
         return np.concatenate([synthetic[:n_syn], source[idx]]), m
+
     build.__name__ = f"real_reuse_injection_{frac:g}" + ("" if pool is None else f"_pool{len(pool)}")
     if pool is not None:
         build.pool = pool
@@ -136,7 +142,7 @@ def real_reuse_injection(frac, pool=None):
 # ---------------------------------------------------------------------------------------------
 
 LOW_DENSITY_QUANTILE = 0.1  # "low density" = the lowest 10% of the true distribution
-LOW_DENSITY_FACTOR = 3.0    # real points there are wrongly flagged 3x as often as elsewhere
+LOW_DENSITY_FACTOR = 3.0  # real points there are wrongly flagged 3x as often as elsewhere
 _DENSITY_SAMPLES = 200_000
 
 
@@ -151,9 +157,11 @@ def low_density_threshold(config, q=LOW_DENSITY_QUANTILE):
 
 def symmetric_detector(acc):
     """Simulated detector: every point is classified correctly with probability acc, wherever it lies."""
+
     def detect(points, is_real, gmm, real, rng):
         correct = rng.random(len(points)) < acc
         return np.where(correct, is_real, ~is_real), {}
+
     return detect
 
 
@@ -181,6 +189,7 @@ def density_biased_detector(acc, q=LOW_DENSITY_QUANTILE, factor=LOW_DENSITY_FACT
         error = np.where(is_real, np.where(low, e_low, e_high), 1 - acc)
         wrong = rng.random(len(points)) < error
         return np.where(wrong, ~is_real, is_real), {}
+
     return detect
 
 
@@ -188,6 +197,7 @@ def trained_detector(n_train=1_000, hidden=(32, 32), max_iter=500):
     """Detector trained every generation: an MLP on n_train labelled fresh real points (real.for_detector,
     never used for model training) vs n_train new samples from the current model. A point is labelled
     real if P(real) > 0.5. The real points are logged as detector_real_used."""
+
     def detect(points, is_real, gmm, real, rng):
         x = np.concatenate([real.for_detector(n_train), sample_gmm(gmm, n_train, rng)])
         y = np.r_[np.ones(n_train), np.zeros(n_train)]
@@ -197,6 +207,7 @@ def trained_detector(n_train=1_000, hidden=(32, 32), max_iter=500):
             clf.fit(x, y)
         p_real = clf.predict_proba(points)[:, list(clf.classes_).index(1.0)]
         return p_real > 0.5, {"detector_real_used": n_train}
+
     return detect
 
 
@@ -248,17 +259,22 @@ def provenance_filter(detector="symmetric", acc=0.95, r=0.5, n_pool=1_500):
             keep = rng.choice(keep, size=n, replace=False)
         n_real = int(is_real[keep].sum())
 
-        log = {"train_size": len(keep), "train_real_share": n_real / max(len(keep), 1),
-               "pool_real": n_real_pool, "pool_synthetic": n_syn_pool,
-               "det_acc": float(np.mean(judged_real == is_real)),
-               "det_acc_real": float(judged_real[is_real].mean()) if n_real_pool else np.nan,
-               "det_acc_synthetic": float((~judged_real[~is_real]).mean()) if n_syn_pool else np.nan}
+        log = {
+            "train_size": len(keep),
+            "train_real_share": n_real / max(len(keep), 1),
+            "pool_real": n_real_pool,
+            "pool_synthetic": n_syn_pool,
+            "det_acc": float(np.mean(judged_real == is_real)),
+            "det_acc_real": float(judged_real[is_real].mean()) if n_real_pool else np.nan,
+            "det_acc_synthetic": float((~judged_real[~is_real]).mean()) if n_syn_pool else np.nan,
+        }
         kept_real = judged_real[:n_real_pool]
         for k in range(real.config.n_components):
             in_k = y_real == k
             log[f"retain_real_{k}"] = float(kept_real[in_k].mean()) if in_k.any() else np.nan
         log.update(extra)
         return points[keep], n_real, log
+
     build.__name__ = name
     return build
 
@@ -329,6 +345,7 @@ def quality_filter(scorer="self", keep=0.5, real_frac=0.0, seed=None, x_train=No
             log[f"filter_retention_{name}"] = float(kept[in_k].mean()) if in_k.any() else np.nan
         log.update({f"train_comp_{k}": float(np.mean(train_labels == k)) for k in range(K)})
         return train, m, log
+
     build.__name__ = f"quality_{scorer}_keep{keep:g}" + (f"_real{real_frac:g}" if real_frac else "")
     return build
 
@@ -417,7 +434,10 @@ def retrieval_anchor(mode="uniform", m=500, frac=0.25, s=0.5, alpha=0.5, seed=No
         log.update({f"retrieved_comp_{c}": float(np.mean(bank_labels[idx] == c)) for c in range(K)})
         log.update({f"train_comp_{c}": float(np.mean(train_labels == c)) for c in range(K)})
         return train, 0, log
-    build.__name__ = f"retrieval_{mode}_m{m}_frac{frac:g}" + (f"_alpha{alpha:g}" if mode == "query" else "") + f"_s{s:g}"
+
+    build.__name__ = (
+        f"retrieval_{mode}_m{m}_frac{frac:g}" + (f"_alpha{alpha:g}" if mode == "query" else "") + f"_s{s:g}"
+    )
     build.bank = bank
     build.bank_counts = [int(np.sum(bank_labels == c)) for c in range(K)]
     return build
@@ -451,8 +471,18 @@ def _fit_verifier(x, q, n_components, rng, n_init=None):
     return gmm, float(np.quantile(gmm.score_samples(x), q))
 
 
-def multi_agent_verification(verifier="fixed", k=3, rule="majority", q=0.05, real_frac=0.0, max_factor=50,
-                             verifier_n_init=None, seed=None, x_train=None, config=None):
+def multi_agent_verification(
+    verifier="fixed",
+    k=3,
+    rule="majority",
+    q=0.05,
+    real_frac=0.0,
+    max_factor=50,
+    verifier_n_init=None,
+    seed=None,
+    x_train=None,
+    config=None,
+):
     """Strategy: train only on model samples that a committee of k GMM verifiers accepts.
 
     Verifier j accepts a candidate if its log-likelihood under verifier j is at least tau_j, the q quantile of the
@@ -495,8 +525,10 @@ def multi_agent_verification(verifier="fixed", k=3, rule="majority", q=0.05, rea
         n_syn, m = _split(n, real_frac)
         if verifier == "peer":
             pool = sample_gmm(gmm, n, verifier_rng)
-            build.verifiers = [_fit_verifier(pool[verifier_rng.integers(n, size=n)], q, K, verifier_rng,
-                                             verifier_n_init) for _ in range(k)]
+            build.verifiers = [
+                _fit_verifier(pool[verifier_rng.integers(n, size=n)], q, K, verifier_rng, verifier_n_init)
+                for _ in range(k)
+            ]
         batches, votes, n_accepted, batch = [], [], 0, synthetic
         while True:
             v = np.array([g.score_samples(batch) >= tau for g, tau in build.verifiers])
@@ -517,13 +549,19 @@ def multi_agent_verification(verifier="fixed", k=3, rule="majority", q=0.05, rea
 
         labels = assign_true_cluster(candidates, config)
         train_labels = assign_true_cluster(train, config)
-        log = {"train_size": len(train), "n_candidates": len(candidates), "cap_reached": int(cap_reached),
-               "accept_rate": float(accepted.mean()), "real_frac": real_frac,
-               "reused_real_verifiers": len(x_train) if verifier == "fixed" else 0}
+        log = {
+            "train_size": len(train),
+            "n_candidates": len(candidates),
+            "cap_reached": int(cap_reached),
+            "accept_rate": float(accepted.mean()),
+            "real_frac": real_frac,
+            "reused_real_verifiers": len(x_train) if verifier == "fixed" else 0,
+        }
         for c in [*range(K), OFF_DISTRIBUTION]:
             in_c = labels == c
-            log[f"accept_rate_{'off' if c == OFF_DISTRIBUTION else c}"] = (float(accepted[in_c].mean()) if in_c.any()
-                                                                           else np.nan)
+            log[f"accept_rate_{'off' if c == OFF_DISTRIBUTION else c}"] = (
+                float(accepted[in_c].mean()) if in_c.any() else np.nan
+            )
         log.update({f"verifier_accept_{j}": float(votes[j].mean()) for j in range(k)})
         log.update({f"train_comp_{c}": float(np.mean(train_labels == c)) if len(train) else np.nan for c in range(K)})
         return train, m, log

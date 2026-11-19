@@ -2,7 +2,7 @@
 
 Usage (from the repository root):
     python scripts/plot_no_prevention.py
-    python scripts/plot_no_prevention.py --results results/no_prevention_rarest0.005 --figures figures/no_prevention_rarest0.005
+    python scripts/plot_no_prevention.py --results results_final/no_prevention_rarest0.005 --figures figures_final/no_prevention_rarest0.005
     python scripts/plot_no_prevention.py --half-life-threshold 0.5 --extinction-threshold 0.001
 
 All shares are divided by the cluster's TRUE weight (1.0 = perfectly preserved), not by the generation-0 model.
@@ -87,8 +87,10 @@ def extinction(shares, threshold=EXTINCTION_THRESHOLD):
 
 def series(config):
     """(column, true weight, label, colour) for each rare cluster and the combined typical share."""
-    out = [(f"share_{k}", config.weights[k], f"cluster {k} (rare, w={config.weights[k]:.3g})", COLORS[k % len(COLORS)])
-           for k in config.rare_idx]
+    out = [
+        (f"share_{k}", config.weights[k], f"cluster {k} (rare, w={config.weights[k]:.3g})", COLORS[k % len(COLORS)])
+        for k in config.rare_idx
+    ]
     w_typ = config.weights[list(config.typical_idx)].sum()
     out.append(("typical_share", w_typ, f"typical combined (w={w_typ:.3g})", "black"))
     return out
@@ -117,11 +119,19 @@ def figure_a(run, config, n_seeds, out):
         for k in range(config.n_components):
             pts = x[y == k]
             tag = " (rare)" if k in config.rare_idx else ""
-            ax.scatter(pts[:, 0], pts[:, 1], s=6, alpha=0.6, color=COLORS[k % len(COLORS)],
-                       marker="^" if k in config.rare_idx else "o", label=f"cluster {k}{tag}, w={config.weights[k]:.3g}")
+            ax.scatter(
+                pts[:, 0],
+                pts[:, 1],
+                s=6,
+                alpha=0.6,
+                color=COLORS[k % len(COLORS)],
+                marker="^" if k in config.rare_idx else "o",
+                label=f"cluster {k}{tag}, w={config.weights[k]:.3g}",
+            )
         off = x[y == OFF_DISTRIBUTION]
-        ax.scatter(off[:, 0], off[:, 1], s=6, alpha=0.6, color="#aaaaaa", marker="s",
-                   label="off-distribution (> 3 std)")
+        ax.scatter(
+            off[:, 0], off[:, 1], s=6, alpha=0.6, color="#aaaaaa", marker="s", label="off-distribution (> 3 std)"
+        )
         ax.scatter(*config.means.T, marker="x", color="black", s=30, lw=1, label="true means")
         ax.set_title(f"generation {g}")
         ax.set_xlim(lim)
@@ -131,8 +141,10 @@ def figure_a(run, config, n_seeds, out):
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("$x_2$")
     handles, labels = axes[0].get_legend_handles_labels()
-    fig.suptitle(f"No prevention: training data by generation, coloured by true cluster "
-                 f"(seed {run['seed']} of {n_seeds}; n = {int(samples['n_samples']):,} per generation)")
+    fig.suptitle(
+        f"No prevention: training data by generation, coloured by true cluster "
+        f"(seed {run['seed']} of {n_seeds}; n = {int(samples['n_samples']):,} per generation)"
+    )
     fig.subplots_adjust(left=0.04, right=0.99, top=0.86, bottom=0.2, wspace=0.08)
     fig.legend(handles, labels, loc="lower center", ncol=(len(labels) + 1) // 2, frameon=False, markerscale=2)
     fig.savefig(out, dpi=300, bbox_inches="tight")
@@ -157,10 +169,12 @@ def figure_b(runs, config, out, threshold):
         ax.set_xlim(gens[0], gens[-1])
         ax.grid(alpha=0.3)
     axes[0].set_ylabel("share / true weight")
-    handles = [plt.Line2D([], [], color="gray", lw=0.7, alpha=0.6, label="one seed (colour of the panel)"),
-               plt.Line2D([], [], color="gray", lw=2.4, label="median across seeds"),
-               plt.Line2D([], [], color="gray", lw=0.8, label="true weight (1.0)"),
-               plt.Line2D([], [], color="gray", lw=0.8, ls=":", label=f"{threshold:g} x true weight (half life)")]
+    handles = [
+        plt.Line2D([], [], color="gray", lw=0.7, alpha=0.6, label="one seed (colour of the panel)"),
+        plt.Line2D([], [], color="gray", lw=2.4, label="median across seeds"),
+        plt.Line2D([], [], color="gray", lw=0.8, label="true weight (1.0)"),
+        plt.Line2D([], [], color="gray", lw=0.8, ls=":", label=f"{threshold:g} x true weight (half life)"),
+    ]
     fig.suptitle(f"No prevention: share relative to the true weight ({setting(runs)})")
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False)
@@ -179,10 +193,12 @@ def figure_c(runs, out):
     fig, ax = plt.subplots(figsize=(8, 4.8))
     ax.plot(gens, m, color="#1f77b4", lw=1.6, label="model samples vs real test set (mean ± std)")
     ax.fill_between(gens, m - s, m + s, color="#1f77b4", alpha=0.2, lw=0)
-    ax.axhline(floor_fresh, color="black", ls="--", lw=1,
-               label=f"noise floor: 2000 fresh real vs test ({floor_fresh:.3f})")
-    ax.axhline(floor_train, color="gray", ls="--", lw=1,
-               label=f"noise floor: {n_train} real train vs test ({floor_train:.3f})")
+    ax.axhline(
+        floor_fresh, color="black", ls="--", lw=1, label=f"noise floor: 2000 fresh real vs test ({floor_fresh:.3f})"
+    )
+    ax.axhline(
+        floor_train, color="gray", ls="--", lw=1, label=f"noise floor: {n_train} real train vs test ({floor_train:.3f})"
+    )
     ax.set_xlabel("generation")
     ax.set_ylabel("Wasserstein-2 distance")
     ax.set_ylim(bottom=0)
@@ -205,8 +221,15 @@ def figure_d(runs, config, out, threshold):
         if np.all(alive == 1):
             never_extinct.append(k)
         kind = "rare" if k in config.rare_idx else "typical"
-        ax.step(gens, alive, where="post", color=COLORS[k % len(COLORS)], lw=1.8,
-                ls="-" if k in config.rare_idx else "--", label=f"cluster {k} ({kind}, w={config.weights[k]:.3g})")
+        ax.step(
+            gens,
+            alive,
+            where="post",
+            color=COLORS[k % len(COLORS)],
+            lw=1.8,
+            ls="-" if k in config.rare_idx else "--",
+            label=f"cluster {k} ({kind}, w={config.weights[k]:.3g})",
+        )
     ax.set_xlabel("generation")
     ax.set_ylabel("fraction of seeds not yet extinct")
     ax.set_ylim(-0.03, 1.03)
@@ -218,8 +241,15 @@ def figure_d(runs, config, out, threshold):
         names = ", ".join(str(k) for k in never_extinct)
         what = "typical clusters" if len(typ) == len(never_extinct) else "clusters"
         note = f"{what} {names} never go extinct:\ntheir lines overlap at 1.0"
-    ax.legend(frameon=False, fontsize=9, loc="upper left", bbox_to_anchor=(1.01, 1),
-              title=note, title_fontsize=8.5, alignment="left")
+    ax.legend(
+        frameon=False,
+        fontsize=9,
+        loc="upper left",
+        bbox_to_anchor=(1.01, 1),
+        title=note,
+        title_fontsize=8.5,
+        alignment="left",
+    )
     ax.grid(alpha=0.3)
     fig.savefig(out, dpi=300, bbox_inches="tight")
     plt.close(fig)
@@ -271,13 +301,22 @@ def first_passage_table(runs, columns, fn, out, title):
 
 
 def main():
+    """Command line: Experiment 1 figures and the half-life and extinction tables."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--results", type=Path, default=ROOT / "results" / "no_prevention")
-    parser.add_argument("--figures", type=Path, default=ROOT / "figures" / "no_prevention")
-    parser.add_argument("--half-life-threshold", type=float, default=HALF_LIFE_THRESHOLD,
-                        help="half life: first generation with share / true weight <= this")
-    parser.add_argument("--extinction-threshold", type=float, default=EXTINCTION_THRESHOLD,
-                        help="extinction: first generation with share < this")
+    parser.add_argument("--results", type=Path, default=ROOT / "results_final" / "no_prevention")
+    parser.add_argument("--figures", type=Path, default=ROOT / "figures_final" / "no_prevention")
+    parser.add_argument(
+        "--half-life-threshold",
+        type=float,
+        default=HALF_LIFE_THRESHOLD,
+        help="half life: first generation with share / true weight <= this",
+    )
+    parser.add_argument(
+        "--extinction-threshold",
+        type=float,
+        default=EXTINCTION_THRESHOLD,
+        help="extinction: first generation with share < this",
+    )
     args = parser.parse_args()
 
     runs = load_runs(args.results)
@@ -297,12 +336,22 @@ def main():
 
     rare_cols = [(f"share_{k}", config.weights[k], f"cluster{k}_w{config.weights[k]:.3g}") for k in config.rare_idx]
     hl_cols = rare_cols + [("rare_share", config.weights[list(config.rare_idx)].sum(), "rare_combined")]
-    first_passage_table(runs, hl_cols, lambda v: half_life(v, hl), args.results / "half_life.csv",
-                        f"Half life (first generation with share / true weight <= {hl:g}):")
+    first_passage_table(
+        runs,
+        hl_cols,
+        lambda v: half_life(v, hl),
+        args.results / "half_life.csv",
+        f"Half life (first generation with share / true weight <= {hl:g}):",
+    )
     print(f"Saved {args.results / 'half_life.csv'}\n")
     all_cols = [(f"share_{k}", None, f"cluster{k}_w{config.weights[k]:.3g}") for k in range(config.n_components)]
-    first_passage_table(runs, all_cols, lambda v: extinction(v, ex), args.results / "extinction.csv",
-                        f"Extinction (first generation with share < {ex:g}):")
+    first_passage_table(
+        runs,
+        all_cols,
+        lambda v: extinction(v, ex),
+        args.results / "extinction.csv",
+        f"Extinction (first generation with share < {ex:g}):",
+    )
     print(f"Saved {args.results / 'extinction.csv'}")
 
 

@@ -53,11 +53,18 @@ SCORER_SPAWN_KEY = (6,)
 CANDIDATE_SPAWN_KEY = (8,)
 RETRIEVAL_SPAWN_KEY = (11,)
 EVAL_SPAWN_KEY = (12,)
-SPAWN_KEYS = {"train": list(TRAIN_SPAWN_KEY), "test": list(TEST_SPAWN_KEY), "loop": list(LOOP_SPAWN_KEY),
-              "fresh_real": list(REAL_SPAWN_KEY), "detector": list(DETECTOR_SPAWN_KEY),
-              "filter": list(FILTER_SPAWN_KEY), "scorer": list(SCORER_SPAWN_KEY),
-              "candidates": list(CANDIDATE_SPAWN_KEY),
-              "retrieval": list(RETRIEVAL_SPAWN_KEY), "evaluation": list(EVAL_SPAWN_KEY)}
+SPAWN_KEYS = {
+    "train": list(TRAIN_SPAWN_KEY),
+    "test": list(TEST_SPAWN_KEY),
+    "loop": list(LOOP_SPAWN_KEY),
+    "fresh_real": list(REAL_SPAWN_KEY),
+    "detector": list(DETECTOR_SPAWN_KEY),
+    "filter": list(FILTER_SPAWN_KEY),
+    "scorer": list(SCORER_SPAWN_KEY),
+    "candidates": list(CANDIDATE_SPAWN_KEY),
+    "retrieval": list(RETRIEVAL_SPAWN_KEY),
+    "evaluation": list(EVAL_SPAWN_KEY),
+}
 
 
 def stream(seed, key):
@@ -138,6 +145,7 @@ def build_split(train_labels, test_labels, seed, n=N_TRAIN, weights=CLASS_WEIGHT
 def load_fashion_mnist(root=DATA_DIR):
     """(x_train uint8 (60000, 28, 28), y_train, x_test uint8 (10000, 28, 28), y_test); downloads with torchvision."""
     from torchvision.datasets import FashionMNIST
+
     root = Path(root)
     tr = FashionMNIST(root, train=True, download=True)
     te = FashionMNIST(root, train=False, download=True)
@@ -193,7 +201,7 @@ class FMNISTRealData:
         idx, lab = [], []
         for k, c in enumerate(class_counts(m, self.weights)):
             take = min(c, len(self.queue[k]) - self.used[k])
-            idx.append(self.queue[k][self.used[k]:self.used[k] + take])
+            idx.append(self.queue[k][self.used[k] : self.used[k] + take])
             self.used[k] += take
             extra = c - take
             if extra:
@@ -222,9 +230,14 @@ class FMNISTRealData:
     def get_state(self):
         """Everything that changes when fresh data is drawn (the per-class queues are fixed by the seed), and the
         excluded images."""
-        return {"rng": self.rng.bit_generator.state, "used": list(self.used),
-                "n_with_replacement": self.n_with_replacement, "n_drawn": self.n_drawn,
-                "excluded": self.excluded.copy(), "drawn_per_class": self.drawn_per_class.tolist()}
+        return {
+            "rng": self.rng.bit_generator.state,
+            "used": list(self.used),
+            "n_with_replacement": self.n_with_replacement,
+            "n_drawn": self.n_drawn,
+            "excluded": self.excluded.copy(),
+            "drawn_per_class": self.drawn_per_class.tolist(),
+        }
 
     def set_state(self, state):
         """Restore get_state() output into an FMNISTRealData built with the same seed."""

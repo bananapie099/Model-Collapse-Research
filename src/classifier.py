@@ -60,7 +60,7 @@ def train_classifier(x, y, dev, seed=CLASSIFIER_SEED, settings=None, log=print):
         perm = torch.as_tensor(rng.permutation(n), device=dev)
         total = 0.0
         for start in range(0, n, bs):
-            idx = perm[start:start + bs]
+            idx = perm[start : start + bs]
             loss = F.cross_entropy(model(data[idx]), labels[idx])
             opt.zero_grad()
             loss.backward()
@@ -78,7 +78,7 @@ def predict(model, x, batch=2_000):
     dev = next(model.parameters()).device
     probs, feats = [], []
     for i in range(0, len(x), batch):
-        xb = torch.as_tensor(np.asarray(x[i:i + batch], dtype=np.float32), device=dev)
+        xb = torch.as_tensor(np.asarray(x[i : i + batch], dtype=np.float32), device=dev)
         f = model.features(xb)
         probs.append(F.softmax(model.fc2(f), dim=1).cpu().numpy())
         feats.append(f.cpu().numpy())
@@ -112,11 +112,15 @@ def perfect_model_reference(probs, y, weights, threshold):
     pred = probs.argmax(1)
     on = probs.max(1) >= threshold
     share = np.array([w_img[(pred == k) & on].sum() for k in range(len(weights))]) / w_img.sum()
-    return {"share": share, "share_over_weight": share / np.asarray(weights),
-            "off": float(w_img[~on].sum() / w_img.sum())}
+    return {
+        "share": share,
+        "share_over_weight": share / np.asarray(weights),
+        "off": float(w_img[~on].sum() / w_img.sum()),
+    }
 
 
 def save_classifier(model, info, out=CLASSIFIER_DIR):
+    """Save the classifier weights and its info dict (JSON) to the folder out."""
     out.mkdir(parents=True, exist_ok=True)
     torch.save(model.state_dict(), out / "classifier.pt")
     (out / "classifier.json").write_text(json.dumps(info, indent=1) + "\n")

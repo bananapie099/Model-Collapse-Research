@@ -35,18 +35,22 @@ def generate_dataset(seed, n_train=1_000, n_test=10_000, rarest_weight=None):
 
     out = dataset_path(seed, rarest_weight)
     out.parent.mkdir(parents=True, exist_ok=True)
-    np.savez(out, x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test,
-             seed=seed, **config.to_dict())
+    np.savez(out, x_train=x_train, y_train=y_train, x_test=x_test, y_test=y_test, seed=seed, **config.to_dict())
     return out, config, y_train, y_test
 
 
 def main():
+    """Command line: generate and save the 2D dataset of one seed."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--seed", type=int, default=0)
     parser.add_argument("--n-train", type=int, default=1_000)
     parser.add_argument("--n-test", type=int, default=10_000)
-    parser.add_argument("--rarest-weight", type=float, default=None,
-                        help="override the smallest weight (e.g. 0.005) and renormalise the rest")
+    parser.add_argument(
+        "--rarest-weight",
+        type=float,
+        default=None,
+        help="override the smallest weight (e.g. 0.005) and renormalise the rest",
+    )
     args = parser.parse_args()
 
     out, config, y_train, y_test = generate_dataset(args.seed, args.n_train, args.n_test, args.rarest_weight)

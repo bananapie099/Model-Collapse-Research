@@ -54,12 +54,14 @@ def test_far_points_are_off_distribution():
     """A point between clusters or far outside the circle is -1 with max_std=3, but gets a cluster with max_std=None."""
     config = make_config()
     sd = np.sqrt(config.covs[5][0, 0])
-    points = np.array([
-        [0.0, 0.0],                                          # centre of the circle, 5 / 0.71 = 7 std from every mean
-        3 * config.means[5],                                 # far outside, nearest to the 1% cluster
-        config.means[5] + [2.9 * sd, 0.0],                   # just inside 3 std of the 1% cluster
-        config.means[5] + [3.1 * sd, 0.0],                   # just outside
-    ])
+    points = np.array(
+        [
+            [0.0, 0.0],  # centre of the circle, 5 / 0.71 = 7 std from every mean
+            3 * config.means[5],  # far outside, nearest to the 1% cluster
+            config.means[5] + [2.9 * sd, 0.0],  # just inside 3 std of the 1% cluster
+            config.means[5] + [3.1 * sd, 0.0],  # just outside
+        ]
+    )
     assert list(assign_true_cluster(points, config)) == [-1, -1, 5, -1]
     old = assign_true_cluster(points, config, max_std=None)
     assert np.all(old >= 0) and old[1] == 5 and old[3] == 5
@@ -79,8 +81,8 @@ def test_covered_clusters():
     config = make_config()
     sd = np.sqrt(config.covs[0][0, 0])
     fitted = config.means.copy()
-    fitted[5] = config.means[5] + [3.5 * sd, 0]   # missed
-    fitted[4] = config.means[4] + [0, 2.5 * sd]   # still matched
+    fitted[5] = config.means[5] + [3.5 * sd, 0]  # missed
+    fitted[4] = config.means[4] + [0, 2.5 * sd]  # still matched
     assert list(covered_clusters(fitted, config)) == [True] * 5 + [False]
 
 

@@ -91,6 +91,7 @@ def test_repeats_counted_when_pool_runs_out():
 
 
 def _tiny_run(strategy, seed=0, n_generations=2):
+    """Run the image loop on small fake data for a few generations; returns metrics and saved arrays."""
     import torch
 
     from src.classifier import FashionCNN
@@ -108,15 +109,30 @@ def _tiny_run(strategy, seed=0, n_generations=2):
     ref = Reference(clf, to_float(images[split["test"]]))
     x_train = to_float(images[split["gen0"]])
     real = FMNISTRealData.from_seed(x_train, images, split["pool"], seed)
-    return run_image_loop(x_train, ref, make_config(), n_generations, 200, stream(seed, LOOP_SPAWN_KEY),
-                          stream(seed, EVAL_SPAWN_KEY), real, strategy, clf, threshold=0.0, epochs=1, n_eval=100,
-                          n_floor=100, save_generations=(0, 1, 2))
+    return run_image_loop(
+        x_train,
+        ref,
+        make_config(),
+        n_generations,
+        200,
+        stream(seed, LOOP_SPAWN_KEY),
+        stream(seed, EVAL_SPAWN_KEY),
+        real,
+        strategy,
+        clf,
+        threshold=0.0,
+        epochs=1,
+        n_eval=100,
+        n_floor=100,
+        save_generations=(0, 1, 2),
+    )
 
 
 SKIP = {"train_time_s", "eval_time_s"}
 
 
 def same_rows(a, b):
+    """True if two metrics rows are equal (NaN equals NaN), ignoring the timing columns."""
     return all(k in SKIP or a[k] == b[k] or (np.isnan(a[k]) and np.isnan(b[k])) for k in a) and a.keys() == b.keys()
 
 
