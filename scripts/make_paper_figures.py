@@ -34,7 +34,7 @@ sys.path.insert(0, str(ROOT))
 OUT = ROOT / "paper_draft" / "figs"
 TEXTWIDTH = 6.69  # in, a4paper with 2 cm margins
 COLUMNWIDTH = 3.21  # in, (TEXTWIDTH - 0.7 cm column separation) / 2
-MIN_PT, MAX_PT = 6.5, 8.0
+MIN_PT, MAX_PT = 5.5, 7.0
 
 
 def _overlap(a, b, gap=2):
@@ -103,6 +103,29 @@ def _tick_labels_overlap(ax, r):
     return any(_overlap(a, b) for a, b in zip(boxes, boxes[1:]))
 
 
+ABBREVIATIONS = [(r"\bacc\b", "accuracy"), (r"\bgen (\d)", r"generation \1")]
+
+
+def _expand_abbreviations(fig):
+    """Write out informal abbreviations in all text of the figure (labels, legends, tick labels, annotations)."""
+    import matplotlib.text as mtext
+
+    for ax in fig.axes:  # tick labels come from formatters: set them through the axis
+        labels = [t.get_text() for t in ax.get_xticklabels()]
+        new = [_expand(lab) for lab in labels]
+        if new != labels and any(labels):
+            ax.set_xticks(ax.get_xticks(), new)
+    for t in fig.findobj(mtext.Text):
+        if t.get_text() and _expand(t.get_text()) != t.get_text():
+            t.set_text(_expand(t.get_text()))
+
+
+def _expand(text):
+    for pattern, repl in ABBREVIATIONS:
+        text = re.sub(pattern, repl, text)
+    return text
+
+
 def tidy(fig, legend_below=False, fix=None):
     """Make a figure drawn at paper size readable, then lay it out again:
     - titles wider than their axes: cut before the first " (" in multi-panel figures, hidden otherwise (the LaTeX
@@ -113,6 +136,7 @@ def tidy(fig, legend_below=False, fix=None):
       the axes, as one legend with as many columns as fit."""
     if fix is not None:
         fix(fig)
+    _expand_abbreviations(fig)
     fig.canvas.draw()
     r = fig.canvas.get_renderer()
     multi = sum(ax.get_visible() for ax in fig.axes) > 1
@@ -181,13 +205,13 @@ def paper_style(width, legend_below=False, fix=None):
     try:
         with plt.rc_context(
             {
-                "font.size": 7,
-                "axes.titlesize": 7.5,
-                "axes.labelsize": 7,
-                "xtick.labelsize": 6.5,
-                "ytick.labelsize": 6.5,
-                "legend.fontsize": 6.5,
-                "lines.markersize": 3.5,
+                "font.size": 6,
+                "axes.titlesize": 6.5,
+                "axes.labelsize": 6,
+                "xtick.labelsize": 5.5,
+                "ytick.labelsize": 5.5,
+                "legend.fontsize": 5.5,
+                "lines.markersize": 3,
             }
         ):
             yield
@@ -254,16 +278,26 @@ def fig_2d_quality(out):
 
 
 def _short_cluster_ticks(fig):
-    """ "cluster 3\n(w=0.07, rare)" -> "cluster 3\n7%, rare", so the tick labels fit side by side."""
+    """ "cluster 3\n(w=0.07, rare)" -> "7%\n(rare)": clusters named by their weight, as in the text, so the tick
+    labels fit side by side at small widths."""
 
     def short(text):
-        m = re.match(r"cluster (\d+)\s*\(w=([\d.]+)(, rare)?\)", " ".join(text.split()))
-        return f"cluster {m[1]}\n{float(m[2]) * 100:g}%{', rare' if m[3] else ''}" if m else text
+        text = " ".join(text.split())
+        m = re.match(r"cluster (\d+)\s*\(w=([\d.]+)(, rare)?\)", text)
+        if m:
+            return f"{float(m[2]) * 100:g}%" + ("\n(rare)" if m[3] else "")
+        return text.replace(" ", "\n", 1) if " " in text else text
 
     for ax in fig.axes:
         labels = [t.get_text() for t in ax.get_xticklabels()]
         if any(lab.startswith("cluster") for lab in labels):
             ax.set_xticks(ax.get_xticks(), [short(lab) for lab in labels])
+            ax.set_xlabel("cluster (true weight)")
+
+
+def fix_2d_injection(fig):
+    """Shorter y label (the caption gives the definition)."""
+    fig.axes[0].set_ylabel("equilibrium share / share at generation 0\n(mean of the last 10 generations)")
 
 
 def fix_2d_real_data(fig):
@@ -276,7 +310,22 @@ def fix_2d_real_data(fig):
             t.set_text(text[len("Exp 3: ") :].replace(" fresh real", ""))
         elif text.startswith("Exp 4: "):
             t.set_text("quality filter + 10% real")
+        elif text.startswith("left of 1,000"):
+            n = re.search(r"(\d+) Exp", text)
+            t.set_text(
+                f"left of 1,000: {n[1] if n else 'the'} conditions without new real data\n"
+                "(no injection and the quality filters), log deviation 6.91"
+            )
+    legend = ax.get_legend()
+    for t in legend.get_texts() if legend else []:
+        t.set_text(
+            {
+                "Experiment 3 (fresh real injection x)": "real-data injection (share x)",
+                "Experiment 4 (quality filtering)": "quality filtering",
+            }.get(t.get_text(), t.get_text())
+        )
     ax.set_xlabel("total real points used per run (log scale): 1,000 at generation 0 + new real points")
+    ax.set_ylabel("log deviation of the 1% cluster\n(0 = exact, lower = better)")
 
 
 def fix_2d_quality(fig):
@@ -370,18 +419,18 @@ def fig_fm_pairs(out):
 # fm_quality_fig_f_samples and fm_retrieval_fig_g_pairs are image grids that need the runs' samples.npz /
 # anchor_pairs.npz; where these are missing (runs made on another computer) the existing file is kept.
 FIGURES = {
-    "2d_gmm2d_real_seed0": (fig_2d_dataset, COLUMNWIDTH, True),
-    "2d_no_prevention_fig_d_survival": (fig_2d_survival, 0.7 * TEXTWIDTH, False),
-    "fm_fig_c_survival": (fig_fm_survival, TEXTWIDTH, True),
-    "2d_real_data_injection_fig_e_equilibrium_vs_x": (fig_2d_injection, 0.55 * TEXTWIDTH, False),
-    "fm_real_data_injection_fig_c_equilibrium_vs_x": (fig_fm_injection, 0.55 * TEXTWIDTH, False),
-    "2d_exp2_provenance_fig_d_retention": (fig_2d_provenance, 0.8 * TEXTWIDTH, False, _short_cluster_ticks),
-    "2d_exp4_quality_fig_d_quality_vs_rare": (fig_2d_quality, TEXTWIDTH, False, fix_2d_quality),
+    "2d_gmm2d_real_seed0": (fig_2d_dataset, 0.8 * COLUMNWIDTH, True),
+    "2d_no_prevention_fig_d_survival": (fig_2d_survival, 0.55 * TEXTWIDTH, False),
+    "fm_fig_c_survival": (fig_fm_survival, 0.8 * TEXTWIDTH, True),
+    "2d_real_data_injection_fig_e_equilibrium_vs_x": (fig_2d_injection, 0.45 * TEXTWIDTH, True, fix_2d_injection),
+    "fm_real_data_injection_fig_c_equilibrium_vs_x": (fig_fm_injection, 0.45 * TEXTWIDTH, False),
+    "2d_exp2_provenance_fig_d_retention": (fig_2d_provenance, 0.65 * TEXTWIDTH, False, _short_cluster_ticks),
+    "2d_exp4_quality_fig_d_quality_vs_rare": (fig_2d_quality, 0.8 * TEXTWIDTH, False, fix_2d_quality),
     "fm_quality_fig_f_samples": (fig_fm_quality_samples, COLUMNWIDTH, False),
-    "2d_exp5_verification_fig_c_acceptance": (fig_2d_verification, 0.8 * TEXTWIDTH, False, _short_cluster_ticks),
-    "fm_verification_fig_c_acceptance": (fig_fm_verification, 0.75 * TEXTWIDTH, False),
-    "fm_retrieval_fig_g_pairs": (fig_fm_pairs, TEXTWIDTH, False),
-    "2d_exp6_retrieval_fig_g_real_data": (fig_2d_real_data, 0.8 * TEXTWIDTH, False, fix_2d_real_data),
+    "2d_exp5_verification_fig_c_acceptance": (fig_2d_verification, 0.65 * TEXTWIDTH, False, _short_cluster_ticks),
+    "fm_verification_fig_c_acceptance": (fig_fm_verification, 0.6 * TEXTWIDTH, False),
+    "fm_retrieval_fig_g_pairs": (fig_fm_pairs, 0.7 * TEXTWIDTH, False),
+    "2d_exp6_retrieval_fig_g_real_data": (fig_2d_real_data, 0.65 * TEXTWIDTH, False, fix_2d_real_data),
 }
 
 
