@@ -258,11 +258,11 @@ def fig_2d_survival(out):
 
 
 def fig_2d_injection(out):
-    """Paper Figure 3a: equilibrium share against x for real-data injection (2D)."""
+    """Paper Figure 3a: equilibrium share / true weight against x for real-data injection (2D)."""
     import scripts.plot_real_data_injection as pr
 
     groups = pr.load_experiment(ROOT / "results_final" / "real_data_injection")
-    pr.figure_e(groups, pr.GMMConfig.from_dict(next(iter(groups.values()))[0]["samples"]), out)
+    pr.figure_e(groups, pr.GMMConfig.from_dict(next(iter(groups.values()))[0]["samples"]), out, ref="weight")
 
 
 def fig_2d_provenance(out):
@@ -296,8 +296,8 @@ def _short_cluster_ticks(fig):
 
 
 def fix_2d_injection(fig):
-    """Shorter y label (the caption gives the definition)."""
-    fig.axes[0].set_ylabel("equilibrium share / share at generation 0\n(mean of the last 10 generations)")
+    """Short y label: the caption gives the averaging window (last 10 generations)."""
+    fig.axes[0].set_ylabel("share / true weight")
 
 
 def fix_2d_real_data(fig):
