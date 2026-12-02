@@ -55,7 +55,7 @@ REFERENCES = {
     ),
     "weight": dict(
         ylabel="share / true weight",
-        line="true weight (as common as in reality)",
+        line="true weight",
         suffix="_vs_true_weight",
         title="relative to true weight",
     ),
@@ -120,9 +120,9 @@ def styles(xs):
     out = {}
     for x in xs:
         if x == 0:
-            out[x] = dict(color=LOWER_COLOR, ls="--", label="x = 0 (lower bound: no prevention)")
+            out[x] = dict(color=LOWER_COLOR, ls="--", label="x = 0 (baseline: no prevention)")
         elif x == 1:
-            out[x] = dict(color=UPPER_COLOR, ls="--", label="x = 1 (upper bound: fresh real only)")
+            out[x] = dict(color=UPPER_COLOR, ls="--", label="x = 1 (reference: fresh real only)")
         else:
             i = middle.index(x)
             j = round(i * (len(RAMP) - 1) / max(len(middle) - 1, 1)) if len(middle) <= len(RAMP) else i % len(RAMP)
