@@ -167,6 +167,47 @@ def test_generation0_identical_across_conditions():
     assert m_b[1]["real_samples_used"] == 400 and m_a[1]["real_samples_used"] == 200
 
 
+def test_evaluation_images_saved_every_generation():
+    """The evaluation images and labels are saved for every generation, the training sets only at save_generations."""
+    import torch
+
+    from src.classifier import FashionCNN
+    from src.image_loop import run_image_loop
+    from src.image_metrics import Reference
+    from src.vae import setup_torch
+
+    setup_torch(2)
+    rng = np.random.default_rng(0)
+    images = (rng.random((10 * 60, 28, 28)) * 255).astype(np.uint8)
+    labels = np.repeat(np.arange(10), 60)
+    split = build_split(labels, labels, 0, n=200)
+    torch.manual_seed(0)
+    clf = FashionCNN().eval()
+    ref = Reference(clf, to_float(images[split["test"]]))
+    x_train = to_float(images[split["gen0"]])
+    real = FMNISTRealData.from_seed(x_train, images, split["pool"], 0)
+    _, saved, _ = run_image_loop(
+        x_train,
+        ref,
+        make_config(),
+        2,
+        200,
+        stream(0, LOOP_SPAWN_KEY),
+        stream(0, EVAL_SPAWN_KEY),
+        real,
+        no_prevention,
+        clf,
+        threshold=0.0,
+        epochs=1,
+        n_eval=100,
+        n_floor=100,
+        save_generations=(0,),
+    )
+    for g in (0, 1, 2):
+        assert saved[f"eval_gen{g}"].shape == (100, 28, 28) and saved[f"eval_labels_gen{g}"].shape == (100,)
+    assert "x_gen0" in saved and "x_gen1" not in saved and "x_gen2" not in saved
+
+
 def test_resume_from_checkpoint_gives_identical_results(tmp_path=None):
     """A run interrupted after generation 1 and resumed from its checkpoint equals an uninterrupted run."""
     import tempfile

@@ -29,6 +29,9 @@ from src.loop import _unpack
 from src.vae import sample_vae, train_vae
 
 SAVE_GENERATIONS = (0, 5, 10, 20)
+# The evaluation images and their labels are saved for every generation, so that the class shares can be recomputed
+# with another classifier or threshold without rerunning (the training sets only at SAVE_GENERATIONS).
+SAVE_EVAL_EVERY_GENERATION = True
 N_EVAL = 10_000
 
 
@@ -102,6 +105,7 @@ def run_image_loop(
     epochs,
     dev=None,
     save_generations=SAVE_GENERATIONS,
+    save_eval_every_generation=SAVE_EVAL_EVERY_GENERATION,
     n_eval=N_EVAL,
     n_floor=N_EVAL,
     vae_settings=None,
@@ -125,7 +129,8 @@ def run_image_loop(
                set; 0 in row 0) and fresh_repeats (how many of those draws were made with replacement), vae_seed, train_time_s, eval_time_s, vae_final_loss, plus the strategy's extra logs
                (row g describes how generation g's training set was built; NaN in row 0),
       saved:   {"x_gen{g}": training set, "eval_gen{g}": evaluation images (both uint8), "eval_labels_gen{g}"} for the
-               requested generations (clamped to n_generations),
+               requested generations (clamped to n_generations); with save_eval_every_generation, also
+               "eval_gen{g}" and "eval_labels_gen{g}" for every other generation,
       floors:  noise_floors() (computed first, so they use the start of eval_rng).
     checkpoint: path of the checkpoint file (see the module docstring), or None for no checkpoints.
     """
@@ -185,6 +190,8 @@ def run_image_loop(
             st["saved"].update(
                 {f"x_gen{g}": to_uint8(st["train"]), f"eval_gen{g}": to_uint8(x_eval), f"eval_labels_gen{g}": labels}
             )
+        elif save_eval_every_generation:
+            st["saved"].update({f"eval_gen{g}": to_uint8(x_eval), f"eval_labels_gen{g}": labels})
         if progress:
             progress(row)
         if g < n_generations:
