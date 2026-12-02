@@ -78,7 +78,7 @@ from src.data import GMMConfig  # noqa: E402
 RESULTS = ROOT / "results" / "exp2_provenance"
 # (name, folder, legend label, colour, line style); folders are relative to the repository root.
 CONDITIONS = [
-    ("no_prevention", "results/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("no_prevention", "results/no_prevention", "no prevention (baseline)", "black", ":"),
     (
         "provenance_symmetric_acc0.5",
         "results/exp2_provenance/provenance_symmetric_acc0.5",
@@ -123,11 +123,11 @@ CONDITIONS = [
         "#17becf",
         "--",
     ),
-    ("fresh_real", "results/exp2_provenance/fresh_real", "fresh real (upper bound)", "gray", "--"),
+    ("fresh_real", "results/exp2_provenance/fresh_real", "fresh real (reference)", "gray", "--"),
 ]
 EXP4_RESULTS = ROOT / "results" / "exp4_quality"
 EXP4_CONDITIONS = [
-    ("no_prevention", "results/exp4_quality/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("no_prevention", "results/exp4_quality/no_prevention", "no prevention (baseline)", "black", ":"),
     ("quality_self_keep0.9", "results/exp4_quality/quality_self_keep0.9", "quality, self, keep 0.9", "#fcae91", "-"),
     ("quality_self_keep0.75", "results/exp4_quality/quality_self_keep0.75", "quality, self, keep 0.75", "#fb6a4a", "-"),
     ("quality_self_keep0.5", "results/exp4_quality/quality_self_keep0.5", "quality, self, keep 0.5", "#de2d26", "-"),
@@ -160,11 +160,11 @@ EXP4_CONDITIONS = [
         "#17becf",
         "--",
     ),
-    ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (upper bound)", "gray", "--"),
+    ("fresh_real", "results/exp4_quality/fresh_real", "fresh real (reference)", "gray", "--"),
 ]
 EXP6_RESULTS = ROOT / "results" / "exp6_retrieval"
 EXP6_CONDITIONS = [
-    ("no_prevention", "results/exp6_retrieval/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("no_prevention", "results/exp6_retrieval/no_prevention", "no prevention (baseline)", "black", ":"),
     (
         "retrieval_uniform_m500_frac0.25_s0.5",
         "results/exp6_retrieval/retrieval_uniform_m500_frac0.25_s0.5",
@@ -242,11 +242,11 @@ EXP6_CONDITIONS = [
         "#17becf",
         "--",
     ),
-    ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (upper bound)", "gray", "--"),
+    ("fresh_real", "results/exp6_retrieval/fresh_real", "fresh real (reference)", "gray", "--"),
 ]
 EXP5_RESULTS = ROOT / "results" / "exp5_verification"
 EXP5_CONDITIONS = [
-    ("no_prevention", "results/exp5_verification/no_prevention", "no prevention (lower bound)", "black", ":"),
+    ("no_prevention", "results/exp5_verification/no_prevention", "no prevention (baseline)", "black", ":"),
     (
         "verification_fixed_k3_all_q0.05",
         "results/exp5_verification/verification_fixed_k3_all_q0.05",
@@ -317,7 +317,7 @@ EXP5_CONDITIONS = [
         "#17becf",
         "--",
     ),
-    ("fresh_real", "results/exp5_verification/fresh_real", "fresh real (upper bound)", "gray", "--"),
+    ("fresh_real", "results/exp5_verification/fresh_real", "fresh real (reference)", "gray", "--"),
 ]
 # Experiment 4 quality filters, shown in the Experiment 5 trade-off figure (fig D) for comparison only.
 EXP5_EXP4_COMPARISON = [
