@@ -28,8 +28,8 @@ verification_examples.npz (accepted and rejected candidates per rare class, gene
 quality_conf_keep0.5 or retrieval_uniform_m10000_frac0.25_s0.5, so the launcher can pass condition names. run_info.json records the computer (CPU, OS). Writes
 results/fmnist/<condition>/condition.json and per seed seed{seed}/metrics.csv, run_info.json (settings, spawn keys,
 device, threads, versions, noise floors, config), samples.npz (compressed; x_gen{g}: training set of generation g,
-eval_gen{g}: the 10,000 evaluation images, both uint8, eval_labels_gen{g}: their classifier labels, -1 = off
-distribution; g = 0, 5, 10, 20) and image grids samples_gen{g}.png (64 evaluation images) and rare_gen{g}_class{k}.png
+eval_gen{g}: the 10,000 evaluation images (every generation), both uint8, eval_labels_gen{g}: their classifier labels, -1 = off
+distribution; x_gen at g = 0, 5, 10, 20, eval_gen and eval_labels_gen at every g) and image grids samples_gen{g}.png (64 evaluation images) and rare_gen{g}_class{k}.png
 (evaluation images assigned to rare class k). Needs the classifier (scripts/train_fmnist_classifier.py).
 
 Interruptions: while a seed runs, its state is saved after every generation to seed{seed}/checkpoint.pkl (see
@@ -59,7 +59,7 @@ from scripts.make_fmnist_dataset import load_or_make_fmnist  # noqa: E402
 from scripts.plot_fmnist import class_images, save_grid  # noqa: E402
 from src.classifier import CLASSIFIER_SETTINGS, load_classifier, predict  # noqa: E402
 from src.fmnist_data import CLASS_NAMES, EVAL_SPAWN_KEY, LOOP_SPAWN_KEY, SPAWN_KEYS, stream  # noqa: E402
-from src.image_loop import SAVE_GENERATIONS, run_image_loop  # noqa: E402
+from src.image_loop import SAVE_EVAL_EVERY_GENERATION, SAVE_GENERATIONS, run_image_loop  # noqa: E402
 from src.image_metrics import Reference, label_images  # noqa: E402
 from src.image_strategies import (  # noqa: E402
     DETECTOR_SETTINGS,
@@ -364,6 +364,7 @@ def main():
         "vae": {**VAE_SETTINGS, "epochs": args.epochs},
         "n_eval": 10_000,
         "save_generations": list(SAVE_GENERATIONS),
+        "save_eval_every_generation": SAVE_EVAL_EVERY_GENERATION,
     }
     if strategy == "provenance":
         settings.update(
