@@ -1,0 +1,29 @@
+{
+ "threshold": 0.5213760733604431,
+ "test_accuracy": 0.9296,
+ "per_class_test_accuracy": {
+  "T-shirt/top": 0.892,
+  "Trouser": 0.988,
+  "Pullover": 0.893,
+  "Dress": 0.935,
+  "Coat": 0.899,
+  "Sandal": 0.995,
+  "Shirt": 0.781,
+  "Sneaker": 0.958,
+  "Bag": 0.992,
+  "Ankle boot": 0.963
+ },
+ "test_agreement_with_a": 0.9299,
+ "a_threshold": 0.45699313282966614,
+ "a_threshold_on_b_validation_split_note": "A was trained on all 60,000 training images, so it has no clean validation split; its threshold stays the original one.",
+ "seed": 12345,
+ "settings": {
+  "optimizer": "Adam",
+  "lr": 0.001,
+  "batch_size": 128,
+  "epochs": 15,
+  "dropout": 0.3
+ },
+ "n_train": 50000,
+ "n_val": 10000
+}
