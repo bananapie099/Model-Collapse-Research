@@ -1,0 +1,109 @@
+{
+ "condition": "real_reuse_injection0.25",
+ "seed": 8,
+ "n_samples": 10000,
+ "n_generations": 20,
+ "settings": {
+  "strategy": "real_reuse",
+  "generations": 20,
+  "n_samples": 10000,
+  "vae": {
+   "latent_dim": 16,
+   "optimizer": "Adam",
+   "lr": 0.001,
+   "batch_size": 128,
+   "epochs": 50,
+   "loss": "BCE (sum over pixels) + KL, averaged over the batch"
+  },
+  "n_eval": 10000,
+  "save_generations": [
+   0,
+   5,
+   10,
+   20
+  ],
+  "save_eval_every_generation": true,
+  "frac": 0.25,
+  "n_from_bank": 2500,
+  "bank": "the whole generation-0 training set (fixed)",
+  "stream": "SeedSequence(seed, spawn_key=(11,))",
+  "draw": "without replacement within a generation, a new subset each generation"
+ },
+ "spawn_keys": {
+  "train": [
+   0
+  ],
+  "test": [
+   1
+  ],
+  "loop": [
+   2
+  ],
+  "fresh_real": [
+   3
+  ],
+  "detector": [
+   4
+  ],
+  "filter": [
+   5
+  ],
+  "scorer": [
+   6
+  ],
+  "candidates": [
+   8
+  ],
+  "retrieval": [
+   11
+  ],
+  "evaluation": [
+   12
+  ]
+ },
+ "device": "cpu",
+ "threads": 4,
+ "torch": "2.15.0+cpu",
+ "numpy": "2.4.6",
+ "threshold": 0.45699313282966614,
+ "runtime_s": 6698.533797502518,
+ "peak_rss_gb": 2.0436,
+ "computer": {
+  "cpu": "AMD Ryzen 7 7735HS with Radeon Graphics",
+  "cores": 16,
+  "memory_gb": 10.0,
+  "os": "Linux-6.6.114.1-microsoft-standard-WSL2-x86_64-with-glibc2.39 (WSL2)",
+  "machine": "x86_64",
+  "python": "3.12.3"
+ },
+ "resumed": false,
+ "noise_floors": {
+  "train_fid": 0.34811612414199544,
+  "train_density": 0.9862445969997458,
+  "train_coverage": 0.9672006102212052,
+  "train_mean_confidence": 0.9247119234979153,
+  "fresh_fid": 0.34193356605300096,
+  "fresh_density": 0.9940757691329773,
+  "fresh_coverage": 0.9646580218662598,
+  "fresh_mean_confidence": 0.9235526823729276
+ },
+ "config": {
+  "weights": [
+   0.12714285714285714,
+   0.01,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.12714285714285714,
+   0.03,
+   0.07
+  ],
+  "rare_idx": [
+   1,
+   8,
+   9
+  ]
+ }
+}
