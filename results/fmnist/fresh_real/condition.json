@@ -17,5 +17,6 @@
     5,
     10,
     20
-  ]
+  ],
+  "save_eval_every_generation": true
 }

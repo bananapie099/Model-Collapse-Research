@@ -18,6 +18,7 @@
     10,
     20
   ],
+  "save_eval_every_generation": true,
   "frac": 0.25,
   "n_from_bank": 2500,
   "bank": "the whole generation-0 training set (fixed)",
