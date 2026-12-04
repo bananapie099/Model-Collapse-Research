@@ -37,7 +37,8 @@ Real-data columns (counts of real images, cumulative over generations 0 to 20):
     the "scorer" field in the runs' run_info.json). All other conditions: 0 (no judge).
   - computer: "M1" or "WSL" from the "computer" field of the runs' run_info.json where it exists (quality, retrieval,
     reuse), otherwise from the docs (docs/fmnist_testbed.md: stage 1, injection and verification ran on the WSL2 computer;
-    docs/google_doc_updates.md, provenance section: Apple M1).
+    docs/google_doc_updates.md, provenance section: Apple M1). Conditions whose seeds ran on both computers (the extra
+    seeds 5-9 of no_prevention, fresh_real, retrieval and reuse) get "M1+WSL".
 
 Prints the table sorted by Trouser late share (highest first).
 """
@@ -127,15 +128,15 @@ def read_csv(path):
 
 
 def computer(condition):
-    """ "M1" or "WSL" from run_info.json where recorded, else from the docs. Fails if the seeds disagree."""
+    """ "M1", "WSL" or "M1+WSL" (seeds on both) from run_info.json where recorded, else from the docs."""
     found = set()
     for info in sorted(condition_folder(condition).glob("seed*/run_info.json")):
         comp = json.loads(info.read_text()).get("computer")
         if comp is not None:
             found.add("M1" if "Apple M1" in comp.get("cpu", "") else "WSL" if "WSL" in comp.get("os", "") else "?")
-    if len(found) > 1 or "?" in found:
+    if "?" in found:
         raise ValueError(f"{condition}: run_info.json computers {found}")
-    return found.pop() if found else COMPUTER_FROM_DOCS.get(condition, "")
+    return "+".join(sorted(found)) if found else COMPUTER_FROM_DOCS.get(condition, "")
 
 
 def scorer_images(condition):
