@@ -26,6 +26,7 @@ matplotlib.use("Agg")
 import matplotlib.figure as mfigure  # noqa: E402
 import matplotlib.font_manager as fm  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
+from matplotlib.container import ErrorbarContainer  # noqa: E402
 import numpy as np  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -35,6 +36,7 @@ OUT = ROOT / "paper_draft" / "figs"
 TEXTWIDTH = 6.69  # in, a4paper with 2 cm margins
 COLUMNWIDTH = 3.21  # in, (TEXTWIDTH - 0.7 cm column separation) / 2
 MIN_PT, MAX_PT = 5.5, 7.0
+MAX_MARKER_PT = 4.0  # largest marker diameter on paper
 
 
 def _overlap(a, b, gap=2):
@@ -173,6 +175,29 @@ def tidy(fig, legend_below=False, fix=None):
     fig.canvas.draw()
     if labels:
         _legend_below(fig, handles, labels, r)
+    _shrink_markers(fig)
+
+
+def _shrink_markers(fig, max_size=MAX_MARKER_PT):
+    """Cap marker diameters (points, triangles, squares; in the plots and legends) at `max_size` pt on paper,
+    so that markers of neighbouring conditions no longer overlap. The plotting functions set marker sizes for
+    on-screen figures, which are too large at printed size. Error-bar caps are left as they are."""
+    from matplotlib.collections import LineCollection, PathCollection
+    from matplotlib.lines import Line2D
+
+    for line in fig.findobj(Line2D):
+        if line.get_marker() not in (None, "", "None", " ", "_", "|") and line.get_markersize() > max_size:
+            line.set_markersize(max_size)
+    for coll in fig.findobj(PathCollection):
+        sizes = coll.get_sizes()  # area in pt^2
+        if len(sizes):
+            coll.set_sizes(np.minimum(sizes, max_size**2))
+    max_lw = getattr(fig, "_max_legend_lw", None)
+    if max_lw is not None:
+        legends = list(fig.legends) + [leg for ax in fig.axes if (leg := ax.get_legend()) is not None]
+        for legend in legends:  # error-bar entries are drawn as a LineCollection plus Line2D markers
+            for h in legend.findobj(lambda a: isinstance(a, (Line2D, LineCollection))):
+                h.set_linewidth(np.minimum(h.get_linewidth(), max_lw))
 
 
 @contextlib.contextmanager
@@ -295,9 +320,30 @@ def _short_cluster_ticks(fig):
             ax.set_xlabel("cluster (true weight)")
 
 
+def thin_errorbars(fig, lw=1.0, ms=3.0, cap=2.5):
+    """Thinner lines, smaller markers and shorter caps for error-bar plots, whose on-screen styling
+    (lw 1.8-2, ms 6, capsize 4) crowds the points at printed size; legend lines are thinned to match
+    (after tidy(), which rebuilds the legends)."""
+    for ax in fig.axes:
+        for container in ax.containers:
+            if not isinstance(container, ErrorbarContainer):
+                continue
+            line, caps, bars = container.lines
+            if line is not None:
+                line.set_linewidth(lw)
+                line.set_markersize(ms)
+            for c in caps:
+                c.set_markersize(cap)
+                c.set_markeredgewidth(0.8 * lw)
+            for b in bars:
+                b.set_linewidth(0.8 * lw)
+    fig._max_legend_lw = 1.2 * lw  # applied by _shrink_markers() after tidy() has rebuilt the legends
+
+
 def fix_2d_injection(fig):
     """Short y label: the caption gives the averaging window (last 10 generations)."""
     fig.axes[0].set_ylabel("share / true weight")
+    thin_errorbars(fig)
 
 
 def fix_2d_real_data(fig):
@@ -423,7 +469,7 @@ FIGURES = {
     "2d_no_prevention_fig_d_survival": (fig_2d_survival, 0.55 * TEXTWIDTH, False),
     "fm_fig_c_survival": (fig_fm_survival, 0.8 * TEXTWIDTH, True),
     "2d_real_data_injection_fig_e_equilibrium_vs_x": (fig_2d_injection, 0.45 * TEXTWIDTH, True, fix_2d_injection),
-    "fm_real_data_injection_fig_c_equilibrium_vs_x": (fig_fm_injection, 0.45 * TEXTWIDTH, False),
+    "fm_real_data_injection_fig_c_equilibrium_vs_x": (fig_fm_injection, 0.45 * TEXTWIDTH, False, thin_errorbars),
     "2d_exp2_provenance_fig_d_retention": (fig_2d_provenance, 0.65 * TEXTWIDTH, False, _short_cluster_ticks),
     "2d_exp4_quality_fig_d_quality_vs_rare": (fig_2d_quality, 0.8 * TEXTWIDTH, False, fix_2d_quality),
     "fm_quality_fig_f_samples": (fig_fm_quality_samples, COLUMNWIDTH, False),
