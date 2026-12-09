@@ -132,7 +132,7 @@ Across the 10 classes, the generation of first extinction was not related to the
 \end{figure*}
 
 \subsection{Preservation by strategy}
-Tables~\ref{tab:res2d} and~\ref{tab:resfm} summarize the main conditions on the two testbeds. In the following, we discuss the strategies in turn, beginning with those that add real data to the training set.
+Tables~\ref{tab:res2d} and~\ref{tab:resfm} summarize the main conditions on the two testbeds, and additional figures for individual strategies are given in Appendix~\ref{sec:appendix}. In the following, we discuss the strategies in turn, beginning with those that add real data to the training set.
 
 \begin{table}[!htbp]
 \centering
@@ -201,13 +201,6 @@ With real-data injection, the late share increased with the share of real data o
 
 Provenance filtering, which also relies on real data, produced results that depended on the detector. In 2D, all simulated detectors preserved the 1\% cluster (late share 0.98--1.00), including the 50\% detector, which removes samples at random; with a pool that is 50\% real, the amount of real data thus mattered more than the detector's accuracy. Provenance filtering therefore combines two interventions, adding real data and selecting it with a detector; on Fashion-MNIST, without a matched control with random selection from the same pool, their contributions cannot be separated. Detector bias nonetheless had a measurable effect: the biased detector kept 87\% of the real points of the 1\% cluster but 95\% of those of the 39\% cluster (Figure~\ref{fig:provenance}), which lowered the late share of the 1\% cluster to 0.92, a bias that its overall accuracy of 95\% did not reveal. The trained MLP detector was even less reliable: the cluster shares fluctuated between zero and twice their true weight, so that a late share of 1.23 coincided with the 1\% cluster being extinct in 28\% of generations, and its final W2 (4.40) exceeded that of no prevention (3.19). On Fashion-MNIST, in contrast, the CNN detector classified 99\% of real and generated images correctly (median over 100 detectors) and kept real images of all classes at similar rates (Trouser 0.990, Bag 0.960), so that no rare class went extinct and Trouser reached a late share of 0.78.
 
-\begin{figure*}[tbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{2d_exp2_provenance_fig_d_retention.png}
-  \caption{2D: fraction of real points kept by each detector, per cluster.}
-  \label{fig:provenance}
-\end{figure*}
-
 Strategies that select among model samples without adding real data behaved very differently. In 2D, every quality filter removed the 1\% cluster in the first filtered generation, including the mildest filter, which drops only 10\% of the candidates. Stricter filters also removed typical clusters, with W2 reaching 6.6--6.9 and coverage 0.003. At the same time, the final true log-likelihood of the samples ($-2.1$ to $-2.4$) exceeded that of real samples ($-3.53$) (Figure~\ref{fig:quality2d}), indicating that the remaining samples were concentrated in the high-density regions of the real distribution. Moreover, filtering largely canceled the benefit of real data: with 10\% real data, the late share of the 1\% cluster was 0.08 with the filter and 0.89 without it. On Fashion-MNIST, the confidence filter did not initially target the rarest class, keeping 75\% of Trouser candidates but only 18\% of Shirt candidates in the first filtered generation. Nevertheless, after 7 to 12 generations, every seed generated a single class (Figure~\ref{fig:qualityfm}); Trouser disappeared at generation 3, FID reached 521, and the mean classifier confidence reached a seemingly perfect 1.00.
 
 \begin{figure*}[tbp]
@@ -217,37 +210,9 @@ Strategies that select among model samples without adding real data behaved very
   \label{fig:quality2d}
 \end{figure*}
 
-\begin{figure}[tbp]
-  \centering
-  \includegraphics[width=\columnwidth]{fm_quality_fig_f_samples.png}
-  \caption{Quality filtering on Fashion-MNIST: generated images at generations 0, 10, and 20 for each seed.}
-  \label{fig:qualityfm}
-\end{figure}
-
 Multi-agent verification showed a similar pattern. In 2D, fixed verifiers with the majority rule accepted 99\% of the samples in the 39\% cluster but none in the 1\% cluster in the first verification (Figure~\ref{fig:verification2d}). As a result, the 1\% cluster went extinct between generations 1 and 4 under every rule, while peer verifiers led to a W2 of 6.3--6.6. As with quality filtering, verification also canceled most of the benefit of real data: with 10\% real data, the late share of the 1\% cluster was 0.05 with verification and 0.89 without it. On Fashion-MNIST, the CNN verifiers were initially hardly more selective against the rarest class, accepting 76\% of Trouser candidates in the first verification compared with 79\% of all candidates (Figure~\ref{fig:verificationfm}). Trouser nevertheless went extinct at generation 3 under every rule, and with 10\% real data verification gave a late share of 0.06, comparable to the 0.07 obtained with 10\% injection alone.
 
-\begin{figure*}[tbp]
-  \centering
-  \includegraphics[width=0.65\textwidth]{2d_exp5_verification_fig_c_acceptance.png}
-  \caption{Multi-agent verification in 2D: acceptance rate per cluster.}
-  \label{fig:verification2d}
-\end{figure*}
-
-\begin{figure*}[tbp]
-  \centering
-  \includegraphics[width=0.6\textwidth]{fm_verification_fig_c_acceptance.png}
-  \caption{Multi-agent verification on Fashion-MNIST: acceptance rate per class.}
-  \label{fig:verificationfm}
-\end{figure*}
-
 Retrieval anchoring shows most clearly how the two testbeds can differ. In 2D, uniform retrieval from a bank of 500 points with 25\% anchoring kept the 1\% cluster at 0.94, provided that the bank contained rare points: with a bank of 100 points, 6 of 20 banks contained no point of the 1\% cluster, and in these seeds the cluster was extinct in 93\% of generations. Query retrieval over-represented the rare clusters, up to 12 times their true weight. Anchoring and direct reuse of the same 500 points did not differ significantly ($p=0.37$--$0.72$), which does not establish that they perform equally. On Fashion-MNIST, by contrast, our implementation of anchoring, which encodes the bank images with the current VAE, adds latent noise, and decodes them, failed: Trouser went extinct between generations 3 and 9 in every seed, and the fraction of anchored Trouser images still labeled Trouser fell from 0.91 at generation 1 to 0.05 at generation 10 and 0.00 at generation 20 (Figure~\ref{fig:anchoring}). Direct reuse of the same images kept Trouser in 9 of 10 seeds (late share 0.52) and gave a higher late share than anchoring in all 10 seeds ($p=0.002$).
-
-\begin{figure*}[tbp]
-  \centering
-  \includegraphics[width=\textwidth]{fm_retrieval_fig_g_pairs.png}
-  \caption{Fashion-MNIST: bank images (top rows) and their anchored versions, encoded and decoded by the current VAE (bottom rows), per rare class at generations 1, 10, and 20 (seed 0).}
-  \label{fig:anchoring}
-\end{figure*}
 
 \begin{table}[!tbp]
 \centering
@@ -322,5 +287,48 @@ In summary, without prevention, rare data was lost before typical data in 2D, wh
 These findings suggest several directions for future work. First, the Fashion-MNIST conditions run with five seeds should be rerun with more seeds and generations, and the generated images should be labeled by several classifiers or by humans. Second, the provenance result should be tested with sharper generative models, such as diffusion models, whose samples are harder to detect. Third, selection strategies could be made rarity-aware, for example through class-stratified quality filtering or soft acceptance probabilities instead of hard thresholds \parencite{drayson2025detection}. Fourth, injecting only real samples of the rare class would test whether the larger share of real data needed on images is caused by the model capacity needed per class, and varying the class weights independently of the classes would test whether the representation by the model, rather than the frequency in the data, determines how quickly a class is lost. Finally, the comparison should be extended to text, where collapse and detection behave differently.
 
 \printbibliography
+
+%======================================================================
+\appendix
+\section{Additional figures}
+\label{sec:appendix}
+%======================================================================
+\setcounter{figure}{0}
+\renewcommand{\thefigure}{A\arabic{figure}}
+
+\begin{figure*}[!htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{2d_exp2_provenance_fig_d_retention.png}
+  \caption{2D: fraction of real points kept by each detector, per cluster.}
+  \label{fig:provenance}
+\end{figure*}
+
+\begin{figure}[!htbp]
+  \centering
+  \includegraphics[width=\columnwidth]{fm_quality_fig_f_samples.png}
+  \caption{Quality filtering on Fashion-MNIST: generated images at generations 0, 10, and 20 for each seed.}
+  \label{fig:qualityfm}
+\end{figure}
+
+\begin{figure*}[!htbp]
+  \centering
+  \includegraphics[width=0.65\textwidth]{2d_exp5_verification_fig_c_acceptance.png}
+  \caption{Multi-agent verification in 2D: acceptance rate per cluster.}
+  \label{fig:verification2d}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+  \centering
+  \includegraphics[width=0.6\textwidth]{fm_verification_fig_c_acceptance.png}
+  \caption{Multi-agent verification on Fashion-MNIST: acceptance rate per class.}
+  \label{fig:verificationfm}
+\end{figure*}
+
+\begin{figure*}[!htbp]
+  \centering
+  \includegraphics[width=\textwidth]{fm_retrieval_fig_g_pairs.png}
+  \caption{Fashion-MNIST: bank images (top rows) and their anchored versions, encoded and decoded by the current VAE (bottom rows), per rare class at generations 1, 10, and 20 (seed 0).}
+  \label{fig:anchoring}
+\end{figure*}
 
 \end{document}
